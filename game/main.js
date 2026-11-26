@@ -50,7 +50,7 @@ const toWorld = (clientX) => (clientX - view.ox) / view.scale;
 // ---- State ----
 let screen = 'home', mode = 'endless', run = null, demo = null, voice = null, countdown = 0, endAt = 0, lastDeath = 0;
 let target = null, keys = 0, paused = false;
-const fx = { parts: [], rings: [], shake: 0, flash: 0, kick: 0, dash: 0, beat: 0, dt: 0 };
+const fx = { parts: [], rings: [], shake: 0, flash: 0, kick: 0, dash: 0, beat: 0, dt: 0, slow: 0 };
 const cap = { until: 0 };
 
 function show(id) {
@@ -197,7 +197,7 @@ function startRun(m, seed = (Math.random() * 2 ** 31) | 0, side = 0) {
 
 // ---- Captions: one at a time, never cut off ----
 function say(text) {
-  return false; // idea/temper: no captions at all; the cars do the talking
+  if (mode === 'endless') return false; // one road: runs are silent; the road says its piece on the end screen
   if (!text || performance.now() < cap.until) return false;
   const el = $('say'); el.textContent = text; el.classList.add('on');
   cap.until = performance.now() + (1.8 + text.length * 0.05) * 1000;
@@ -246,10 +246,12 @@ function handle(s) {
     const mine = e.who === 'me' || e.who === undefined;
     switch (e.type) {
       case 'close':
+        if (e.who === 'me' && e.wrong) { fx.rings.push({ x: s.me.x, y: s.me.y, color: '#ffc83c', size: 1.4, t: 0 }); sparks(s.me.x, s.me.y, '#ffc83c', 10); }
         if (e.who !== 'me') break;
         fx.rings.push({ x: s.me.x, y: s.me.y, color: e.streak > 2 ? '#fff' : '#7fc4ff', size: 0.6 + Math.min(1, e.streak * 0.2), t: 0 });
         sparks(s.me.x + e.side * s.me.w * 0.5, s.me.y, '#7fc4ff', 6 + e.streak * 2);
         fx.kick = Math.max(fx.kick, 0.6);
+        if (mode === 'endless' && e.streak >= 2) fx.slow = 0.18; // a breath of slow motion on a streak
         audio.sfx('horn', panX(e.x)); audio.sfx('close', 0, e.streak);
         break;
       case 'crash':
@@ -289,10 +291,38 @@ function labLog(sum, how = 'ended') {
 }
 
 // ---- Run over ----
+let roadLine = '', relBefore = 0;
+// The end screen's next goals, drawn, not written: how far you got against your best, and where you and the road stand
+function meters() {
+  const sum = summary(run), best = Math.max(P.best, 1), k = Math.min(1, sum.metres / best);
+  const bar = (inner) => `<div style="position:relative;width:min(70vw,280px);height:10px;margin:14px auto;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden">${inner}</div>`;
+  const dist = bar(`<div style="width:${(k * 100).toFixed(1)}%;height:100%;background:${k >= 1 ? '#ffc83c' : k > 0.85 ? '#ff8a1a' : '#7fc4ff'}"></div>`);
+  const pos = (v) => ((v + 1) / 2 * 100).toFixed(1);
+  const rel = (P.road || { rel: 0 }).rel;
+  const road = bar(`<div style="position:absolute;inset:0;background:linear-gradient(90deg,#c8263c,#3a3f4a 45%,#3a3f4a 55%,#ffc83c)"></div>`
+    + `<div style="position:absolute;top:0;bottom:0;left:${pos(relBefore)}%;width:2px;background:rgba(255,255,255,.35)"></div>`
+    + `<div style="position:absolute;top:-2px;bottom:-2px;left:calc(${pos(rel)}% - 3px);width:6px;border-radius:3px;background:#fff"></div>`);
+  return dist + road;
+}
+// the road's tone when it isn't moving the story along: the roast, in its voice (from idea/roast), no numbers
+function roastLine(sum) {
+  const out = [];
+  if (sum.seconds < 12) out.push('that was quick.', 'barely met you.');
+  if (sum.panic >= 4) out.push('i felt every one of those swerves.');
+  if (sum.tension > 0.6) out.push('you grip too hard.');
+  if (sum.tension < 0.2 && sum.seconds > 30) out.push('so calm. suspicious.');
+  if (sum.closeCalls >= 8) out.push('you kept scraping my cars.');
+  if (sum.wrongShare > 0.3) out.push("that wasn't your side.");
+  if (sum.rage && sum.rage.attacks > sum.rage.survived) out.push('you made me do that.');
+  return out.length ? out[Math.floor(Math.random() * out.length)] : null;
+}
 function endRun() {
   if (mode === 'endless') {
-    const sm = summary(run), before = (P.road ||= { rel: 0 }).rel;
+    const sm = summary(run), before = (P.road ||= { rel: 0 }).rel, beatBefore = roadBeat();
+    relBefore = before;
     P.road.rel = nudge(before, { style: sm.styleAvg, closeCalls: sm.closeCalls, seconds: sm.seconds, wrongShare: sm.wrongShare });
+    const beatAfter = roadBeat();
+    roadLine = beatAfter !== beatBefore || Math.random() < 0.5 ? beatAfter.says : (roastLine(sm) || beatAfter.says);
     if (book) book.events.push({ t: Math.round(run.t), type: 'relationship', before: Math.round(before * 100) / 100, after: Math.round(P.road.rel * 100) / 100, beat: roadBeat().at });
   }
   eng.endedAt = Date.now(); eng.ended = run.cause ? 'crash' : 'quit';
@@ -312,7 +342,7 @@ function endRun() {
     line = mode === 'cpu' ? RACE_END[won ? 'cpuLose' : 'cpuWin'] : trashLine(won ? 'win' : 'lose') || RACE_END[won ? 'win' : 'lose'];
     note = `by ${margin} m`;
   }
-  $('end-big').innerHTML = big; $('end-line').textContent = ''; $('end-note').textContent = ''; // idea/temper: no words, just the distance
+  $('end-big').innerHTML = big; $('end-line').textContent = mode === 'endless' ? roadLine : line; if (mode === 'endless') $('end-note').innerHTML = meters(); else $('end-note').textContent = note; // one road: the road's one line, end screen only
   $('end-again').textContent = mode === 'online' ? 'Back to the room' : 'Again';
   endAt = performance.now();
   show('end');
@@ -401,6 +431,7 @@ for (const b of document.querySelectorAll('[data-who]')) b.addEventListener('cli
 $('lobby-go').onclick = () => { const seed = (Math.random() * 2 ** 31) | 0; room.send({ go: { seed } }); beginOnline(seed); };
 $('lobby-back').onclick = () => show('home');
 $('end-again').onclick = again;
+$('end').addEventListener('pointerdown', (e) => { if (mode === 'endless' && !e.target.closest('button') && performance.now() - endAt > 350) again(); }); // tap anywhere: one more
 $('end-home').onclick = () => show('home');
 $('quit').onclick = () => { if (run && !run.over && mode === 'endless') { markBored(3); run.over = true; run.cause = null; profile.record(P, summary(run)); profile.save(P); }
   if (G && run) { finishSection(false); saveG(); }
@@ -417,7 +448,7 @@ function frame(now) {
       if (Math.ceil(countdown) !== before) audio.sfx(countdown <= 0 ? 'go' : 'beep');
     } else if (!(run && screen !== 'play')) {
       if (keys && run) target = clamp((target ?? run.me.x) + keys * (run.r.w / run.cross) * real, 0, run.W);
-      acc += real;
+      acc += fx.slow > 0 ? real * 0.35 : real; fx.slow = Math.max(0, fx.slow - real);
       while (acc >= DT && !s.over) {
         if (book && target != null) target = Math.round(target * 2) / 2; // half pixels, so the trace replays exactly
         step(s, DT, run ? { x: target } : { bot: 'cracked' });
@@ -433,7 +464,7 @@ function frame(now) {
       acc = Math.min(acc, DT);
       if (run && mode === 'online' && !run.over) onlineTick();
       if (run && G && !run.over && mode === 'endless') ghostTick(real);
-      if (run && run.over && screen === 'play') { if (!run.overAt) run.overAt = now; if (now - run.overAt > (mode === 'endless' ? 700 : 400)) endRun(); }
+      if (run && run.over && screen === 'play') { if (!run.overAt) run.overAt = now; if (now - run.overAt > (mode === 'endless' ? 450 : 400)) endRun(); }
       if (!run && demo.over) startDemo();
     }
   }

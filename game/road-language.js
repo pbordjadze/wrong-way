@@ -24,10 +24,13 @@ export const WORDS = {
   temper:    { built: true,  means: 'How easily the road gets mad (rage attacks). 0 = never, 1 = normal, 2 = twice as fast.' },
   greeting:  { built: true,  means: 'At the start, every car in sight blinks its hazards at once. A wave hello.' },
   silence:   { built: true,  means: 'The music holds back for the first seconds of a run. A cold shoulder.' },
+  threats:   { built: true,  means: 'Its worst cars (speeders, hunters, the tank) arrive sooner. 1 = four times sooner.' },
+  swap:      { built: true,  means: 'Three full rows whose one gap swaps sides twice. A test. Strength = how often.' },
+  pullout:   { built: true,  means: 'Once a run, a parked car waits at the kerb, blinks, and pulls out into your lane.' },
+  parting:   { built: true,  means: 'Once a run, oncoming traffic ahead of you moves over to let you through.' },
   // ---- not built yet (ideas for the vocabulary) ----
   escort:    { built: false, means: 'A car going your way drives beside you for a while, then peels off.' },
   tailgater: { built: false, means: 'Headlights appear behind you and stay too close.' },
-  parting:   { built: false, means: 'Traffic ahead splits down the middle like a crowd making way.' },
   streetlights: { built: false, means: 'Lamps along the edges that light up as you pass, or go out one by one.' },
   detour:    { built: false, means: 'A sign gantry that sends you somewhere you didn\'t choose.' },
   echo:      { built: false, means: 'The road repeats a pattern you drove earlier, back at you.' },
@@ -36,25 +39,25 @@ export const WORDS = {
 export const STORY = [
   // ---- the angry arc: the worst relationship you can build ----
   { at: -0.15, arc: 'angry', says: 'Watch it.',
-    road: { frown: 0.35, honk: 0.2, gifts: 0.7 } },
+    road: { frown: 0.35, honk: 0.2, gifts: 0.7, pullout: 1 } },
   { at: -0.4, arc: 'angry', says: "I know how you drive. I don't like it.",
-    road: { frown: 0.6, honk: 0.5, gifts: 0.35, tint: 'red-0.3', temper: 1.3 } },
+    road: { frown: 0.6, honk: 0.5, gifts: 0.35, tint: 'red-0.3', temper: 1.3, swap: 0.3, pullout: 1, threats: 0.3 } },
   { at: -0.65, arc: 'angry', says: "You're not welcome here.",
-    road: { frown: 0.85, honk: 0.8, gifts: 0.1, squeeze: 0.5, tint: 'red-0.6', temper: 1.6, silence: 4 } },
+    road: { frown: 0.85, honk: 0.8, gifts: 0.1, squeeze: 0.5, tint: 'red-0.6', temper: 1.6, silence: 4, swap: 0.6, pullout: 1, threats: 0.6 } },
   { at: -0.9, arc: 'angry', says: "Fine. Let's see who breaks first.",
-    road: { frown: 1, honk: 1, gifts: 0, squeeze: 1, tint: 'red-1', temper: 2, silence: 8 } },
+    road: { frown: 1, honk: 1, gifts: 0, squeeze: 1, tint: 'red-1', temper: 2, silence: 8, swap: 1, pullout: 1, threats: 1 } },
   // ---- neutral: strangers ----
   { at: 0, arc: 'stranger', says: '...',
-    road: {} },
+    road: { swap: 0.15, pullout: 0.5, parting: 0.5 } }, // a stranger sizes you up: one or the other
   // ---- the friendly arc: the best relationship you can build ----
   { at: 0.15, arc: 'friendly', says: 'Oh. You again.',
-    road: { smile: 0.35, gifts: 1.2 } },
+    road: { smile: 0.35, gifts: 1.2, parting: 1 } },
   { at: 0.4, arc: 'friendly', says: 'You drive nice. I noticed.',
-    road: { smile: 0.6, gifts: 1.6, breathing: 0.3, tint: 'gold-0.3', temper: 0.8, greeting: 1 } },
+    road: { smile: 0.6, gifts: 1.6, breathing: 0.3, tint: 'gold-0.3', temper: 0.8, greeting: 1, parting: 1 } },
   { at: 0.65, arc: 'friendly', says: "Here, take the long way with me.",
-    road: { smile: 0.85, gifts: 2.2, breathing: 0.6, tint: 'gold-0.6', temper: 0.5, greeting: 1 } },
+    road: { smile: 0.85, gifts: 2.2, breathing: 0.6, tint: 'gold-0.6', temper: 0.5, greeting: 1, parting: 1 } },
   { at: 0.9, arc: 'friendly', says: "I'd never hurt you. Probably.",
-    road: { smile: 1, gifts: 3, breathing: 0.9, tint: 'gold-1', temper: 0.25, greeting: 1 } },
+    road: { smile: 1, gifts: 3, breathing: 0.9, tint: 'gold-1', temper: 0.25, greeting: 1, parting: 1 } },
 ];
 
 // The beat for a relationship value: the deepest one reached on its side.
@@ -65,9 +68,10 @@ export function beatFor(rel) {
 }
 
 // How a run moves the relationship: its average meanness (style 0..1, where about 0.3 is ordinary), close calls
-// and time on the wrong side. Small steps, so a story takes many runs.
+// and time on the wrong side. Two or three runs of one kind of driving move it a beat.
 export function nudge(rel, { style, closeCalls, seconds, wrongShare }) {
-  const mean = (style - 0.3) * 1.2 + Math.min(0.4, closeCalls / Math.max(20, seconds)) + wrongShare * 0.6;
-  const step = Math.max(-0.12, Math.min(0.12, -mean * (mean < 0 ? 0.4 : 0.15) * Math.min(1, seconds / 30)));
-  return Math.max(-1, Math.min(1, rel + step));
+  const mean = (style - 0.4) * 2 + Math.min(0.12, 0.3 * closeCalls / Math.max(20, seconds)) + wrongShare * 0.8;
+  let step = Math.max(-0.2, Math.min(0.2, -mean * (mean < 0 ? 0.35 : 0.4) * Math.min(1, seconds / 25)));
+  if (step * rel < 0) step *= 1.5; // it slowly forgives (or cools): driving the other way pulls it back toward neutral faster
+  return Math.max(-1, Math.min(1, rel * 0.98 + step));
 }
