@@ -1,6 +1,6 @@
 // The page: screens, input, the fixed-step loop, sound and the voice, and the race room.
 import { T, RELEASE } from './config.js';
-import { newRun, step, summary, progressOf, clamp, aim } from './sim.js';
+import { newRun, step, summary, progressOf, clamp, aim, startSleep, sleepP } from './sim.js';
 import { draw } from './draw.js';
 import { placeAt } from './scenery.js';
 import { grainGuide } from './grain.js';
@@ -56,8 +56,10 @@ const fx = { parts: [], rings: [], shake: 0, flash: 0, kick: 0, dash: 0, beat: 0
 const cap = { until: 0 };
 
 function show(id) {
+  if (id === 'home' && sleepLocked()) id = 'sleep'; // it's bedtime: the game won't open until morning
   screen = id;
-  for (const k of ['home', 'settings', 'lobby', 'pick', 'end']) $(k).hidden = k !== id;
+  for (const k of ['home', 'settings', 'lobby', 'pick', 'end', 'sleep']) $(k).hidden = k !== id;
+  if (id === 'sleep') sleepScreen();
   $('quit').hidden = id !== 'play';
   keepAwake(id === 'play');
   if (id === 'home' || id === 'end') setTimeout(checkVersion, 1500);
@@ -252,7 +254,9 @@ function handle(s) {
     bookEvent(s, e);
     const mine = e.who === 'me' || e.who === undefined;
     switch (e.type) {
+      case 'sleepBump': fx.rings.push({ x: e.x, y: e.y, color: '#ffaa5a', size: 0.8, t: 0 }); break; // a soft nudge, nothing more
       case 'close':
+        if (s.sleep) break; // no fireworks while you wind down
         if (e.who === 'me' && e.wrong) { fx.rings.push({ x: s.me.x, y: s.me.y, color: '#ffc83c', size: 1.4, t: 0 }); sparks(s.me.x, s.me.y, '#ffc83c', 10); }
         if (e.who !== 'me') break;
         fx.rings.push({ x: s.me.x, y: s.me.y, color: e.streak > 2 ? '#fff' : '#7fc4ff', size: 0.6 + Math.min(1, e.streak * 0.2), t: 0 });
@@ -350,6 +354,10 @@ function roastLine(sum) {
 const FACES = [[-0.65, 'M27 60 Q42 44 52 50 Q62 44 73 56'], [-0.15, 'M27 57 Q50 43 73 57'], [0.15, 'M27 50 H58 Q68 50 72 40'], [0.65, 'M27 46 Q50 60 73 46'], [9, 'M25 42 Q50 68 75 42']];
 function signFace(id, rel) { const el = document.querySelector('#' + id + ' .bar'); if (el) el.setAttribute('d', FACES.find(([at]) => rel < at)[1]); }
 function endRun() {
+  if (run.cause === 'sleep') { // you made it to the end of the road: no score, no again, just bed
+    const sum = summary(run); if (LAB) labLog(sum, 'asleep'); else if (P.settings.share) logRun(sum);
+    lockSleep(); show('sleep'); return;
+  }
   if (mode === 'endless') {
     const sm = summary(run), before = (P.road ||= { rel: 0 }).rel, beatBefore = roadBeat();
     relBefore = before;
@@ -389,7 +397,7 @@ function endRun() {
   signFace('end-sign', mode === 'endless' ? roadBeat().at : 0);
   show('end');
 }
-function again() { if (mode === 'online') { show('lobby'); lobbyUI(); } else startRun(mode); }
+function again() { if (sleepLocked()) { show('sleep'); return; } if (mode === 'online') { show('lobby'); lobbyUI(); } else startRun(mode); }
 
 // ---- Race a friend: one room for the two of you (add #room=name to the link for a private one) ----
 let room = null;
@@ -452,7 +460,9 @@ function onlineTick() {
 // ---- Buttons ----
 for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => {
   audio.start();
-  if (b.dataset.mode === 'online') enterLobby(); else startRun(b.dataset.mode);
+  if (b.dataset.mode === 'online') enterLobby();
+  else if (b.dataset.mode === 'sleep') { startRun('endless'); startSleep(run); }
+  else startRun(b.dataset.mode);
 });
 $('open-settings').onclick = () => { show('settings'); settingsUI(); };
 $('close-settings').onclick = () => { profile.save(P); show('home'); };
@@ -507,8 +517,9 @@ function frame(now) {
       acc = Math.min(acc, DT);
       if (run && mode === 'online' && !run.over) onlineTick();
       if (run && G && !run.over && mode === 'endless') ghostTick(real);
+      if (run && !run.over && mode === 'endless' && !run.sleep && lateNight() && run.t > T.SLEEP.NIGHT_AFTER_S) startSleep(run); // it's late: the road decides for you
       if (run && run.over && screen === 'play') { if (!run.overAt) run.overAt = now; if (now - run.overAt > (mode === 'endless' ? 450 : 400)) endRun(); }
-      if (!run && demo.over) startDemo();
+      if (!run && demo && demo.over) startDemo();
     }
   }
   // effects
@@ -531,13 +542,24 @@ function frame(now) {
     if (live) audio.tick(s, panX);
     if (live) for (const c of s.cars) if (!c.whooshed && !c.flung && c.y > s.me.y) { c.whooshed = true; audio.sfx('whoosh', panX(c.x + c.w / 2)); }
   }
+  // sleep: breathing and the drone
+  const sp = run && run.sleep ? sleepP(run) : 0, sleeping = !!(run && run.sleep && (screen === 'play'));
+  if (sleeping && !paused) breathTick(real, sp);
+  if (screen === 'sleep') { const k = Math.max(0, 1 - (performance.now() - sleepAt) / 90e3); breathTick(real, 1); audio.sleep({ level: k, p: 1, breath: breath.v, pan: breath.sw }); }
+  else audio.sleep({ level: sleeping ? Math.min(1, (run.t - run.sleep.from) / 5) : 0, p: sleeping ? sp : 0, breath: breath.v, pan: breath.sw });
   // draw
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.fillStyle = '#07080c'; ctx.fillRect(0, 0, innerWidth, innerHeight);
   if (s) {
     ctx.setTransform(view.dpr * view.scale, 0, 0, view.dpr * view.scale, view.dpr * view.ox, view.dpr * view.oy);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, s.W, s.H); ctx.clip();
+    const swang = run && run.sleep && s === run ? sleepP(s) : 0;
+    if (swang) { // swangin': the whole picture leans slow and wide, side to side, like a slab easing through traffic
+      const k = Math.min(1, (s.t - s.sleep.from) / 8) * breath.sw; // in time with the light and the sound
+      ctx.translate(s.W / 2, s.H * 0.7); ctx.rotate(0.018 * k); ctx.translate(-s.W / 2 + 5 * k, -s.H * 0.7);
+    }
     draw(ctx, s, fx);
+    if (swang) sleepVeil(ctx, s, swang);
     if (run && countdown > 0 && screen === 'play') {
       ctx.fillStyle = '#f2efe6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.font = '900 120px Overpass, system-ui, sans-serif'; ctx.fillText(String(Math.ceil(countdown)), s.W / 2, s.H * 0.42);
@@ -546,6 +568,80 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+// ---- Sleep (idea/sleep): a mode that winds you down instead of hooking you ----
+// Paul, 2026-11-26 ET, 2 AM: "surely playing my intentionally addictive game doesn't help. Musing, sleep mode,
+// incredibly invasive to put you to sleep." The Sleep button starts it; after 11 PM Endless slides into it on its
+// own after 90 s. Over five minutes the road slows to a crawl and empties, nothing can kill you, the picture goes warm
+// and dark, a halo round your car swells and shrinks for you to breathe with (8 s a breath, slowing to 13 s), and in
+// your ears the game's own sound sinks under a screwed wash (game/audio.js › sleep, sources in looks/sleep.md), a light
+// and a bowl tone swing slowly left and right together, and surf swells with each breath in. Then the screen goes
+// black and says one thing, and the game won't open again for six hours (unless you hold a button for 4 s).
+const breath = { ph: 0, v: 0, swPh: 0, sw: 0 };
+function breathTick(dt, p) {
+  // the swing: left, right and back, once every 7 s, slowing to 11 s (bilateral: "not too fast"); eased at each end
+  breath.swPh = (breath.swPh + dt / (7 + 4 * p)) % 1; breath.sw = Math.sin(breath.swPh * Math.PI * 2);
+  const period = 8 + 5 * p, inF = 0.4 - 0.08 * p; // breathe in for 40% of it, out for longer as you settle
+  breath.ph = (breath.ph + dt / period) % 1;
+  const x = breath.ph;
+  breath.v = x < inF ? 0.5 - 0.5 * Math.cos(Math.PI * x / inF) : 0.5 + 0.5 * Math.cos(Math.PI * (x - inF) / (1 - inF));
+}
+function lateNight() {
+  if (LAB && /night/.test(location.hash)) return true; // lab: #night pretends it's late
+  const h = new Date().getHours();
+  return h >= T.SLEEP.NIGHT_FROM || h < T.SLEEP.NIGHT_TO;
+}
+function sleepVeil(c, s, p) {
+  const b = breath.v;
+  c.save();
+  // warm: multiply toward amber, then dark
+  c.globalCompositeOperation = 'multiply';
+  c.fillStyle = `rgb(255,${Math.round(255 - 110 * Math.min(1, p * 2))},${Math.round(255 - 200 * Math.min(1, p * 2))})`;
+  c.fillRect(0, 0, s.W, s.H);
+  c.globalCompositeOperation = 'source-over';
+  const dark = Math.min(0.97, 0.1 + 0.72 * p + (p > 0.85 ? (p - 0.85) * 1.0 : 0)) - 0.06 * b * (1 - p);
+  c.fillStyle = `rgba(0,0,0,${dark.toFixed(3)})`; c.fillRect(0, 0, s.W, s.H);
+  // the breathing halo, round your car: swells as you breathe in, shrinks as you breathe out
+  const me = s.me, R = s.W * (0.12 + 0.22 * b), a = (0.35 + 0.25 * b) * (1 - 0.6 * Math.max(0, p - 0.7) / 0.3);
+  const g = c.createRadialGradient(me.x, me.y, R * 0.15, me.x, me.y, R);
+  g.addColorStop(0, `rgba(255,170,90,${(a * 0.7).toFixed(3)})`); g.addColorStop(0.6, `rgba(255,140,60,${(a * 0.25).toFixed(3)})`); g.addColorStop(1, 'rgba(255,120,40,0)');
+  c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(me.x - R, me.y - R, R * 2, R * 2);
+  // the light to follow with your eyes: a soft warm lamp gliding left and right across the road, the bowl tone
+  // sounding on its side as it reaches each end
+  const ox = s.W / 2 + breath.sw * s.W * 0.38, oy = s.H * 0.36, la = 0.5 * (1 - Math.max(0, p - 0.8) / 0.2), OR = s.W * 0.09;
+  const og = c.createRadialGradient(ox, oy, 0, ox, oy, OR);
+  og.addColorStop(0, `rgba(255,214,160,${la.toFixed(3)})`); og.addColorStop(0.35, `rgba(255,170,100,${(la * 0.4).toFixed(3)})`); og.addColorStop(1, 'rgba(255,140,60,0)');
+  c.fillStyle = og; c.fillRect(ox - OR, oy - OR, OR * 2, OR * 2);
+  // candy paint: a slow sheen of purple into teal sliding over your car
+  const sh = (s.t * 0.25) % 1, cg = c.createLinearGradient(me.x - me.w, me.y - me.h, me.x + me.w, me.y + me.h);
+  cg.addColorStop(0, 'rgba(150,60,255,0)'); cg.addColorStop(Math.max(0, sh - 0.15), 'rgba(150,60,255,0)'); cg.addColorStop(sh, `rgba(170,90,255,${(0.55 * (1 - p * 0.5)).toFixed(3)})`);
+  cg.addColorStop(Math.min(1, sh + 0.12), `rgba(60,220,220,${(0.22 * (1 - p)).toFixed(3)})`); cg.addColorStop(1, 'rgba(60,220,220,0)');
+  c.fillStyle = cg; c.beginPath(); c.roundRect ? c.roundRect(me.x - me.w * 0.42, me.y - me.h * 0.45, me.w * 0.84, me.h * 0.9, me.w * 0.3) : c.rect(me.x - me.w * 0.42, me.y - me.h * 0.45, me.w * 0.84, me.h * 0.9); c.fill();
+  c.restore();
+}
+const SLEEP_KEY = 'ww-sleep-until';
+let sleepAt = 0, wakeHold = null;
+function sleepLocked() { try { return +(localStorage.getItem(SLEEP_KEY) || 0) > Date.now(); } catch { return false; } }
+function lockSleep() { try { localStorage.setItem(SLEEP_KEY, String(Date.now() + T.SLEEP.LOCK_H * 3600e3)); } catch {} }
+function sleepScreen() {
+  sleepAt = performance.now(); run = null; demo = null;
+  let until = 0; try { until = +(localStorage.getItem(SLEEP_KEY) || 0); } catch {}
+  $('sleep-note').textContent = until ? `the road opens again at ${new Date(until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
+  const w = $('sleep-wake'); w.hidden = true; clearTimeout(sleepScreen.t);
+  sleepScreen.t = setTimeout(() => { if (screen === 'sleep') w.hidden = false; }, 20e3); // not straight away
+}
+{ // hold for 4 s to get back in, so a half-asleep thumb can't do it by accident
+  const w = $('sleep-wake'), bar = document.createElement('i'); w.prepend(bar);
+  const stop = () => { clearInterval(wakeHold); wakeHold = null; bar.style.width = '0'; };
+  w.addEventListener('pointerdown', () => {
+    const t0 = performance.now(); stop();
+    wakeHold = setInterval(() => {
+      const k = (performance.now() - t0) / 4000; bar.style.width = Math.min(100, k * 100) + '%';
+      if (k >= 1) { stop(); try { localStorage.removeItem(SLEEP_KEY); } catch {} show('home'); }
+    }, 50);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) w.addEventListener(ev, stop);
+}
+
 // ---- Feeling like an app: full screen, portrait, screen kept awake, and new versions without fuss ----
 const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
 function goFullscreen() {

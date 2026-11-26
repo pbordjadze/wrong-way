@@ -126,6 +126,7 @@ function pickKind(s) {
 function spawnRow(s) {
   const { r } = s, L = r.lanes;
   s.rowN++;
+  if (s.sleep) return sleepRow(s);
   if (s.rage && s.rage.phase !== 'calm') return; // the attack lays its own rows
   // a kind that has just unlocked arrives alone, so you meet it before it's mixed in
   for (const k of Object.keys(s.race ? T.RACE_AT : T.ENDLESS_AT)) {
@@ -451,6 +452,10 @@ function closeCall(s, v, c) {
 function crash(s, v, hit) {
   if (hit.kind !== 'shell' && hit.kind !== 'tank' && hit.flung === undefined && hit.y !== undefined) fling(s, hit, v.x, 0.8);
   if (v.shield) { v.shield = false; v.inv = T.SHIELD_INV; emit(s, 'shieldPop', { who: v.id }); return; }
+  if (s.sleep) { // nothing bad happens while you fall asleep: the car is nudged aside, and you drift on
+    if (hit.y !== undefined && !hit.flung) { hit.flung = { vx: (hit.x + (hit.w || 0) / 2 > v.x ? 1 : -1) * 90, vy: -40, vr: 0.6 }; hit.rot = 0; }
+    v.inv = 1.2; emit(s, 'sleepBump', { x: v.x, y: v.y }); return;
+  }
   if (!s.race) {
     s.dead = true; s.over = true; s.cause = hit.kind;
     emit(s, 'crash', { who: v.id, kind: hit.kind, x: v.x, y: v.y });
@@ -671,7 +676,9 @@ export function step(s, dt, input) {
     s.base = Math.min(T.MAX_SPEED, s.base + T.ENDLESS_RAMP * s.dial * Math.max(0.3, 1 - (s.base - T.START_SPEED) / 700) * dt);
     if (s.t - s.me.lastNm > T.CLOSE_STREAK_S) s.boost = Math.max(0, s.boost - 160 * dt);
     s.speed = Math.min(T.MAX_SPEED, s.base + s.boost);
+    if (s.sleep) sleepTick(s, dt);
   }
+  if (s.over) return;
   s.dist += (s.speed * dt) / T.PX_PER_M;
   // idea/best-ghost: the road comes in sections, each from its own seed, so one section can repeat while another varies
   if (s.sectionSeed) {
@@ -746,8 +753,8 @@ export function step(s, dt, input) {
     emit(s, 'passBest');
   }
   moodTick(s, dt);
-  if (s.rage) rageTick(s, dt);
-  if (!s.race) { directorTick(s, dt); } // just-fun: no moods (the road flashed its beams at every close call) // the hot lanes are off (hotTick): Paul read the red chevrons as noise
+  if (s.rage && !s.sleep) rageTick(s, dt);
+  if (!s.race && !s.sleep) { directorTick(s, dt); } // just-fun: no moods (the road flashed its beams at every close call) // the hot lanes are off (hotTick): Paul read the red chevrons as noise
 }
 
 // ---- The director (one road, after Paul got bored): no dead air between rages ----
@@ -1010,4 +1017,34 @@ export function summary(s) {
     grain: grainSummary(s), // idea/safe-grain: share of the run spent on the grain, and how often the road caught you
     winner: s.winner, styleAvg: s.t ? Math.round((s.styleSum || 0) / s.t * 100) / 100 : 0, wrongShare: s.t ? Math.round((s.wrongT || 0) / s.t * 100) / 100 : 0,
   };
+}
+
+// ---- Sleep (idea/sleep): the road winds you down instead of hooking you ----
+// p goes 0 -> 1 over T.SLEEP.S seconds: the road slows to a crawl, the chain and its boost are gone, rows come one car
+// at a time and then not at all, the oncoming cars ease off, nothing can kill you. At p = 1 the run is over.
+export function startSleep(s) {
+  if (s.race || s.sleep) return;
+  s.sleep = { from: s.t, v0: s.speed };
+  s.rage = null; s.trail = null; s.move = null; s.threat = null; s.pickupDue = false; s.nextPickupT = Infinity;
+  emit(s, 'sleepStart');
+}
+export function sleepP(s) { return s.sleep ? clamp((s.t - s.sleep.from) / T.SLEEP.S, 0, 1) : 0; }
+const ease = (p) => 1 - (1 - p) * (1 - p); // most of the slowing early, a long gentle tail
+function sleepTick(s, dt) {
+  const p = sleepP(s), S = s.sleep;
+  s.boost = 0; s.me.streak = 0;
+  s.speed = S.v0 + (T.SLEEP.MIN - S.v0) * ease(p); s.base = s.speed;
+  for (const c of s.cars) if (!c.special && c.kind !== 'amber' && c.own > 0) c.own = Math.min(c.own, T.ONCOMING * (1 - 0.7 * p));
+  if (p >= 1) { s.over = true; s.cause = 'sleep'; emit(s, 'asleep'); }
+}
+function sleepRow(s) {
+  const p = sleepP(s), L = s.r.lanes;
+  if (p > 0.85) return; // the last stretch: an empty road
+  const n = s.rng() < 1 - p * 1.1 ? (p < 0.3 && s.rng() < 0.4 ? 2 : 1) : 0;
+  const used = new Set();
+  for (let k = 0; k < n; k++) {
+    let ln = Math.floor(s.rng() * L);
+    if (used.has(ln)) continue; used.add(ln);
+    const c = makeCar(s, 'slate', ln); c.own *= 1 - 0.7 * p; s.cars.push(c);
+  }
 }

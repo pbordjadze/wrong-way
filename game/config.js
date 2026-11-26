@@ -2,13 +2,17 @@
 // The world is H tall and W wide (main.js picks W from the screen; races use RACE_W so both phones match).
 
 // Bump RELEASE with each change you ship; the home screen shows it next to the build's hash.
-export const RELEASE = 3;
+export const RELEASE = 4;
 
 export const T = {
   H: 860,
   RACE_W: 430,
   PX_PER_M: 20,
   LANE_PX: 50, // target lane width: wider screens get more lanes, cars stay small
+
+  // idea/sleep: a run that winds you down instead of hooking you. Seconds to wind all the way down, the speed it
+  // settles at, and how long the late-night Endless lets you play before it starts winding you down unasked.
+  SLEEP: { S: 300, MIN: 60, NIGHT_AFTER_S: 90, NIGHT_FROM: 23, NIGHT_TO: 5, LOCK_H: 6 },
 
   CROSS: 0.4, // seconds to cross the whole road at full steering speed (settings slider 0.2 to 0.8)
 
