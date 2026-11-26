@@ -37,7 +37,7 @@ export const GRAIN = {
 };
 
 export function grainTick(s, dt) {
-  if (s.race) return;
+  if (s.race || s.sleep) return; // asleep, nothing to follow
   const r = s.r, me = s.me, laneX = (i) => r.x + r.lane * (i + 0.5);
   const g = (s.grain ??= { lane: Math.round((me.x - r.x) / r.lane - 0.5), x: me.x, next: 0, since: 0, pts: [], hold: GRAIN.HOLD, tests: [], log: { tests: 0, passes: 0, probes: 0, onT: 0, trustT: 0, saves: 0 }, trusted: false, offT: 0, fails: 0, onFor: 0 });
   // the lorry: for someone on the line, the line heads for the edge where the lorry will leave its gap
@@ -170,7 +170,7 @@ export function inGrain(s, c, x) {
 // what the bell sings: how many lanes the line is from you (where it's going next, half a second before it
 // moves, so the ear gets a head start), and whether you're on it
 export function grainGuide(s) {
-  const g = s && s.grain; if (!g || s.race || s.dead) return null;
+  const g = s && s.grain; if (!g || s.race || s.dead || s.sleep) return null;
   const r = s.r, d = (r.x + r.lane * ((g.pend ? g.pend.to : g.lane) + 0.5) - s.me.x) / r.lane;
   return { d: Math.max(-2, Math.min(2, Math.round(d))), on: Math.abs(s.me.x - g.x) / r.lane < GRAIN.ON };
 }

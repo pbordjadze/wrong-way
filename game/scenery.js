@@ -327,7 +327,7 @@ export function chain(context, state) {
 // along the line. Nothing else marks them.
 export function grainTrail(context, state, a = 1) {
   ctx = context; s = state;
-  const g = s.grain; if (s.race || !g || g.dark > 0 || g.pts.length < 2) return;
+  const g = s.grain; if (s.race || s.sleep || !g || g.dark > 0 || g.pts.length < 2) return;
   const me = s.me, ff = Math.floor(performance.now() / 1000 * 12), road = s.dist * T.PX_PER_M, GAP = 70;
   const xAt = (y) => { // the line's x where it'll be when the road at y reaches you
     const k = (me.y - y) / Math.max(1, s.speed) / 0.1, i = Math.floor(k), p = g.pts;
