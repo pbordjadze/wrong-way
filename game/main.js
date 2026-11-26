@@ -101,10 +101,18 @@ function engagingSpeed() {
 }
 
 // The home screen's top three Endless distances anyone has logged (no names), so a new player sees the bar.
-function showTop() {
-  fetch('/wrong-way/top', { credentials: 'same-origin' }).then((r) => r.json()).then((top) => {
-    $('home-top').textContent = Array.isArray(top) && top.length ? `top ${top.map((m) => Number(m).toLocaleString('en-US')).join(' · ')} m` : '';
-  }).catch(() => {});
+const fmtM = (m) => Number(m).toLocaleString('en-US');
+function fetchTop() { return fetch('/wrong-way/top', { credentials: 'same-origin' }).then((r) => r.json()).then((t) => (Array.isArray(t) ? t.filter(Number.isFinite) : [])).catch(() => []); }
+function showTop() { fetchTop().then((top) => { $('home-top').textContent = top.length ? `top ${top.map(fmtM).join(' · ')} m` : ''; }); }
+// The end screen (Paul: "show the global leaderboard so my little brother sees that he's not close"): the top three
+// with this run placed against them. This run counts even before the server has it.
+function showEndTop(metres) {
+  $('end-top').textContent = '';
+  fetchTop().then((top) => {
+    if (!top.length || $('end').hidden) return;
+    const all = top.concat(metres).sort((a, b) => b - a).slice(0, 3), rank = all.indexOf(metres);
+    $('end-top').textContent = `world top ${all.map(fmtM).join(' · ')} m · ` + (rank >= 0 ? `you're #${rank + 1}` : `${fmtM(all[0] - metres)} m off the top`);
+  });
 }
 
 // ---- A ghost that learns you (idea/best-ghost) ----
@@ -403,6 +411,7 @@ function endRun() {
   endAt = performance.now();
   signFace('end-sign', mode === 'endless' ? roadBeat().at : 0);
   show('end');
+  if (mode === 'endless') showEndTop(sum.metres); else $('end-top').textContent = '';
 }
 function again() { if (sleepLocked()) { show('sleep'); return; } if (mode === 'online') { show('lobby'); lobbyUI(); } else startRun(mode); }
 
