@@ -29,7 +29,7 @@ function racer(id, s, x) {
 }
 
 // mode: 'endless' | 'cpu' | 'online'. dial and rageWon come from the player's profile (Endless only).
-export function newRun({ mode, W, seed, dial = 1, cross = T.CROSS, rageWon = 0, best = 0, skill = 'good', side = 0 }) {
+export function newRun({ mode, W, seed, sectionSeed = null, dial = 1, cross = T.CROSS, rageWon = 0, best = 0, skill = 'good', side = 0 }) {
   const race = mode !== 'endless';
   const r = makeRoad(W);
   const s = {
@@ -43,7 +43,7 @@ export function newRun({ mode, W, seed, dial = 1, cross = T.CROSS, rageWon = 0, 
     mood: 0, heat: 0, calm: 0,
     read: { prevX: null, vel: 0, revRate: 0, tension: 0, panic: 0, tensionSum: 0, n: 0, lastDir: 0 },
     rage: race ? null : { anger: 0, phase: 'calm', lastEnd: 0, n: 0, attacks: 0, kind: null, fx: 0 },
-    me: null, rivals: [], ghost: null,
+    me: null, rivals: [], ghost: null, sectionSeed, secK: -1,
   };
   s.me = racer('me', s, r.x + r.w * (race ? (side ? 0.65 : 0.35) : 0.5));
   if (mode === 'cpu') {
@@ -462,14 +462,15 @@ export const SKILLS = {
   casual:  { react: 0.32, noise: 0.3 },
 };
 
-export function aim(s, v) {
+export const SECTION_M = 200;
+export function aim(s, v, bias = null) {
   const { r } = s, speed = r.w / s.cross;
   let best = v.x, bestScore = -Infinity;
   const cands = [v.x];
   for (let i = 0; i < r.lanes; i++) cands.push(r.x + r.lane * (i + 0.5));
   for (const x of cands) {
     const travel = Math.abs(x - v.x) / speed;
-    let score = Math.min(soonest(s, v, x), 2.5) - travel * 0.35;
+    let score = Math.min(soonest(s, v, x), 2.5) - travel * 0.35 + (bias ? bias(x) : 0);
     if (blockedPath(s, v, v.x, x, travel)) score -= 4;
     for (const p of s.pickups) if (!p.taken && Math.abs(p.x - x) < r.lane * 0.5 && p.y < v.y) score += 0.3;
     if (score > bestScore) { bestScore = score; best = x; }
@@ -496,6 +497,11 @@ export function step(s, dt, input) {
   if (s.race) s.speed = Math.min(T.MAX_SPEED, s.speed + T.RACE_RAMP * dt);
   else s.speed = Math.min(T.MAX_SPEED, s.speed + T.ENDLESS_RAMP * s.dial * Math.max(0.3, 1 - (s.speed - T.START_SPEED) / 700) * dt);
   s.dist += (s.speed * dt) / T.PX_PER_M;
+  // idea/best-ghost: the road comes in sections, each from its own seed, so one section can repeat while another varies
+  if (s.sectionSeed) {
+    const k = Math.floor(s.dist / SECTION_M);
+    if (k !== s.secK) { s.secK = k; s.rng = seeded(s.sectionSeed(k)); emit(s, 'section', { k }); }
+  }
 
   if (s.t >= s.nextPickupT) {
     const [a, b] = T.PICKUP_S[s.race ? 'race' : 'endless'];
