@@ -56,7 +56,7 @@ const fx = { parts: [], rings: [], shake: 0, flash: 0, kick: 0, dash: 0, beat: 0
 const cap = { until: 0 };
 
 function show(id) {
-  if (id === 'home' && sleepLocked()) id = 'sleep'; // it's bedtime: the game won't open until morning
+  if (id === 'home' && sleepLocked()) { id = 'sleep'; if (screen !== 'sleep') lockTry(); } // it's bedtime: the game won't open until morning
   screen = id;
   for (const k of ['home', 'settings', 'lobby', 'pick', 'end', 'sleep']) $(k).hidden = k !== id;
   if (id === 'sleep') sleepScreen();
@@ -204,6 +204,7 @@ function startRun(m, seed = (Math.random() * 2 ** 31) | 0, side = 0) {
   fit(race ? T.RACE_W : soloW());
   run = newRun({ mode: m, W: view.W, seed, road: null, // just-fun: no relationship beats (they closed lanes and changed rules under you)
      startSpeed: m === 'endless' ? engagingSpeed() : null, sectionSeed: G ? sectionSeed : null, side, dial: P.dial, cross: P.settings.cross, rageWon: P.rageWon, best: P.best, known: m === 'endless' ? (P.known || []) : null });
+  run.retryS = retry === null ? null : Math.round(retry); // seconds since the last run ended: how fast you came back
   if (G) run.ghost = { x: null, y: run.me.y, w: run.me.w, h: run.me.h, prog: 0, stall: 0, tilt: 0, mode: null };
   if (m === 'online') run.ghost = { x: null, y: run.me.y + run.me.h, w: run.me.w, h: run.me.h, prog: 0, stall: 0, tilt: 0 };
   demo = null; target = run.me.x; fx.parts.length = fx.rings.length = 0;
@@ -298,6 +299,8 @@ function handle(s) {
       case 'pickup': if (mine) { audio.sfx('pickup'); fx.rings.push({ x: s.me.x, y: s.me.y, color: '#fff', size: 1, t: 0 }); } break;
       case 'shieldPop': if (mine) { audio.sfx('shield'); fx.rings.push({ x: s.me.x, y: s.me.y, color: '#c8ecff', size: 1.5, t: 0 }); } break;
       case 'launch': if (mine) audio.sfx('launch'); break;
+      case 'roadShow': sparks(e.x, e.y + 20, '#ff8a2a', 10, 160); break; // Race the road: a trick, for show
+      case 'roadTry': sparks(e.x, e.y + 24, '#ff8a2a', 26, 300); fx.shake = Math.max(fx.shake, 3); break; // it floors it
       case 'fire': audio.sfx('boom', panX(e.x)); break;
       case 'pileup': sparks(e.x, e.y, '#ffe27a', 24, 280); sparks(e.x, e.y, '#b7a07c', 14, 200); fx.shake = Math.max(fx.shake, 6); audio.sfx('crunch', panX(e.x)); break;
       case 'moment': audio.sfx('swap'); fx.shake = Math.max(fx.shake, 2); fx.flash = Math.max(fx.flash, 0.12); break;
@@ -368,9 +371,18 @@ function roastLine(sum) {
 // The Sign's face follows the relationship: snarl, frown, smirk (a stranger), smile, grin
 const FACES = [[-0.65, 'M27 60 Q42 44 52 50 Q62 44 73 56'], [-0.15, 'M27 57 Q50 43 73 57'], [0.15, 'M27 50 H58 Q68 50 72 40'], [0.65, 'M27 46 Q50 60 73 46'], [9, 'M25 42 Q50 68 75 42']];
 function signFace(id, rel) { const el = document.querySelector('#' + id + ' .bar'); if (el) el.setAttribute('d', FACES.find(([at]) => rel < at)[1]); }
+// What the run log keeps beyond the summary (release 13: what each mode is going for, Paul, Nov 26): your run count,
+// how fast you came back, races' margin and lead changes, whether you tried to open the game while Sleep had it locked.
+function logged(sum) {
+  const x = { ...sum, runNo: P.runs, retryS: run?.retryS ?? undefined };
+  if (mode === 'online') { x.margin = Math.round(progressOf(run, run.me) - online.oppProg); x.leadChanges = online.leadChanges || 0; }
+  if (P.lockTries || P.woke) { x.lockTries = P.lockTries || 0; x.woke = P.woke ? 1 : 0; P.lockTries = 0; P.woke = false; profile.save(P); }
+  return x;
+}
+function share(sum, how) { if (LAB) labLog(sum, how); else if (P.settings.share) logRun(logged(sum)); }
 function endRun() {
   if (run.cause === 'sleep') { // you made it to the end of the road: no score, no again, just bed
-    const sum = summary(run); if (LAB) labLog(sum, 'asleep'); else if (P.settings.share) logRun({ ...sum, runNo: P.runs });
+    const sum = summary(run); share(sum, 'asleep');
     lockSleep(); show('sleep'); return;
   }
   if (mode === 'endless') {
@@ -388,7 +400,7 @@ function endRun() {
   if (mode !== 'online') profile.record(P, sum);
   if (G) { finishSection(false); saveG(); }
   profile.save(P);
-  if (LAB) labLog(sum); else if (P.settings.share) logRun({ ...sum, runNo: P.runs });
+  share(sum);
   let big, line, note = '';
   if (mode === 'endless') {
     big = `${sum.metres}<small> m</small>`; line = (P.settings.who === 'wicked' && trashLine('endless')) || END[s.cause] || ''; // Wicked gets roasted
@@ -440,7 +452,12 @@ function onRoom(m) {
   if (m.p) {
     const p = m.p;
     if (typeof p.x === 'number') { const x = r.x + clamp(p.x, 0, 1) * r.w; g.x = g.x === null ? x : g.x; g.tx = x; }
-    if (typeof p.prog === 'number') { g.prog = p.prog; online.oppProg = p.prog; }
+    if (typeof p.prog === 'number') {
+      g.prog = p.prog; online.oppProg = p.prog;
+      const d = progressOf(run, run.me) - p.prog, lead = d > 2 ? 1 : d < -2 ? -1 : online.lead; // who's ahead, with a little give
+      if (online.lead && lead !== online.lead) online.leadChanges++;
+      online.lead = lead;
+    }
     g.stall = p.stall ? 1 : 0; g.spin = p.stall ? Math.sin(run.t * 32) * 0.22 : 0;
     g.shield = !!p.shield; g.dozer = p.dozer ? 1 : 0; g.rockets = p.rockets ? 1 : 0; g.tilt = clamp(+p.tilt || 0, -0.5, 0.5);
   }
@@ -448,7 +465,7 @@ function onRoom(m) {
   if (typeof m.fin === 'number') { online.oppFin = m.fin; settleOnline(); }
 }
 function beginOnline(seed, side = 0) {
-  online.oppFin = online.myFin = null; online.oppProg = 0;
+  online.oppFin = online.myFin = null; online.oppProg = 0; online.lead = 0; online.leadChanges = 0;
   startRun('online', seed, side); // whoever pressed Start begins on the left, the friend on the right
 }
 function finishOnline() { online.myFin = run.t; room?.send({ fin: run.t }); settleOnline(); }
@@ -501,7 +518,7 @@ $('lobby-back').onclick = () => show('home');
 $('end-again').onclick = again;
 $('end').addEventListener('pointerdown', (e) => { if (mode === 'endless' && !e.target.closest('button') && performance.now() - endAt > 350) again(); }); // tap anywhere: one more
 $('end-home').onclick = () => show('home');
-$('quit').onclick = () => { if (run && !run.over && mode === 'endless') { markBored(3); run.over = true; run.cause = null; profile.record(P, summary(run)); profile.save(P); }
+$('quit').onclick = () => { if (run && !run.over && mode === 'endless') { markBored(3); run.over = true; run.cause = null; const qs = summary(run); profile.record(P, qs); profile.save(P); if (!LAB && P.settings.share) logRun(logged({ ...qs, cause: 'quit' })); }
   if (G && run) { finishSection(false); saveG(); }
   if (LAB && run && book) labLog(summary(run), 'quit'); show('home'); };
 
@@ -641,6 +658,7 @@ function sleepVeil(c, s, p) {
 const SLEEP_KEY = 'ww-sleep-until';
 let sleepAt = 0, wakeHold = null;
 function sleepLocked() { try { return +(localStorage.getItem(SLEEP_KEY) || 0) > Date.now(); } catch { return false; } }
+function lockTry() { P.lockTries = (P.lockTries || 0) + 1; profile.save(P); } // the run log's sign that Sleep didn't stick
 function lockSleep() { try { localStorage.setItem(SLEEP_KEY, String(Date.now() + T.SLEEP.LOCK_H * 3600e3)); } catch {} }
 function sleepScreen() {
   sleepAt = performance.now(); run = null; demo = null;
@@ -656,7 +674,7 @@ function sleepScreen() {
     const t0 = performance.now(); stop();
     wakeHold = setInterval(() => {
       const k = (performance.now() - t0) / 4000; bar.style.width = Math.min(100, k * 100) + '%';
-      if (k >= 1) { stop(); try { localStorage.removeItem(SLEEP_KEY); } catch {} show('home'); }
+      if (k >= 1) { stop(); try { localStorage.removeItem(SLEEP_KEY); } catch {} P.woke = true; profile.save(P); show('home'); }
     }, 50);
   });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) w.addEventListener(ev, stop);

@@ -368,7 +368,9 @@ function boost(x, y, w, h, power, tint) {
 function drawRacer(v, color, mine) {
   const w = v.w ?? s.me.w, h = v.h ?? s.me.h, t = -h / 2, l = -w / 2;
   ctx.save(); ctx.translate(v.x + (mine && fx.shudder > 0 ? (Math.random() - 0.5) * 4 : 0), v.y); ctx.rotate((v.spin || 0) + (v.tilt || 0));
-  if (v.inv > 0 && !(v.stall > 0) && Math.floor(v.inv * 12) % 2) ctx.globalAlpha = 0.45;
+  if (v.flip) ctx.scale(Math.cos(v.flip * Math.PI * 2) * 0.95 + (Math.cos(v.flip * Math.PI * 2) >= 0 ? 0.05 : -0.05), 1 + 0.18 * Math.sin(v.flip * Math.PI)); // Race the road: a barrel roll, for show
+  if (v.allOut) ctx.scale(0.94, 1.1); // all out: stretched long and low
+  if (v.inv > 0 && !(v.stall > 0) && !v.trick && Math.floor(v.inv * 12) % 2) ctx.globalAlpha = 0.45;
   const timed = v.dozer > 0 ? ['dozer', v.dozer / T.DOZER_S] : v.rockets > 0 ? ['rockets', v.rockets / T.ROCKETS_S] : null;
   if (timed) { // a timed power-up colours your beam, and the beam's length is the time left
     const [k, frac] = timed, len = 30 + frac * s.H * 0.5, spread = w * (0.9 + frac * 1.4);

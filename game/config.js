@@ -2,7 +2,7 @@
 // The world is H tall and W wide (main.js picks W from the screen; races use RACE_W so both phones match).
 
 // Bump RELEASE with each change you ship; the home screen shows it next to the build's hash.
-export const RELEASE = 12;
+export const RELEASE = 13;
 
 export const T = {
   H: 860,
@@ -49,6 +49,10 @@ export const T = {
   STALL: 0.9, STALL_CHAIN: 0.45, STALL_MAX: 2.2, CHAIN_S: 3, // a crash stalls you; hits within 3 s chain
   CLEAN_S: 3.5, CLEAN_BACK: 4, // clean for 3.5 s after a hit wins back 4 m (+3 per chained hit, up to 3)
   RUBBER_FROM: 10, RUBBER_EASE: 0.8, RUBBER_PUSH: 0.4, // CPU only: beyond 10 m, eases/pushes at k x gap per s
+  // Race the road (Paul, Nov 26: "it needs to show off with tricks and flips and behavior that shows it doesn't even
+  // need to try. When it's losing it should really really try"): ahead by SHOW_FROM m it drives lazily and does a trick
+  // every few seconds; behind by TRY_FROM m it drives perfectly and the push behind it is stronger.
+  ROAD_RACE: { SHOW_FROM: 12, TRY_FROM: 3, SHOW_EVERY: [2.2, 4], TRY_PUSH: 1.1, TRY_CAP: 26, AFTER_S: 5 },
   OIL_STALL: 1.2,
 
   // Close calls

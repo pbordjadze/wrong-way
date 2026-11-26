@@ -598,6 +598,52 @@ function rageTick(s, dt) {
   }
 }
 
+// ---- Race the road: the road's car shows off when it's ahead and goes all out when it's behind ----
+// Tricks are for show: during a flip or a spin it can't be hit. The log keeps each moment and how you drove in the
+// AFTER_S seconds after it (tension, crashes, panic swerves), so we can see whether showing off gets to people.
+const TRICKS = ['flip', 'spin', 'slalom', 'cut'];
+function roadRacer(s, me, v, d, dt) {
+  const C = T.ROAD_RACE, V = (s.vlog ||= { shows: 0, tries: 0, kinds: {}, lead: 0, leadChanges: 0, open: [], show: { n: 0, ten: 0, hits: 0, panic: 0 }, try: { n: 0, ten: 0, hits: 0, panic: 0 } });
+  const R = s.read, mark = (type, kind) => { V.open.push({ t: s.t, type, ten: R.tension, hits: me.hits, panic: R.panic }); emit(s, type === 'show' ? 'roadShow' : 'roadTry', { kind, x: v.x, y: v.y }); };
+  const lead = d > 2 ? 1 : d < -2 ? -1 : V.lead; // who's ahead, with a little give
+  if (V.lead && lead !== V.lead) V.leadChanges++;
+  V.lead = lead;
+  const was = v.state;
+  v.state = d > C.SHOW_FROM ? 'show' : d < -C.TRY_FROM ? 'try' : 'race';
+  v.bot.skill = v.state === 'show' ? 'casual' : v.state === 'try' ? 'oracle' : (v.bot.base ||= v.bot.skill === 'oracle' || v.bot.skill === 'casual' ? 'good' : v.bot.skill);
+  if (v.state === 'try') {
+    if (was !== 'try') { V.tries++; mark('try', 'allOut'); }
+    v.lost -= Math.min(C.TRY_CAP, (-d - C.TRY_FROM) * C.TRY_PUSH) * dt; // it floors it
+  }
+  if (v.state === 'show' && !(v.stall > 0)) {
+    v.trickNext ??= s.t + 1;
+    if (!v.trick && s.t >= v.trickNext) {
+      const kind = TRICKS[Math.floor(s.rng() * TRICKS.length)];
+      v.trick = { kind, t: 0, dur: kind === 'slalom' ? 2.4 : kind === 'cut' ? 1.6 : kind === 'spin' ? 0.8 : 0.7, x0: v.x };
+      V.shows++; V.kinds[kind] = (V.kinds[kind] || 0) + 1; mark('show', kind);
+    }
+  } else if (v.state !== 'show' && v.trick && (v.trick.kind === 'slalom' || v.trick.kind === 'cut')) v.trick = null;
+  if (v.trick) {
+    const k = v.trick; k.t += dt;
+    const p = Math.min(1, k.t / k.dur);
+    if (k.kind === 'flip') { v.flip = p; v.inv = Math.max(v.inv, 0.1); }
+    if (k.kind === 'spin') { v.spin = p * Math.PI * 2; v.inv = Math.max(v.inv, 0.1); }
+    if (k.kind === 'slalom') v.bot.aim = clamp(k.x0 + Math.sin(k.t * 7) * s.r.lane * 1.1, s.r.x + v.w, s.r.x + s.r.w - v.w); // weaving for fun
+    if (k.kind === 'cut') v.bot.aim = me.x; // swings over right in front of you
+    if (p >= 1) { v.trick = null; v.flip = 0; if (k.kind === 'spin') v.spin = 0; v.trickNext = s.t + C.SHOW_EVERY[0] + s.rng() * (C.SHOW_EVERY[1] - C.SHOW_EVERY[0]); }
+  }
+  v.allOut = v.state === 'try';
+  for (const o of V.open) if (!o.done && s.t - o.t >= C.AFTER_S) { // how you drove after it
+    o.done = true; const a = V[o.type]; a.n++; a.ten += R.tension - o.ten; a.hits += me.hits - o.hits; a.panic += R.panic - o.panic;
+  }
+  V.open = V.open.filter((o) => !o.done);
+}
+function roadSummary(s) {
+  const V = s.vlog; if (!V) return null;
+  const avg = (a) => ({ n: a.n, tension: a.n ? Math.round(a.ten / a.n * 100) / 100 : 0, crashes: a.hits, panic: a.panic });
+  return { shows: V.shows, tries: V.tries, leadChanges: V.leadChanges, afterShow: avg(V.show), afterTry: avg(V.try), kinds: V.kinds };
+}
+
 // ---- Bots: same steering cap as you. The oracle plays perfectly; the others are human-like. ----
 // Seconds until a car occupies the band around x at v's height (Infinity if none soon).
 // A weaving car is treated as filling the whole width it sways across.
@@ -658,6 +704,7 @@ export function aim(s, v, bias = null) {
 function botTarget(s, v, dt) {
   const b = v.bot, k = SKILLS[b.skill] || SKILLS.good;
   b.next -= dt;
+  if (v.trick && (v.trick.kind === 'slalom' || v.trick.kind === 'cut')) return b.aim; // showing off: the trick steers
   if (b.next <= 0) {
     b.next = k.react;
     b.aim = aim(s, v) + (Math.random() - 0.5) * 2 * k.noise * s.r.lane;
@@ -742,6 +789,7 @@ export function step(s, dt, input) {
       const d = me.lost - v.lost; // > 0: the CPU is ahead
       if (d > T.RUBBER_FROM) v.lost += Math.min((s.speed / T.PX_PER_M) * 0.9, (d - T.RUBBER_FROM) * T.RUBBER_EASE) * dt;
       else if (d < -T.RUBBER_FROM) v.lost -= Math.min(14, (-d - T.RUBBER_FROM) * T.RUBBER_PUSH) * dt;
+      roadRacer(s, me, v, d, dt);
     }
   }
   if (s.ghost) s.ghost.y += ((s.ghost.yTarget ?? s.ghost.y) - s.ghost.y) * (1 - Math.exp(-4 * dt));
@@ -1019,7 +1067,8 @@ export function summary(s) {
     tension: Math.round((R.n ? R.tensionSum / R.n : 0) * 100) / 100, panic: R.panic,
     dial: Math.round(s.dial * 100) / 100,
     rage: s.rage ? { attacks: s.rage.attacks, survived: s.rage.n, kind: s.rage.kind } : null,
-    grain: grainSummary(s), // idea/safe-grain: share of the run spent on the grain, and how often the road caught you
+    grain: grainSummary(s), road: roadSummary(s), margin: s.mode === 'cpu' && s.rivals[0] ? Math.round(prog(s, s.me) - prog(s, s.rivals[0])) : undefined,
+    sleep: s.sleep ? (s.cause === 'sleep' ? 'done' : s.cause ? 'crash' : 'quit') : undefined, // idea/safe-grain: share of the run spent on the grain, and how often the road caught you
     winner: s.winner, styleAvg: s.t ? Math.round((s.styleSum || 0) / s.t * 100) / 100 : 0, wrongShare: s.t ? Math.round((s.wrongT || 0) / s.t * 100) / 100 : 0,
   };
 }

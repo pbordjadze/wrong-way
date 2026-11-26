@@ -1,6 +1,6 @@
 // The voice: optional, sparse, never explains. At most one line every 20 to 32 s, plus big moments (6 s apart).
 // A line rests 30 minutes once said. Measurements only choose which line fits; no line has a number in it.
-// In Race the voice it speaks in the first person, from its car. Online races stay quiet: that's your friend's.
+// In Race the road (was Race the voice) it speaks in the first person, from its car. Online races stay quiet: that's your friend's.
 import { T } from './config.js';
 import { daysAway, nemesis } from './profile.js';
 

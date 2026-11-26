@@ -167,7 +167,22 @@ async function same(a, b) {
 // The run log: POST one summary (the game does this only when "Send run stats" is on); GET the latest.
 const FIELDS = { mode: 'string', seconds: 'number', metres: 'number', cause: 'string', closeCalls: 'number', bestStreak: 'number',
   crashes: 'number', tension: 'number', panic: 'number', dial: 'number', winner: 'string', release: 'number',
-  runNo: 'number' }; // runNo: this phone's run count, so a new player's first runs show as 1, 2, 3 (no id, no name)
+  runNo: 'number', // runNo: this phone's run count, so a new player's first runs show as 1, 2, 3 (no id, no name)
+  retryS: 'number', margin: 'number', leadChanges: 'number', sleep: 'string', lockTries: 'number', woke: 'number' };
+// Nested numbers some runs carry: the safe grain, and Race the road's show-offs and all-out pushes with how you drove after.
+const NESTED = { grain: ['onShare', 'tests', 'passes', 'probes', 'trustShare', 'saves'],
+  road: ['shows', 'tries', 'leadChanges', 'afterShow', 'afterTry', 'kinds'] };
+function numbersOnly(v, keys, depth = 0) {
+  if (!v || typeof v !== 'object' || depth > 2) return undefined;
+  const out = {};
+  for (const k of keys || Object.keys(v).slice(0, 8)) {
+    if (!/^[a-zA-Z]{1,16}$/.test(k)) continue;
+    const x = v[k];
+    if (typeof x === 'number' && Number.isFinite(x)) out[k] = x;
+    else if (x && typeof x === 'object') { const o = numbersOnly(x, null, depth + 1); if (o) out[k] = o; }
+  }
+  return out;
+}
 // A lab build's run also carries `extra` (flat values its idea adds to the summary), `events` (the run's key
 // moments, each { t, type, ...a few small fields }) and `samples` (every 2 s: [t, metres, speed, mood, x, ...]).
 // Only numbers and short strings survive, so nothing but the run itself can be in it.
@@ -199,8 +214,7 @@ async function runs(request, env, lab) {
     }
     const r = body.rage;
     if (r && typeof r === 'object') run.rage = { attacks: +r.attacks || 0, survived: +r.survived || 0, kind: typeof r.kind === 'string' ? r.kind.slice(0, 12) : null };
-    const g = body.grain; // the safe grain: share of the run on the line, its tests, saves (numbers only)
-    if (g && typeof g === 'object') { run.grain = {}; for (const k of ['onShare', 'tests', 'passes', 'probes', 'trustShare', 'saves']) if (typeof g[k] === 'number' && Number.isFinite(g[k])) run.grain[k] = g[k]; }
+    for (const [k, keys] of Object.entries(NESTED)) { const o = numbersOnly(body[k], keys); if (o) run[k] = o; }
     if (lab) Object.assign(run, labDetail(body)); // lab builds log generously: what happened, not who
     run.at = new Date().toISOString();
     if (run.mode === 'endless' && run.metres > 0 && run.metres < 1e6) { // keep the top 3 for the home screen

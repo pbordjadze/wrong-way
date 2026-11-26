@@ -30,7 +30,10 @@ request to this one through a service binding (`WRONG_WAY`). `server.js` bundles
   `#room=<name>` on the link picks another.
 - **Run log:** on by default since release 9 (the password page says so; phones that had the game were switched on
   once); Settings > Send run stats turns it off. Each run carries its release, the phone's run count (`runNo`, no id)
-  and the safe grain's numbers (`grain`: share of the run on the line, trusted share, tests passed, saves). Each run's summary (no name, no
+  and the safe grain's numbers (`grain`: share of the run on the line, trusted share, tests passed, saves).
+  Since release 13 also: `retryS` (seconds since the last run ended), quits (`cause: quit`), race `margin` (m, + = you
+  ahead) and `leadChanges`, `road` in Race the road (its show-offs and all-out pushes, and your tension, crashes and panic
+  swerves in the 5 s after each), Sleep's outcome (`sleep`), and `lockTries`/`woke` (opening the game during Sleep's lock). Each run's summary (no name, no
   device id) goes to Workers KV `paulbordjadze-com-wrong-way` (binding `WW_KV`) as `run:<time>`, kept 400 days.
   Read it signed in at `/wrong-way/runs` (latest 300, JSON).
 - **Home screen:** `manifest.webmanifest` and `icons/` (The Sign, drawn in `icons/sign.svg`) are served without the
