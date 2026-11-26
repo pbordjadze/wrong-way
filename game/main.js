@@ -2,6 +2,7 @@
 import { T, RELEASE } from './config.js';
 import { newRun, step, summary, progressOf, clamp, aim } from './sim.js';
 import { draw } from './draw.js';
+import { placeAt } from './scenery.js';
 import { audio } from './audio.js';
 import { makeVoice, voiceTick, END, RACE_END } from './voice.js';
 import * as profile from './profile.js';
@@ -261,12 +262,13 @@ function handle(s) {
         fx.whoosh.push({ side: e.side, streak: e.streak, t: 0 });
         if (e.streak >= 3) fx.edgeBlue = 1;
         if (e.streak >= 5) { fx.flash = Math.max(fx.flash, 0.15); fx.rings.push({ x: s.me.x, y: s.me.y, color: '#fff', size: 3, t: 0 }); }
-        audio.sfx('horn', panX(e.x)); audio.sfx('close', 0, e.streak);
+        audio.sfx('close', panX(e.x) * 0.5, e.streak);
         break;
       case 'crash':
         sparks(e.x, e.y, mine ? '#4aa8ff' : '#ff8a2a', 26, 300); sparks(e.x, e.y, '#ffe27a', 10, 300);
         fx.shake = Math.max(fx.shake, mine ? (s.race ? 8 : 14) : 4);
-        audio.sfx(s.race ? 'bump' : 'crunch', panX(e.x));
+        audio.sfx(s.race ? 'bump' : mine ? 'crash' : 'crunch', panX(e.x));
+        if (mine && !s.race) fx.broke = 1.6; // the film snapped: the music stops while the reel flaps out
         if (mine) { fx.flash = s.race ? 0.2 : 0.5; if (!s.race) fx.hitstop = 0.075; if (navigator.vibrate) navigator.vibrate(s.race ? 60 : 160); }
         if (mine && mode === 'online') talk('crash');
         break;
@@ -276,19 +278,22 @@ function handle(s) {
       case 'launch': if (mine) audio.sfx('launch'); break;
       case 'fire': audio.sfx('boom', panX(e.x)); break;
       case 'pileup': sparks(e.x, e.y, '#ffe27a', 24, 280); sparks(e.x, e.y, '#b7a07c', 14, 200); fx.shake = Math.max(fx.shake, 6); audio.sfx('crunch', panX(e.x)); break;
-      case 'moment': audio.sfx('windup'); fx.shake = Math.max(fx.shake, 2); fx.flash = Math.max(fx.flash, 0.12); break;
-      case 'feel': { const c = MOODS[e.mood]?.tint || '#ffffff'; fx.rings.push({ x: s.me.x, y: s.me.y, color: c, size: 2.2, t: 0 }); break; }
+      case 'moment': audio.sfx('swap'); fx.shake = Math.max(fx.shake, 2); fx.flash = Math.max(fx.flash, 0.12); break;
+      case 'feel': { audio.sfx('mood:' + e.mood); const c = MOODS[e.mood]?.tint || '#ffffff'; fx.rings.push({ x: s.me.x, y: s.me.y, color: c, size: 2.2, t: 0 }); break; }
       case 'brake': audio.sfx('horn', panX(e.x)); break;
       case 'oil': if (mine && mode === 'online') room?.send({ oil: { x: (e.slick.x - s.r.x) / s.r.w, P: e.slick.P } }); break;
       case 'oilHit': sparks(e.x, e.y, '#9dff5a', 14); audio.sfx('bump', panX(e.x)); break;
       case 'rageWindup': audio.sfx('windup'); fx.shake = Math.max(fx.shake, 3); break;
-      case 'coin': sparks(e.x, e.y, '#ffc83c', 8, 160); fx.rings.push({ x: e.x, y: e.y, color: '#ffc83c', size: 0.4, t: 0 }); audio.sfx('close', 0, Math.min(6, e.n)); break;
+      case 'coin': sparks(e.x, e.y, '#ffc83c', 8, 160); fx.rings.push({ x: e.x, y: e.y, color: '#ffc83c', size: 0.4, t: 0 }); audio.sfx('coin', panX(e.x) * 0.5, Math.min(6, e.n)); break;
       case 'trailAll': fx.rings.push({ x: s.me.x, y: s.me.y, color: '#ffc83c', size: 3, t: 0 }); sparks(s.me.x, s.me.y, '#ffc83c', 30, 300); fx.flash = Math.max(fx.flash, 0.12); audio.sfx('pickup'); break;
-      case 'lorryWarn': audio.sfx('windup'); fx.shake = Math.max(fx.shake, 5); break;
+      case 'lorryWarn': audio.sfx('lorryWarn'); fx.shake = Math.max(fx.shake, 5); break;
       case 'setpiece': audio.sfx('crunch'); fx.shake = Math.max(fx.shake, 10); fx.slow = 0.5; fx.flash = Math.max(fx.flash, 0.2); break;
-      case 'threat': if (e.what === 'hush') audio.sfx('windup'); else audio.sfx('horn'); break;
+      case 'threat': audio.sfx(e.what, e.what === 'tailgater' ? 0 : panX(s.me.x) * 0.3); break; // each threat has its own stinger (feint: its blinker clicks instead)
+      case 'act': audio.sfx(e.what); break;
+      case 'feinted': audio.sfx('feinted'); break;
+      case 'npcHonk': { const n = performance.now(); if (n - (fx.honkAt || 0) > 120) { fx.honkAt = n; audio.sfx('npcHonk', panX(e.x)); } break; }
       case 'learn': P.known = [...new Set([...(P.known || []), e.what])]; profile.save(P); break; // met once, on a quiet road
-      case 'hushEnd': fx.shake = Math.max(fx.shake, 5); audio.sfx('horn'); break;
+      case 'hushEnd': fx.shake = Math.max(fx.shake, 5); fx.honkAt = performance.now(); audio.sfx('hushEnd'); break;
       case 'bluff': fx.rings.push({ x: s.me.x, y: s.me.y, color: '#a46bff', size: 2.5, t: 0 }); break;
       case 'skid': audio.sfx('crunch', panX(e.x)); fx.shake = Math.max(fx.shake, 4); break;
       case 'setpieceSurvived': fx.rings.push({ x: s.me.x, y: s.me.y, color: '#ffc83c', size: 2.5, t: 0 }); sparks(s.me.x, s.me.y, '#ffc83c', 24, 260); break;
@@ -508,7 +513,11 @@ function frame(now) {
   const live = !!run && screen === 'play' && !run.over && countdown <= 0 && !paused;
   if (s) {
     audio.engine(s.speed, live, s.calm);
-    audio.music({ heat: s.heat, calm: s.calm, running: live && !(s.words && s.words.silence && s.t < s.words.silence), rage: s.rage && s.rage.phase !== 'calm' ? s.rage.phase : null });
+    fx.broke = Math.max(0, (fx.broke || 0) - real);
+    const tw = /^(red|gold)-([\d.]+)$/.exec((s.words && s.words.tint) || ''), warm = (tw ? (tw[1] === 'gold' ? 1 : -1) * +tw[2] : 0) + (s.feel && s.feel.name === 'warming' ? 0.5 : 0);
+    audio.music({ heat: s.heat, calm: s.calm, running: live && !(s.words && s.words.silence && s.t < s.words.silence), rage: s.rage && s.rage.phase !== 'calm' ? s.rage.phase : null,
+      place: s.race ? 'city' : placeAt(s.dist), warm, hush: live && !!s.hush, lesson: live && !!(s.lesson && s.t < s.lesson.until), broke: fx.broke > 0 });
+    if (live) audio.tick(s, panX);
     if (live) for (const c of s.cars) if (!c.whooshed && !c.flung && c.y > s.me.y) { c.whooshed = true; audio.sfx('whoosh', panX(c.x + c.w / 2)); }
   }
   // draw
