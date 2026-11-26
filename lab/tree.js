@@ -13,4 +13,8 @@ export const TREE = [
   // Two of your parked ideas, as examples. Rename, rewrite or delete them.
   { id: 'ghosts', name: 'Ghosts', line: 'Race a friend\'s recorded run when they\'re not online.', parent: 'main', branches: [] },
   { id: 'forks', name: 'Forks in the road', line: 'Endless as a road that branches into stories.', parent: 'main', branches: [] },
+
+  // Idea jam, the night of 2026-11-25 ET. Each leaf is one idea/ branch: your words, then what got built.
+  { id: 'jam-1125', name: 'Jam 2026-11-25', line: 'One night of quick ideas. Prune freely: deleting a branch deletes its preview.', parent: 'main', branches: [] },
+  { id: 'mused', name: 'Mused', line: 'Things you mused about earlier, built as thin slices during the jam.', parent: 'jam-1125', branches: [] },
 ];
