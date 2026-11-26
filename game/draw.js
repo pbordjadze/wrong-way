@@ -183,6 +183,10 @@ function drawAmber(c) {
   const flick = tell && p.what === 'brake' && Math.floor(s.t * 12) % 2 === 0, hot = c.braking || flick;
   ctx.fillStyle = `rgba(255,${hot ? 70 : 160},50,${hot ? 1 : 0.5})`;
   ctx.fillRect(c.x + c.w * 0.08, c.y + c.h - 5, c.w * 0.22, 4); ctx.fillRect(c.x + c.w * 0.7, c.y + c.h - 5, c.w * 0.22, 4);
+  if (c.signal && s.t - c.signalT < 1 && Math.floor(s.t * 8) % 2 === 0) { // its blinker as it gets out of the way
+    const sx = c.signal < 0 ? c.x - 3 : c.x + c.w - 4;
+    ctx.fillStyle = '#ffb000'; ctx.fillRect(sx, c.y + 2, 7, 6); ctx.fillRect(sx, c.y + c.h - 8, 7, 6);
+  }
   if (c.braking) {
     const g = ctx.createRadialGradient(c.x + c.w / 2, c.y + c.h, 2, c.x + c.w / 2, c.y + c.h, c.w);
     g.addColorStop(0, 'rgba(255,70,50,.35)'); g.addColorStop(1, 'rgba(255,70,50,0)');

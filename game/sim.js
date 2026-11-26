@@ -219,6 +219,31 @@ function behave(s, c, dt) {
   c.temper = clamp(s.style + c.tOff, 0, 1);
   c.x = clamp(c.x, r.x + 2, r.x + r.w - c.w - 2);
 }
+// Solid traffic (idea/solid-traffic): a car going your way doesn't ghost through oncoming cars. When one is about to
+// run into it, it signals and moves over a lane if there's room; if not, they hit and both go flying (a pileup).
+function solidTick(s) {
+  const { r } = s;
+  for (const c of s.cars) {
+    if (c.kind !== 'amber' || c.flung) continue;
+    for (const o of s.cars) {
+      if (o === c || o.flung || o.kind === 'amber' || o.kind === 'tank') continue;
+      if (o.x + o.w * 0.9 < c.x || o.x + o.w * 0.1 > c.x + c.w || o.y > c.y + c.h) continue;
+      const gap = c.y - (o.y + o.h), close = o.own - c.own; // o comes down onto c from above
+      if (gap <= 0) {
+        fling(s, c, o.x + o.w / 2, 0.7); fling(s, o, c.x + c.w / 2, 0.7);
+        emit(s, 'pileup', { x: c.x + c.w / 2, y: c.y });
+        break;
+      }
+      if (close > 0 && gap / close < 1.2 && c.targetX === null && !c.dodged) {
+        const free = (lane) => lane >= 0 && lane < r.lanes && !s.cars.some((k) => k !== c && !k.flung && k.lane === lane && Math.abs(k.y - c.y) < c.h * 2.2);
+        const dirs = [-1, 1].sort(() => (c.r() < 0.5 ? -1 : 1));
+        const d = dirs.find((d) => free(c.lane + d));
+        c.dodged = true;
+        if (d) { c.lane += d; c.targetX = r.x + r.lane * (c.lane + 0.5) - c.w / 2; c.signal = d; c.signalT = s.t; emit(s, 'dodge', { x: c.x + c.w / 2 }); }
+      }
+    }
+  }
+}
 function slide(c, v) {
   if (c.targetX === null) return;
   const d = c.targetX - c.x;
@@ -527,6 +552,7 @@ export function step(s, dt, input) {
     behave(s, c, dt);
     c.y += (s.speed + c.own) * dt;
   }
+  solidTick(s);
   s.cars = s.cars.filter((c) => c.y < s.H + 200 && c.y > -2000 && c.x > -300 && c.x < s.W + 300);
   for (const p of s.pickups) p.y += s.speed * dt;
   s.pickups = s.pickups.filter((p) => !p.taken && p.y < s.H + 50);
