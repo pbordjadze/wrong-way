@@ -60,7 +60,7 @@ function show(id) {
   screen = id;
   for (const k of ['home', 'settings', 'lobby', 'pick', 'end', 'sleep']) $(k).hidden = k !== id;
   if (id === 'sleep') sleepScreen();
-  $('quit').hidden = id !== 'play';
+  $('quit').hidden = id !== 'play'; $('meter').hidden = true;
   keepAwake(id === 'play');
   if (id === 'home' || id === 'end') setTimeout(checkVersion, 1500);
   if (id === 'home') { signFace('home-sign', (P.road || { rel: 0 }).rel); $('home-best').textContent = P.best > 0 ? `best ${P.best} m` : ''; showTop(); startDemo(); }
@@ -111,7 +111,7 @@ function showEndTop(metres) {
   fetchTop().then((top) => {
     if (!top.length || $('end').hidden) return;
     const all = top.concat(metres).sort((a, b) => b - a).slice(0, 3), rank = all.indexOf(metres);
-    $('end-top').textContent = `world top ${all.map(fmtM).join(' · ')} m · ` + (rank >= 0 ? `you're #${rank + 1}` : `${fmtM(all[0] - metres)} m off the top`);
+    $('end-top').textContent = `world top ${all.map(fmtM).join(' · ')} m\n` + (rank >= 0 ? `you're #${rank + 1}` : `${fmtM(all[0] - metres)} m off the top`);
   });
 }
 
@@ -582,6 +582,10 @@ function frame(now) {
     }
     ctx.restore();
   }
+  // your distance, live, top left (Paul: "it should probably show your score live as you run, no?")
+  const showM = run && mode === 'endless' && screen === 'play' && !run.over;
+  if (showM) { const t = `${Math.round(run.dist + run.bonus).toLocaleString('en-US')} m`; if ($('meter').textContent !== t) $('meter').textContent = t; }
+  if ($('meter').hidden === !!showM) $('meter').hidden = !showM;
   requestAnimationFrame(frame);
 }
 // ---- Sleep (idea/sleep): a mode that winds you down instead of hooking you ----

@@ -49,6 +49,8 @@
     width: min(calc(100% - 32px), 420px); text-align: center; font-size: 20px; font-weight: 700; font-style: italic;
     text-shadow: 0 2px 10px #000, 0 0 2px #000; opacity: 0; transition: opacity .35s; }
   #say.on { opacity: 1; }
+  #meter { position: fixed; z-index: 4; top: calc(env(safe-area-inset-top, 0px) + 16px); left: max(14px, env(safe-area-inset-left)); pointer-events: none;
+    font-family: 'Overpass Mono', ui-monospace, monospace; font-size: 15px; font-variant-numeric: tabular-nums; color: #f2efe6; opacity: .55; text-shadow: 0 1px 4px #000; }
   #quit { position: fixed; z-index: 4; top: calc(env(safe-area-inset-top, 0px) + 10px); right: max(12px, env(safe-area-inset-right)); width: 40px; height: 36px;
     border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); cursor: pointer; font-size: 16px; }
   /* idea/sleep */
@@ -67,6 +69,7 @@
 <canvas id="game"></canvas>
 <div id="say" aria-live="polite"></div>
 <button id="quit" type="button" aria-label="Home" hidden>&#10005;</button>
+<div id="meter" aria-hidden="true" hidden></div>
 
 <div id="home" class="screen">
   <div class="lockup"><svg class="sign" id="home-sign" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="#e8242f" stroke="#f2efe6" stroke-width="2.5"/><path class="bar" d="M27 50 H58 Q68 50 72 40" fill="none" stroke="#f2efe6" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="panel"><div>WRONG WAY</div></div></div>
@@ -124,7 +127,7 @@
   <div class="big" id="end-big"></div>
   <div class="line" id="end-line"></div>
   <div class="dim" id="end-note"></div>
-  <div class="dim" id="end-top"></div>
+  <div class="dim" id="end-top" style="white-space: pre-line; line-height: 1.7"></div>
   <div class="stack">
     <button class="btn main" id="end-again" type="button">Again</button>
     <button class="btn small" id="end-home" type="button">Home</button>
