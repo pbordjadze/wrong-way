@@ -36,6 +36,23 @@ export const WORDS = {
   echo:      { built: false, means: 'The road repeats a pattern you drove earlier, back at you.' },
 };
 
+// MOODS: how the road feels from moment to moment inside a run, on top of the beat. Each has what sets it off
+// (the trigger lives in game/sim.js › feelTick, named here) and how it looks. Everything is visual: Paul plays muted.
+//   tint, pulse  the asphalt glows this colour, pulsing this strongly
+//   temper       added to every car's anger (-1 kind .. +1 furious) while it lasts
+//   beams        cars flash high beams at you        dim     headlights fade (0..1)
+//   lidded       headlights narrow to slits (smug)   wiggle  cars bob, like laughing
+//   hazards      'slow' (a calm wave) or 'fast' (cackling)
+//   pop          every headlight flares white at once, a gasp
+export const MOODS = {
+  irritated: { when: 'a close call, crossing onto the wrong side', tint: '#ff3b30', pulse: 0.3, temper: 0.35, beams: true },
+  sulking:   { when: 'you drive kindly but it is not ready to forgive; after you beat its rage', tint: '#55585e', pulse: 0.35, temper: 0.1, dim: 0.6 },
+  gloating:  { when: 'it knocked your shield off', tint: '#ff8a1a', pulse: 0.18, temper: 0.25, wiggle: 1, hazards: 'fast' },
+  surprised: { when: 'a streak of close calls, passing your best, surviving its rage', pop: 1 },
+  warming:   { when: 'six seconds of kind driving on your own side; it parts traffic for you', tint: '#ffc83c', pulse: 0.3, temper: -0.45, hazards: 'slow' },
+  smug:      { when: 'its parked car made you flinch; you panic-swerve on an angry road', tint: '#a46bff', pulse: 0.15, temper: 0.15, lidded: 1 },
+};
+
 export const STORY = [
   // ---- the angry arc: the worst relationship you can build ----
   { at: -0.15, arc: 'angry', says: 'Watch it.',

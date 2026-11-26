@@ -1,6 +1,14 @@
 // Drawing only: reads the run's state, never changes it. A night highway; mood lives in colour and light.
 import { T, KINDS, POWERUPS } from './config.js';
 import { progressOf } from './sim.js';
+import { MOODS } from './road-language.js';
+
+// the road's mood right now (one road): its look, and how strongly (fades in fast, out over the last half second)
+function mood() {
+  const f = s.feel; if (!f) return null;
+  const age = s.t - f.t0, k = Math.min(1, age * 5) * Math.min(1, (f.dur - age) * 2);
+  return k > 0 ? { ...MOODS[f.name], name: f.name, k, age } : null;
+}
 
 let ctx, s, fx;
 
@@ -60,6 +68,13 @@ export function draw(context, state, effects) {
     for (const sl of s.slicks) drawSlick(sl.x, atProg(sl.P), sl.owner);
   }
 
+  const M = mood();
+  if (M && M.tint) { // the asphalt answers: a wash of the mood's colour, pulsing, rolling up the road from your car
+    const a = M.k * M.pulse * (0.65 + 0.35 * Math.sin(s.t * 7)), ry = me.y - (M.age * 1400);
+    ctx.fillStyle = M.tint; ctx.globalAlpha = a; ctx.fillRect(r.x, -40, r.w, s.H + 80);
+    if (M.age < 0.8) { ctx.globalAlpha = Math.min(0.6, a * 2.2); ctx.fillRect(r.x, ry - 30, r.w, 60); }
+    ctx.globalAlpha = 1;
+  }
   for (const p of s.pickups) drawPickup(p);
   for (const c of s.cars) drawCar(c);
   for (const sh of s.shells) { ctx.fillStyle = '#ff5a3c'; ctx.beginPath(); ctx.arc(sh.x, sh.y, 4, 0, 7); ctx.fill(); }
@@ -104,6 +119,13 @@ function sheen(l, t, w, h) {
 }
 
 function drawCar(c) {
+  const M = mood();
+  if (M && M.wiggle && !c.flung) { // laughing: the cars bob
+    ctx.save(); ctx.translate(0, Math.sin(s.t * 22 + c.phase) * 3 * M.k); drawCar0(c); ctx.restore(); return;
+  }
+  drawCar0(c);
+}
+function drawCar0(c) {
   if (c.flung) {
     ctx.save(); ctx.translate(c.x + c.w / 2, c.y + c.h / 2); ctx.rotate(c.rot); ctx.translate(-(c.x + c.w / 2), -(c.y + c.h / 2));
     body(c); ctx.restore(); return;
@@ -142,10 +164,29 @@ function face(c) {
   if (s.words && s.words.greeting && s.t < 3 && Math.floor(s.t * 3) % 2 === 0) { // a wave hello: every car's hazards at once
     ctx.fillStyle = 'rgba(255,176,0,.95)'; ctx.fillRect(c.x - 2, c.y + 2, 5, 5); ctx.fillRect(c.x + c.w - 3, c.y + 2, 5, 5); ctx.fillRect(c.x - 2, c.y + c.h - 8, 5, 5); ctx.fillRect(c.x + c.w - 3, c.y + c.h - 8, 5, 5);
   }
+  const M = mood();
+  if (M && M.hazards && Math.floor(s.t * (M.hazards === 'fast' ? 9 : 2.5) + (M.hazards === 'fast' ? c.phase : 0)) % 2 === 0) {
+    ctx.fillStyle = 'rgba(255,176,0,.95)'; ctx.fillRect(c.x - 2, c.y + 2, 5, 5); ctx.fillRect(c.x + c.w - 3, c.y + 2, 5, 5); ctx.fillRect(c.x - 2, c.y + c.h - 8, 5, 5); ctx.fillRect(c.x + c.w - 3, c.y + c.h - 8, 5, 5);
+  }
   const t = c.temper ?? 0.5, ang = Math.max(0, (t - 0.5) * 2), calm = Math.max(0, (0.5 - t) * 2);
   const y = c.y + c.h - 5, lw = c.w * 0.32, cx = c.x + c.w / 2;
-  if (ang > 0.15 || c.honk > 0) { // high beams flicker when it's mad or honking
-    const on = c.honk > 0 ? Math.floor(c.honk * 14) % 2 === 0 : Math.sin(s.t * 9 + c.phase) > 1 - ang * 0.5;
+  if (M && M.pop && M.age < 0.5) { // a gasp: every headlight flares white
+    const g = ctx.createRadialGradient(cx, y, 2, cx, y + c.h, c.h * 2.2);
+    g.addColorStop(0, `rgba(255,255,255,${(0.9 * (1 - M.age * 2)).toFixed(2)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, y + c.h, c.h * 2.2, 0, 7); ctx.fill();
+  }
+  if (M && M.lidded) { // smug: lights narrowed to slits
+    ctx.fillStyle = '#fff6d8'; ctx.fillRect(cx - c.w * 0.42, y - 1, lw, 1.6 + 2 * (1 - M.k)); ctx.fillRect(cx + c.w * 0.42 - lw, y - 1, lw, 1.6 + 2 * (1 - M.k));
+    return;
+  }
+  ctx.save(); if (M && M.dim) ctx.globalAlpha = 1 - M.dim * M.k;
+  faceLights(c, t, ang, calm, y, lw, cx, M);
+  ctx.restore();
+}
+function faceLights(c, t, ang, calm, y, lw, cx, M) {
+  const flash = M && M.beams && Math.floor(s.t * 10 + c.phase) % 3 === 0; // irritated: everyone flashes you
+  if (ang > 0.15 || c.honk > 0 || flash) { // high beams flicker when it's mad or honking
+    const on = flash || (c.honk > 0 ? Math.floor(c.honk * 14) % 2 === 0 : Math.sin(s.t * 9 + c.phase) > 1 - ang * 0.5);
     if (on) {
       const g = ctx.createRadialGradient(cx, y, 2, cx, y + c.h * 1.2, c.h * 1.6);
       g.addColorStop(0, 'rgba(255,250,225,.55)'); g.addColorStop(1, 'rgba(255,250,225,0)');
@@ -165,10 +206,10 @@ function face(c) {
     ctx.fillRect(c.x - 1, c.y + 3, 4, 4); ctx.fillRect(c.x + c.w - 3, c.y + 3, 4, 4);
   }
   if (c.honk > 0) { // honk: little lines thrown off the bumper
-    ctx.strokeStyle = `rgba(255,240,200,${(c.honk / 0.7).toFixed(2)})`; ctx.lineWidth = 2;
+    ctx.strokeStyle = `rgba(255,240,200,${(c.honk / 0.7).toFixed(2)})`; ctx.lineWidth = 3;
     const k = 1 - c.honk / 0.7;
     for (const a of [-0.9, -0.3, 0.3, 0.9]) {
-      const r0 = c.w * (0.35 + k * 0.5), r1 = r0 + 6;
+      const r0 = c.w * (0.35 + k * 0.7), r1 = r0 + 10;
       ctx.beginPath(); ctx.moveTo(cx + Math.sin(a) * r0, y + Math.cos(a) * r0); ctx.lineTo(cx + Math.sin(a) * r1, y + Math.cos(a) * r1); ctx.stroke();
     }
   }

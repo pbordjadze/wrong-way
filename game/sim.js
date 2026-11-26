@@ -2,6 +2,7 @@
 // step() with a fixed dt. Traffic draws only from seeded generators, so two phones given the same seed
 // see the same road; nothing a player does feeds back into those generators.
 import { T, KINDS, POWERUP_POOL } from './config.js';
+import { MOODS } from './road-language.js';
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -264,7 +265,7 @@ function behave(s, c, dt) {
   }
   c.honk = Math.max(0, c.honk - dt);
   c.tOff = Math.max(-0.5, c.tOff - dt * 0.05); // a honk's grudge fades
-  c.temper = clamp(s.style + c.tOff + ((s.words.frown || 0) - (s.words.smile || 0)) * 0.6, 0, 1);
+  c.temper = clamp(s.style + c.tOff + ((s.words.frown || 0) - (s.words.smile || 0)) * 0.6 + (s.feelTemper || 0), 0, 1);
   if (s.words.honk && ahead && c.y > s.H * 0.15 && c.honk <= 0 && c.r() < s.words.honk * dt * 0.6) { c.honk = 0.7; emit(s, 'npcHonk', { x: c.x + c.w / 2 }); }
   c.x = clamp(c.x, r.x + 2, r.x + r.w - c.w - 2);
 }
@@ -680,6 +681,40 @@ export function step(s, dt, input) {
   }
   moodTick(s, dt);
   if (s.rage) rageTick(s, dt);
+  if (!s.race && s.mySide) feelTick(s, dt);
+}
+
+// ---- The road's mood inside a run (one road): quick, visible reactions to what you just did ----
+function feel(s, name, dur) {
+  const f = s.feel;
+  if (f && f.name === 'surprised' && s.t - f.t0 < 0.6 && name !== 'surprised') { s.feelNext = [name, dur]; return; }
+  s.feel = { name, t0: s.t, dur };
+  emit(s, 'feel', { mood: name });
+}
+function feelTick(s, dt) {
+  const me = s.me, half = s.r.x + Math.floor(s.r.lanes / 2) * s.r.lane, wrong = (s.mySide === 'left') !== (me.x < half);
+  const angry = (s.words.frown || 0) > 0, friendly = (s.words.smile || 0) > 0;
+  for (const e of s.events) {
+    if (e.type === 'close' && e.who === 'me') {
+      if (e.streak >= 3) feel(s, 'surprised', 1.2);
+      else if (e.wrong || !friendly) feel(s, 'irritated', 1.8);
+      else feel(s, 'surprised', 0.9);
+    }
+    if (e.type === 'shieldPop' && e.who === 'me') feel(s, 'gloating', 2.5);
+    if (e.type === 'rageSurvived') { feel(s, 'surprised', 1.2); s.feelNext = ['sulking', 4]; }
+    if (e.type === 'passBest') feel(s, 'surprised', 1.5);
+    if (e.type === 'act') { if (e.what === 'parting') feel(s, 'warming', 3); else s.smugAt = s.t; }
+  }
+  if (s.read.panic > (s.panicSeen || 0)) { s.panicSeen = s.read.panic; if (angry || s.t - (s.smugAt ?? -99) < 6) feel(s, 'smug', 2.5); }
+  if (wrong && !s.wasWrong && s.t > 2) feel(s, 'irritated', 2);
+  s.wasWrong = wrong;
+  // kindness: on your own side, smooth hands, no shaving
+  const kind = !wrong && Math.abs(s.read.vel) < 0.7 && s.t - Math.max(me.lastNm, 0) > 3;
+  s.kindT = kind ? (s.kindT || 0) + dt : 0;
+  if (s.kindT > 6) { s.kindT = 0; feel(s, angry && !s.sulked ? 'sulking' : 'warming', 3); if (angry) s.sulked = true; }
+  const f = s.feel;
+  if (f && s.t - f.t0 > f.dur) { s.feel = null; if (s.feelNext) { const [n, d] = s.feelNext; s.feelNext = null; feel(s, n, d); } }
+  s.feelTemper = s.feel ? (MOODS[s.feel.name].temper || 0) * Math.min(1, (s.t - s.feel.t0) * 4) : 0;
 }
 
 // A summary of a run: what the profile, the dial and the (opt-in, anonymous) run log keep.

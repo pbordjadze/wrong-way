@@ -7,7 +7,7 @@ import { makeVoice, voiceTick, END, RACE_END } from './voice.js';
 import * as profile from './profile.js';
 import { joinRoom, logRun } from './net.js';
 import { TO_WICKED, TO_PAUL } from './trash-talk.js';
-import { beatFor, nudge } from './road-language.js';
+import { beatFor, nudge, MOODS } from './road-language.js';
 
 const DT = 1 / 120;
 // A lab build (an idea/ branch's preview) logs every run in detail to its own log, on by default (README › The lab).
@@ -267,7 +267,8 @@ function handle(s) {
       case 'launch': if (mine) audio.sfx('launch'); break;
       case 'fire': audio.sfx('boom', panX(e.x)); break;
       case 'pileup': sparks(e.x, e.y, '#ffe27a', 24, 280); sparks(e.x, e.y, '#e0913a', 14, 200); fx.shake = Math.max(fx.shake, 6); audio.sfx('crunch', panX(e.x)); break;
-      case 'moment': audio.sfx('windup'); fx.shake = Math.max(fx.shake, 2); break;
+      case 'moment': audio.sfx('windup'); fx.shake = Math.max(fx.shake, 2); fx.flash = Math.max(fx.flash, 0.12); break;
+      case 'feel': { const c = MOODS[e.mood]?.tint || '#ffffff'; fx.rings.push({ x: s.me.x, y: s.me.y, color: c, size: 2.2, t: 0 }); break; }
       case 'brake': audio.sfx('horn', panX(e.x)); break;
       case 'oil': if (mine && mode === 'online') room?.send({ oil: { x: (e.slick.x - s.r.x) / s.r.w, P: e.slick.P } }); break;
       case 'oilHit': sparks(e.x, e.y, '#9dff5a', 14); audio.sfx('bump', panX(e.x)); break;
