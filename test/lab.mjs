@@ -1,8 +1,8 @@
 // The lab, over plain HTTP: the real site's /wrong-way/lab, and a copy pretending to be an idea/ branch's preview.
 //   npx wrangler dev --port 8787
-//   npx wrangler dev --port 8788 --inspector-port 9230 --var WW_TEST_HOST:idea-ghost-run-paulbordjadze-com.paul-bordjadze.workers.dev
-//   node wrong-way/test/lab.mjs
-// A third address, a preview of some other branch, should serve no game: --var WW_TEST_HOST:fix-x-paulbordjadze-com.paul-bordjadze.workers.dev
+//   npx wrangler dev --port 8788 --inspector-port 9230 --var WW_TEST_HOST:idea-ghost-run-wrong-way.paul-bordjadze.workers.dev
+//   node test/lab.mjs
+// A third address, a preview of some other branch, should serve no game: --var WW_TEST_HOST:fix-x-wrong-way.paul-bordjadze.workers.dev
 import { readFileSync } from 'node:fs';
 
 const MAIN = 'http://127.0.0.1:8787/wrong-way/', LAB = 'http://127.0.0.1:8788/wrong-way/';

@@ -1,4 +1,4 @@
-// Bot playtests for the rules in game/sim.js, run in Node (no browser): node wrong-way/test/bots.mjs
+// Bot playtests for the rules in game/sim.js, run in Node (no browser): node test/bots.mjs
 // Prints how far each skill gets in Endless, what kills it, and whether the oracle survives every rage pattern.
 import { newRun, step, summary, progressOf } from '../game/sim.js';
 import { T } from '../game/config.js';
