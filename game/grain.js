@@ -183,7 +183,7 @@ function protect(s, g, dt) {
       const lane = Math.round((c.x + c.w / 2 - r.x) / r.lane - 0.5) + d, x = r.x + r.lane * (lane + 0.5) - c.w / 2;
       const lineTo = g.pend ? g.pend.to : g.lane;
       if (lane < (s.closed || 0) || lane > r.lanes - 1 - (s.closed || 0) || hits(x) || lane === lineTo || lane === g.lane) continue; // never into where the line (and your thumb) is going
-      const free = !s.cars.some((k) => k !== c && !k.flung && Math.min(k.x, k.targetX ?? k.x) < x + c.w + 4 && Math.max(k.x, k.targetX ?? k.x) + k.w > x - 4 && (strict ? meets(s, c, k, tLeft + GRAIN.CH2_LOOK) : Math.abs((k.y + k.h / 2) - (c.y + c.h / 2)) < (c.h + k.h) * 0.9));
+      const free = !s.cars.some((k) => k !== c && !k.flung && Math.min(k.x, k.targetX ?? k.x) < Math.max(x, c.x) + c.w + 4 && Math.max(k.x, k.targetX ?? k.x) + k.w > Math.min(x, c.x) - 4 && meets(s, c, k, tLeft + GRAIN.CH2_LOOK));
       if (free && (goal === null || Math.abs(x - c.x) < Math.abs(goal - c.x))) goal = x;
     }
     if (goal !== null && Math.abs(goal - c.x) / tLeft > r.lane * GRAIN.DODGE) goal = null;
@@ -195,7 +195,8 @@ function protect(s, g, dt) {
   for (const c of s.cars) if (c.dodgeV && c.targetX !== null && !c.flung) { const d = c.targetX - c.x, v = c.dodgeV * dt; if (Math.abs(d) <= v) { c.x = c.targetX; c.targetX = null; c.dodgeV = 0; } else c.x += Math.sign(d) * v; c.baseX = c.targetX ?? c.x; }
 }
 
-// chapter 2: do cars c and k (already overlapping sideways) come within a car's length of each other in the next T s?
+// do cars c and k (the swerve never lands on another car; since release 15 at any distance, Paul: "they still keep phasing through cars")
+// (chapter 2 used it first): do cars c and k (already overlapping sideways) come within a car's length of each other in the next T s?
 function meets(s, c, k, T) {
   const dv = k.own - c.own, gap = (k.y + k.h / 2) - (c.y + c.h / 2), near = (c.h + k.h) / 2 * 1.15;
   for (let t = 0; t <= T; t += 0.1) if (Math.abs(gap + dv * t) < near) return true; // both scroll at the road's speed; only their own speeds differ

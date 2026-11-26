@@ -316,18 +316,26 @@ function behave(s, c, dt) {
 function blocked(s, c, x, ylen = 1.15) {
   if (s.race) return false; // races: as on main, cars pass through each other (which cars are flung differs per phone)
   if (inGrain(s, c, x)) return true; // idea/safe-grain: the road keeps its promise, no car steps into the grain's line
-  return s.cars.some((k) => k !== c && !k.flung && k.x < x + c.w && k.x + k.w > x && Math.abs((k.y + k.h / 2) - (c.y + c.h / 2)) < (c.h + k.h) / 2 * ylen);
+  return s.cars.some((k) => k !== c && !k.flung && k.x < x + c.w && k.x + k.w > x && closeIn(c, k, (c.h + k.h) / 2 * ylen));
 }
-function laneFree(s, c, lane) {
+// Are c and k (side by side in x) within `near` of each other now or in the next second and a half? Their own speeds
+// differ (a car going your way against one coming at you closes fast), so a lane that's clear now may not stay clear.
+function closeIn(c, k, near, T = 1.5) {
+  const gap = (k.y + k.h / 2) - (c.y + c.h / 2), dv = k.own - c.own;
+  if (Math.abs(gap) < near) return true;
+  const t = -gap / (dv || 1e-9); // when they'd meet
+  return t > 0 && t < T;
+}
+function laneFree(s, c, lane, ylen = 2.4) {
   const L = s.r.lanes, half = Math.floor(L / 2);
   if (lane < 0 || lane >= L) return false;
   if (s.mySide && (lane < half) !== (c.lane < half)) return false; // nobody crosses the yellow line
   if (!s.race && inGrain(s, c, s.r.x + s.r.lane * (lane + 0.5) - c.w / 2)) return false; // idea/safe-grain: not into the grain's line
-  return !s.cars.some((k) => k !== c && !k.flung && Math.abs(k.x + k.w / 2 - (s.r.x + s.r.lane * (lane + 0.5))) < s.r.lane * 0.8 && Math.abs(k.y - c.y) < c.h * 2.4);
+  return !s.cars.some((k) => k !== c && !k.flung && Math.abs(k.x + k.w / 2 - (s.r.x + s.r.lane * (lane + 0.5))) < s.r.lane * 0.8 && closeIn(c, k, c.h * ylen));
 }
-function moveOver(s, c) {
+function moveOver(s, c, squeeze = false) {
   for (const d of c.r() < 0.5 ? [-1, 1] : [1, -1]) {
-    if (!laneFree(s, c, c.lane + d)) continue;
+    if (!laneFree(s, c, c.lane + d, squeeze ? 1.3 : 2.4)) continue;
     c.lane += d; c.targetX = s.r.x + s.r.lane * (c.lane + 0.5) - c.w / 2; c.baseX = c.targetX; c.signal = d; c.signalT = s.t;
     emit(s, 'dodge', { x: c.x + c.w / 2 });
     return true;
@@ -341,14 +349,21 @@ function solidTick(s, dt) {
     if (a === b || a.y >= b.y) continue; // a is above b
     if (a.x + a.w * 0.95 < b.x || a.x + a.w * 0.05 > b.x + b.w) continue;
     const gap = b.y - (a.y + a.h), close = a.own - b.own; // > 0: a is catching b
-    if (close <= 0 || gap / close > 1.3) continue;
-    if (!a.solved) {
-      a.solved = true;
+    // a car facing you meeting one going your way is head-on: since release 8 the oncoming one can't brake below the
+    // lane lines, so braking in behind can't save it; it's settled earlier, and again whenever the pair changes
+    const headOn = SAME_WAY.has(a.kind) !== SAME_WAY.has(b.kind);
+    if (close <= 0 || gap / close > (headOn ? 2.6 : 1.3)) continue;
+    if (a.solved !== b || (headOn && a.targetX === null && b.targetX === null)) {
+      a.solved = b;
       const first = b.kind === 'amber' ? b : a.kind === 'amber' ? a : b, second = first === a ? b : a;
       if ((first.targetX === null && moveOver(s, first)) || (second.targetX === null && moveOver(s, second))) continue;
+      if (headOn && ((first.targetX === null && moveOver(s, first, true)) || (second.targetX === null && moveOver(s, second, true)))) continue; // squeeze over: room enough beside, just not much
     }
-    if (gap < a.h * 0.5) { // nowhere to go: a brakes in behind b
-      if (a.kind === 'amber') a.cruise = b.kind === 'amber' ? b.cruise : 0; else a.own = b.own;
+    if (headOn && gap < a.h * 1.2) { // nowhere to go, head-on: both stop dead nose to nose (moving with the lane lines, never back)
+      for (const c of [a, b]) { c.standoff = true; if (c.kind === 'amber') { c.cruise = 0; c.cruiseTo = undefined; if (c.plan) c.plan.done = true; } else c.own = 0; }
+      if (!a.honked) { a.honked = true; a.honk = 0.9; emit(s, 'npcHonk', { x: a.x + a.w / 2 }); }
+    } else if (gap < a.h * 0.5) { // nowhere to go: a brakes in behind b
+      if (a.kind === 'amber') a.cruise = b.kind === 'amber' ? b.cruise : 0; else { a.own = b.own; if (b.standoff) a.standoff = true; } // queued behind a standoff: stopped too
       if (!a.honked) { a.honked = true; a.honk = 0.7; a.tOff = Math.min(0.6, (a.tOff || 0) + 0.3); emit(s, 'npcHonk', { x: a.x + a.w / 2 }); }
     }
   }
@@ -751,7 +766,7 @@ export function step(s, dt, input) {
     // Paul: "if cars ever start going slower than the lane lines that means they're going backwards". The lane lines
     // move at your speed. A car facing you (oncoming) always comes faster than the lines; only cars going your way
     // (amber, seen from behind; the tank; the threats that ride with you) move slower than them, because you're passing them.
-    if (!c.special && !SAME_WAY.has(c.kind)) c.own = Math.max(c.own, T.ONCOMING * 0.25);
+    if (!c.special && !SAME_WAY.has(c.kind)) c.own = c.standoff ? 0 : Math.max(c.own, T.ONCOMING * 0.25); // a head-on standoff: stopped, not reversing
     c.y += (s.speed + c.own * (s.hush && !c.special ? 0.35 : 1)) * dt; // a hush: everything slows to watch you
   }
   if (!s.race) solidTick(s, dt); // races keep main's pass-through traffic: each phone flings different cars, so avoidance would split the roads
