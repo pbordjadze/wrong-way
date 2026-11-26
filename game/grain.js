@@ -155,7 +155,7 @@ function trail(s, g) {
 }
 
 // a trusted player (or one trying), as a last resort when the line couldn't weave clear: a car about to hit you
-// signals and changes lane into real free space (never onto another car), or, with nowhere to go, brakes. It should
+// signals and changes lane into real free space (never onto another car), or, with nowhere to go, eases off. It should
 // read as ordinary traffic, so the thumb gets the credit.
 function protect(s, g, dt) {
   const { r } = s, me = s.me, top = me.y - me.h / 2, bot = me.y + me.h / 2;
@@ -170,7 +170,6 @@ function protect(s, g, dt) {
     if (c.y > bot || gapY > Math.max(60, vy) * GRAIN.WARN) continue;
     const tLeft = Math.max(0.05, gapY / Math.max(60, vy));
     if (c.targetX !== null && c.targetX !== undefined && !hits(c.targetX) && c.dodgeV) { c.dodgeV = Math.min(r.lane * GRAIN.DODGE, Math.max(c.dodgeV, Math.abs(c.targetX - c.x) / tLeft * 1.2)); continue; } // already on its way clear
-    if (c.braked && c.own <= -s.speed * 0.75) continue; // braked as far as it will
     // a lane it can take that clears you and sits on no other car
     let goal = null;
     for (const d of [1, -1, 2, -2]) {
@@ -181,11 +180,9 @@ function protect(s, g, dt) {
       if (free && (goal === null || Math.abs(x - c.x) < Math.abs(goal - c.x))) goal = x;
     }
     if (!c.saved) { c.saved = true; g.log.saves++; s.events.push({ type: 'grainSave', x: c.x + c.w / 2 }); }
-    if (goal !== null && Math.abs(goal - c.x) / tLeft > r.lane * GRAIN.DODGE) goal = null; // too late to change lane like a real driver: brake instead
+    if (goal !== null && Math.abs(goal - c.x) / tLeft > r.lane * GRAIN.DODGE) goal = null; // too late to change lane like a real driver: ease off instead
     if (goal !== null) { c.targetX = goal; c.baseX = goal; c.lane = Math.round((goal + c.w / 2 - r.x) / r.lane - 0.5); c.signal = Math.sign(goal - c.x); c.signalT = s.t; c.swerve = c.signal; c.dodgeV = Math.min(r.lane * GRAIN.DODGE, Math.max(r.lane * 2.5, Math.abs(goal - c.x) / tLeft * 1.2)); }
-    else {
-      c.braked ??= c.own || 1e-6; c.own = Math.max(-s.speed * 0.75, Math.min(c.own, 0) - s.speed * 0.25);
-    } // nowhere to go: it brakes hard (never to a stop), buying the line time to weave round it
+    else if (!['amber', 'tank'].includes(c.kind)) c.own = Math.min(c.own, 35); // nowhere to go: it eases off, though never below the lines' speed (that would read as reversing; sim clamps it too)
   }
   for (const c of s.cars) if (c.dodgeV && c.targetX !== null && !c.flung) { const d = c.targetX - c.x, v = c.dodgeV * dt; if (Math.abs(d) <= v) { c.x = c.targetX; c.targetX = null; c.dodgeV = 0; } else c.x += Math.sign(d) * v; c.baseX = c.targetX ?? c.x; }
 }

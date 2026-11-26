@@ -360,6 +360,7 @@ function solidTick(s, dt) {
   if (lorry) for (const c of cars) if (c !== lorry && c.y < lorry.y && c.y > lorry.y - c.h * 4 && c.x < lorry.x + lorry.w && c.x + c.w > lorry.x) c.own = Math.min(c.own, lorry.own); // nobody rear-ends the lorry
   for (const c of cars) if (c.targetX !== null && !['amber', 'yellow', 'lorry'].includes(c.kind)) slide(c, s.r.lane * 2.2 * dt); // others slide here
 }
+const SAME_WAY = new Set(['amber', 'tank']); // cars driving your way (drawn from behind)
 function slide(c, v) {
   if (c.targetX === null) return;
   const d = c.targetX - c.x;
@@ -700,6 +701,10 @@ export function step(s, dt, input) {
       continue;
     }
     behave(s, c, dt);
+    // Paul: "if cars ever start going slower than the lane lines that means they're going backwards". The lane lines
+    // move at your speed. A car facing you (oncoming) always comes faster than the lines; only cars going your way
+    // (amber, seen from behind; the tank; the threats that ride with you) move slower than them, because you're passing them.
+    if (!c.special && !SAME_WAY.has(c.kind)) c.own = Math.max(c.own, T.ONCOMING * 0.25);
     c.y += (s.speed + c.own * (s.hush && !c.special ? 0.35 : 1)) * dt; // a hush: everything slows to watch you
   }
   if (!s.race) solidTick(s, dt); // races keep main's pass-through traffic: each phone flings different cars, so avoidance would split the roads
