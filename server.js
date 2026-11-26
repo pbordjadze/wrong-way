@@ -165,7 +165,7 @@ function labDetail(body) {
     .filter(([k, v]) => /^[a-zA-Z0-9_]{1,24}$/.test(k) && small(v)).slice(0, n));
   const out = { extra: flat(body.extra, 40) };
   if (Array.isArray(body.events)) out.events = body.events.slice(0, 400).map((e) => flat(e, 8)).filter((e) => typeof e.type === 'string');
-  if (Array.isArray(body.samples)) out.samples = body.samples.slice(0, 600).filter(Array.isArray).map((a) => a.slice(0, 10).filter((v) => typeof v === 'number' && Number.isFinite(v)));
+  if (Array.isArray(body.samples)) out.samples = body.samples.slice(0, 600).filter(Array.isArray).map((a) => a.slice(0, 16).filter((v) => typeof v === 'number' && Number.isFinite(v)));
   const t = body.trace;
   if (t && typeof t === 'object' && typeof t.input === 'string' && /^[0-9a-z:,-]{0,350000}$/.test(t.input)) out.trace = { ...flat(t, 12), input: t.input };
   return out;
