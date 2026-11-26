@@ -2,6 +2,10 @@
 import { T, KINDS, POWERUPS } from './config.js';
 import { progressOf } from './sim.js';
 import { MOODS } from './road-language.js';
+import { drawScratch } from './look-scratch.js';
+
+// The look (idea/scratched-film): scratched film unless the address says #look=classic.
+const LOOK = /look=classic/.test(globalThis.location?.hash || '') ? 'classic' : 'scratch';
 
 // the road's mood right now (one road): its look, and how strongly (fades in fast, out over the last half second)
 function mood() {
@@ -13,6 +17,7 @@ function mood() {
 let ctx, s, fx;
 
 export function draw(context, state, effects) {
+  if (LOOK === 'scratch') return drawScratch(context, state, effects);
   ctx = context; s = state; fx = effects;
   const { r } = s, me = s.me;
   ctx.save();
