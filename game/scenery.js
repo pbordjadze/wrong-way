@@ -336,7 +336,7 @@ export function grainTrail(context, state, a = 1) {
   };
   ctx.save(); ctx.fillStyle = '#f2efe6';
   for (let n = Math.floor((road + 40) / GAP); ; n++) {
-    const y = me.y - (n * GAP - road); if (y < -10) break; if (y > me.y - 30) continue;
+    const y = me.y - (n * GAP - road) + (hash(n * 3.7) - 0.5) * GAP * 0.8; if (y < -40) break; if (y > me.y - 30 || y < -10) continue; // unevenly spaced, like dust
     const h = hash(n * 13.7 + ff * 7.1); if (h > 0.6) continue; // on about half the film frames, like any speck
     const w = hash(n * 5.3); // each speck keeps its own size and shade
     ctx.globalAlpha = a * (0.3 + w * 0.45);
