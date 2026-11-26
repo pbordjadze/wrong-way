@@ -324,6 +324,7 @@ function endRun() {
     P.road.rel = nudge(before, { style: sm.styleAvg, closeCalls: sm.closeCalls, seconds: sm.seconds, wrongShare: sm.wrongShare });
     const beatAfter = roadBeat();
     roadLine = beatAfter !== beatBefore || Math.random() < 0.5 ? beatAfter.says : (roastLine(sm) || beatAfter.says);
+    if (P.settings.who === 'wicked') roadLine = trashLine('endless') || roadLine; // the road has opinions about Wicked
     if (book) book.events.push({ t: Math.round(run.t), type: 'relationship', before: Math.round(before * 100) / 100, after: Math.round(P.road.rel * 100) / 100, beat: roadBeat().at });
   }
   eng.endedAt = Date.now(); eng.ended = run.cause ? 'crash' : 'quit';
