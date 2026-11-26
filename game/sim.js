@@ -168,6 +168,7 @@ function spawnRow(s) {
   s.nextOpen = Math.floor(s.rng() * L);
   if (s.trail) open = trailRow(s, open);
   const fill = Math.min((T.FILL_MIN + ((s.speed - T.START_SPEED) / (T.MAX_SPEED - T.START_SPEED)) * (T.FILL_MAX - T.FILL_MIN)) * s.dial, T.FILL_CAP);
+  const easeIn = s.race ? 1 : Math.min(1, 0.35 + s.t / 4); // safe-grain branch: the first seconds of a run aren't a wall (bots and Paul died in the first 1-2 s)
   const skip = new Set([open]);
   for (let i = 0; i < (s.closed || 0); i++) { skip.add(i); skip.add(L - 1 - i); }
   if (s.narrow) for (let i = 0; i < s.narrow.max; i++) skip.add(s.narrow.side < 0 ? i : L - 1 - i); // the road is narrowing: nothing spawns behind the cones
@@ -194,7 +195,7 @@ function spawnRow(s) {
       }
       continue;
     }
-    if (s.rng() < Math.min(T.FILL_CAP, fill * busy) || (placed === 0 && i === L - 1)) {
+    if (s.rng() < Math.min(T.FILL_CAP, fill * busy) * easeIn || (placed === 0 && i === L - 1)) {
       const k = blackOK && s.rng() < 0.12 ? 'black' : !s.race && s.met.has('amber') && s.rng() < 0.22 && !s.cars.some((c) => c.lane === i && c.kind === 'amber' && c.y < c.h * 4) ? 'amber' : pickKind(s); // both ways, mixed
       s.cars.push(makeCar(s, k, i)); placed++;
     }
@@ -718,6 +719,7 @@ export function step(s, dt, input) {
   if (input && input.bot === 'grain') tx = s.grain ? s.grain.x : me.x; // a test bot that only follows the grain
   else if (input && input.bot) { me.bot ||= { skill: input.bot, aim: me.x, next: 0 }; tx = botTarget(s, me, dt); }
   readThumb(s, tx, dt);
+  if (!s.race) grainTick(s, dt); // idea/safe-grain: the line in the film grain (before you move, so its swerves land in time)
   drive(s, me, tx, dt);
   if (s.race) raceBook(s, me, dt);
   // the CPU
@@ -745,7 +747,6 @@ export function step(s, dt, input) {
   }
   moodTick(s, dt);
   if (s.rage) rageTick(s, dt);
-  if (!s.race) grainTick(s, dt); // idea/safe-grain: the line in the film grain that keeps you alive
   if (!s.race) { directorTick(s, dt); } // just-fun: no moods (the road flashed its beams at every close call) // the hot lanes are off (hotTick): Paul read the red chevrons as noise
 }
 
@@ -920,7 +921,8 @@ function directorRow(s) {
     const lanes = L - 2 * cl - 2, w = r.lane * lanes, h = r.lane * 0.95;
     const mid = r.x + r.w / 2 - w / 2, f = friendliness(s), meLeft = s.me.x < r.x + r.w / 2;
     const towardMe = f < -0.2 ? true : f > 0.2 ? false : s.rng() < 0.5;
-    const dir = (meLeft === towardMe) ? -1 : 1; // -1: it skids left
+    let dir = (meLeft === towardMe) ? -1 : 1; // -1: it skids left
+    if (!s.race && s.grain && s.grain.lorrySide) dir = -s.grain.lorrySide; // the safe grain: the gap opens on the line's side
     const c = makeCar(s, 'slate', 0);
     Object.assign(c, { kind: 'lorry', w, h, x: mid, baseX: mid, y: -h - 40, own: T.ONCOMING * 0.3, inset: 4, skidDir: dir, skidTo: mid + dir * r.lane, targetX: null, g: 0 });
     c.spin = 0.45 * -dir; // it comes in still turning

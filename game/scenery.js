@@ -322,20 +322,25 @@ export function chain(context, state) {
 // ---- idea/safe-grain: the line through the grain. For now plainly visible (a trail of bright specks up the road);
 // hiding it comes later. Specks sit on the road where you'd be at each moment of the plan, and boil at 12 fps like
 // the rest of the grain. ----
-export function grainTrail(context, state, a = 0.7) {
+// the safe grain's look: a few specks of the film's ordinary dust, the same size and colour, flickering at the same
+// rate. The tell: the rest of the dust boils all over the frame, these ride the road down, one every 60 px of road,
+// along the line. Nothing else marks them.
+export function grainTrail(context, state, a = 1) {
   ctx = context; s = state;
   const g = s.grain; if (s.race || !g || g.dark > 0 || g.pts.length < 2) return;
-  const me = s.me, ff = Math.floor(performance.now() / 1000 * 12);
-  const pts = [{ x: g.x, y: me.y }, ...g.pts.map((p) => ({ x: p.x, y: me.y - s.speed * (p.t - s.t) }))].filter((p) => p.y <= me.y + 1);
-  ctx.save(); ctx.fillStyle = C.reflector;
-  for (let i = 1; i < pts.length; i++) {
-    const p0 = pts[i - 1], p1 = pts[i], len = Math.hypot(p1.x - p0.x, p1.y - p0.y), n = Math.max(1, Math.floor(len / 13));
-    for (let j = 0; j < n; j++) {
-      const t = j / n, h = hash(i * 31 + j * 7 + ff * 13), x = p0.x + (p1.x - p0.x) * t + (h - 0.5) * 3, y = p0.y + (p1.y - p0.y) * t + (hash(h * 99) - 0.5) * 4;
-      if (y < -10) continue;
-      ctx.globalAlpha = a * (0.55 + 0.45 * h) * Math.min(1, (y + 10) / 120);
-      ctx.beginPath(); ctx.arc(x, y, 1 + h * 0.9, 0, 7); ctx.fill();
-    }
+  const me = s.me, ff = Math.floor(performance.now() / 1000 * 12), road = s.dist * T.PX_PER_M, GAP = 60;
+  const xAt = (y) => { // the line's x where it'll be when the road at y reaches you
+    const k = (me.y - y) / Math.max(1, s.speed) / 0.1, i = Math.floor(k), p = g.pts;
+    if (i >= p.length - 1) return p[p.length - 1].x; if (i < 0) return g.x;
+    return p[i].x + (p[i + 1].x - p[i].x) * (k - i);
+  };
+  ctx.save(); ctx.fillStyle = '#f2efe6';
+  for (let n = Math.floor((road + 40) / GAP); ; n++) {
+    const y = me.y - (n * GAP - road); if (y < -10) break; if (y > me.y - 30) continue;
+    const h = hash(n * 13.7 + ff * 7.1); if (h > 0.6) continue; // on about half the film frames, like any speck
+    const w = hash(n * 5.3); // each speck keeps its own size and shade
+    ctx.globalAlpha = a * (0.3 + w * 0.45);
+    ctx.beginPath(); ctx.arc(xAt(y) + (hash(n * 2.9) - 0.5) * 4, y, 0.6 + hash(n * 8.1) * 1.6, 0, 7); ctx.fill();
   }
   ctx.restore();
 }

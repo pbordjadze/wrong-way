@@ -1,113 +1,163 @@
 // The safe grain (idea/safe-grain). Paul: "What if there's very subtle signs in there. Like there's a specific grain
-// I can just follow and will make sure I stay alive if I do so, but obviously the road can tell I'm doing that".
+// I can just follow and will make sure I stay alive if I do so". Then, after trying it: "It's too easy to see, and it
+// doesn't keep you safe enough--more effort to find, but more protection if you can see it--like even just trying to
+// follow it should mean cars swerve out of your way at the last second." And: "It's a riddle! Hard to spot but super
+// fun once you have it. I picture a little kid, or an elderly person who isn't as good at games smugly just way better
+// at this than a true bona fide gamer".
 //
-// Rules side (pure: reads the run, writes s.grain and s.grainLog, never touches traffic, so replays and races are
-// unaffected). A few times a second it plans the next 2.4 s: where the cars on screen will be (they drive straight,
-// so their lines are known), which lanes stay clear, and the line through them a thumb can actually steer. The
-// planner starts from where the grain already is, not from you, so the line is a path on the road you can join.
-// The look draws that line as a trail of film grain, a little brighter and steadier than the rest.
-//
-// The road can tell: following the grain closely for a while (FOLLOW below) makes the road notice. The grain goes
-// out for a spell and the road gets angrier, as if it caught you reading its mind.
-//
-// Logged (anonymous, in the run summary): how much of the run you spent on the grain, and how often the road caught
-// you, so we can tell when someone has found it.
+// So it takes noticing, not reflexes:
+//  - THE LINE drifts gently down the most open stretch of road and changes lane rarely and slowly (a slow thumb keeps
+//    up). Now and then, when you seem to be on it, it makes a small unnecessary step sideways: the attention check.
+//  - DETECTION: each time the line steps while you're on it, did you step with it within a generous second and a half?
+//    Three running, and you're trusted (a good driver who isn't watching it matches about one step in three).
+//  - PROTECTION: while you're trusted, a car about to hit you swerves out of the way at the last second, and no car
+//    changes lane into the line. Lose the line for a few seconds, or miss two steps running, and the trust goes.
+//  - THE LOOK (scenery.js grainTrail) is a few specks of ordinary-looking dust; what gives them away is that they stay
+//    put on the road while the rest of the dust boils.
+// Logged anonymously in the run summary: share of the run on the line, steps tested and passed, share trusted, saves.
 
 export const GRAIN = {
-  STEP: 0.1, // seconds between planned points
-  AHEAD: 24, // points planned (2.4 s)
-  EVERY: 0.05, // replan this often (seconds)
-  ON: 0.32, // you're "on" the grain within this many lanes of it
-  FOLLOW: 6, // seconds on it (out of the last 8) before the road notices
-  DARK: 7, // seconds the grain goes out when the road notices
-  ANGER: 0.25, // how much angrier it gets
+  STEP: 0.1, AHEAD: 24, // the plan: 2.4 s ahead in tenths
+  EVERY: 0.1, // replan this often (seconds)
+  MOVE_S: 0.45, // seconds the line takes to cross one lane (gentle)
+  HOLD: 1.2, // it stays in a lane at least this long
+  PROBE_AFTER: 3.5, // seconds without a step, while you're on it, before an attention check
+  ON: 0.5, // you're on the line within this many lanes of it
+  LAT: 2.2, // seconds you have to follow a step (a slow thumb, late)
+  STAY: 1, // or sat on it this long in the last 3 s and still near it (a slow thumb catching up after a step)
+  LOST_S: 3, // seconds off the line before the trust goes
+  WARN: 0.38, // a car this many seconds from hitting a trusted player swerves
+  passive: false, // tests: watch and log, but change nothing in the run (to replay logged runs exactly)
 };
-
-const span = (c) => [c.x, c.x + c.w];
 
 export function grainTick(s, dt) {
   if (s.race) return;
-  const g = (s.grain ??= { pts: [], x: s.me.x, next: 0, on: [], dark: 0, caught: 0, onT: 0 });
-  g.dark = Math.max(0, g.dark - dt);
-  if (s.t >= g.next) { g.next = s.t + GRAIN.EVERY; plan(s, g); }
-  // the grain's own position now: it slides along its plan at the speed a thumb can steer
-  const want = g.pts.length ? g.pts[Math.min(1, g.pts.length - 1)].x : s.me.x, max = (s.r.w / s.cross) * dt;
-  g.x += Math.max(-max, Math.min(max, want - g.x));
+  const r = s.r, me = s.me, laneX = (i) => r.x + r.lane * (i + 0.5);
+  const g = (s.grain ??= { lane: Math.round((me.x - r.x) / r.lane - 0.5), x: me.x, next: 0, since: 0, pts: [], hold: GRAIN.HOLD, tests: [], log: { tests: 0, passes: 0, probes: 0, onT: 0, trustT: 0, saves: 0 }, trusted: false, offT: 0, fails: 0, onFor: 0 });
+  // the lorry: for someone on the line, the line heads for the edge where the lorry will leave its gap
+  if (s.bigWarn && !s.bigDone && g.lorrySide === undefined) g.lorrySide = !GRAIN.passive && (g.trusted || g.trying) ? (g.x < r.x + r.w / 2 ? -1 : 1) : 0;
+  if (s.bigDone && !s.cars.some((c) => c.kind === 'lorry' && !c.passed)) g.lorrySide = undefined;
+  if (s.t >= g.next) { g.next = s.t + GRAIN.EVERY; if (g.lorrySide) toEdge(s, g); else choose(s, g); }
+  // the line moves gently toward its lane
+  const tx = laneX(g.lane), v = (r.lane / GRAIN.MOVE_S) * dt;
+  g.x += Math.max(-v, Math.min(v, tx - g.x));
+  g.pts = trail(s, g);
   // are you on it?
-  const on = !s.dead && Math.abs(s.me.x - g.x) < s.r.lane * GRAIN.ON;
-  if (on && g.dark <= 0) g.onT += dt;
-  g.on.push(on && g.dark <= 0 ? 1 : 0); if (g.on.length > 8 / dt) g.on.shift();
-  const held = g.on.reduce((a, b) => a + b, 0) * dt;
-  if (held > GRAIN.FOLLOW && g.dark <= 0) { // caught
-    g.dark = GRAIN.DARK; g.caught++; g.on.length = 0;
-    if (s.rage && s.rage.phase === 'calm') s.rage.anger += GRAIN.ANGER;
-    s.events.push({ type: 'grainCaught', n: g.caught });
+  const d = Math.abs(me.x - g.x) / r.lane, on = !s.dead && d < GRAIN.ON;
+  g.onFor = on ? g.onFor + dt : 0;
+  if (on) g.log.onT += dt;
+  g.offT = d > 1 ? g.offT + dt : 0;
+  // the steps it made while you were on it: did you follow?
+  for (const t of g.tests) {
+    if (t.done) continue;
+    const near = Math.abs(me.x - laneX(t.to)) / r.lane < GRAIN.ON;
+    t.held = near ? t.held + dt : 0;
+    if (t.held >= 0.25) { t.done = true; t.pass = true; }
+    else if (s.t - t.at > GRAIN.LAT) { t.done = true; t.pass = false; }
+    if (t.done) { g.log.tests++; if (t.pass) { g.log.passes++; g.fails = 0; } else g.fails++; }
+  }
+  const done = g.tests.filter((t) => t.done).slice(-3);
+  if (!g.trusted && done.length >= 3 && done.every((t) => t.pass)) {
+    g.trusted = true; s.events.push({ type: 'grainTrust', on: true });
+  }
+  if (g.trusted && (g.fails >= 2 || g.offT > GRAIN.LOST_S)) { g.trusted = false; s.events.push({ type: 'grainTrust', on: false }); }
+  g.tests = g.tests.filter((t) => !t.done || s.t - t.at < 30);
+  if (g.trusted) g.log.trustT += dt;
+  // even just trying: sat on the line a moment ago and still near it, or one step followed in the last few seconds, earns the swerves too
+  if (on && g.onFor > GRAIN.STAY) g.stayAt = s.t;
+  const trying = !g.trusted && !s.dead && ((d < 1.5 && s.t - (g.stayAt ?? -9) < 3) || (on && done.length > 0 && done[done.length - 1].pass && s.t - done[done.length - 1].at < 6));
+  g.trying = trying;
+  if ((g.trusted || trying) && !GRAIN.passive) protect(s, g, dt);
+}
+
+// where the line goes: every second or two it steps to a neighbouring lane that's clear for a while, picked by its
+// own whim, not by where good driving would go (so a strong player who isn't watching it rarely matches it). Every
+// step while you're on the line is a little attention check.
+function choose(s, g) {
+  const { r } = s, L = r.lanes, cur = g.lane, since = s.t - g.since;
+  if (since < g.hold) return;
+  const live = clearAhead(s), lo = s.closed || 0, hi = L - 1 - lo;
+  const opts = [];
+  for (const d of [-1, 1, -2, 2]) { const j = cur + d; if (j >= lo && j <= hi && live[j] >= 9) opts.push(j); }
+  if (!opts.length) { g.hold = since + 0.3; return; }
+  const h = hash(s.t * 7.3 + cur), near = opts.filter((j) => Math.abs(j - cur) === 1);
+  const to = near.length && h < 0.8 ? near[Math.floor(hash(h * 91) * near.length)] : opts[Math.floor(h * opts.length)];
+  if (g.onFor > 0.4) { g.tests.push({ at: s.t, to, probe: true, held: 0, done: false }); g.log.probes++; }
+  g.lane = to; g.since = s.t; g.hold = GRAIN.HOLD + hash(s.t * 3.1) * 1.3;
+}
+// lorry coming: one lane at a time toward the edge lane on its side (no tests: you're busy)
+function toEdge(s, g) {
+  const L = s.r.lanes, lo = s.closed || 0, hi = L - 1 - lo, goal = g.lorrySide < 0 ? lo : hi;
+  if (g.lane === goal || s.t - g.since < 0.5) return;
+  g.lane += Math.sign(goal - g.lane); g.since = s.t; g.hold = GRAIN.HOLD;
+}
+const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+// for each lane: how many tenths from now until a car (going straight) covers your line there
+function clearAhead(s) {
+  const { r } = s, me = s.me, L = r.lanes, top = me.y - me.h / 2, bot = me.y + me.h / 2;
+  const out = [];
+  for (let i = 0; i < L; i++) {
+    const x = r.x + r.lane * (i + 0.5), lo = x - me.w * 0.7, hi = x + me.w * 0.7;
+    let k = GRAIN.AHEAD;
+    if (i < (s.closed || 0) || i >= L - (s.closed || 0)) k = 0;
+    for (const c of s.cars) {
+      if (c.flung) continue;
+      const tl = c.targetX ?? c.x; if (Math.max(c.x, tl) + c.w < lo || Math.min(c.x, tl) > hi) continue;
+      const vy = s.speed + c.own;
+      if (c.y > bot) continue;
+      if (c.y + c.h > top) { k = 0; break; }
+      if (vy <= 0) continue;
+      k = Math.min(k, Math.floor((top - (c.y + c.h)) / vy / GRAIN.STEP));
+    }
+    out.push(k);
+  }
+  return out;
+}
+
+// the trail ahead, for the look: where the line will be at each tenth
+function trail(s, g) {
+  const { r } = s, tx = r.x + r.lane * (g.lane + 0.5), v = r.lane / GRAIN.MOVE_S * GRAIN.STEP, pts = [];
+  let x = g.x;
+  for (let k = 0; k <= GRAIN.AHEAD; k++) { pts.push({ x, t: s.t + k * GRAIN.STEP }); x += Math.max(-v, Math.min(v, tx - x)); }
+  return pts;
+}
+
+// a trusted player (or one trying): any car about to hit you darts aside at the last second, to whichever side of you
+// it can fully clear, fast enough to make it; the lorry slides past instead of into you
+function protect(s, g, dt) {
+  const { r } = s, me = s.me, top = me.y - me.h / 2, bot = me.y + me.h / 2;
+  const vx = g.px === undefined ? 0 : Math.abs(me.x - g.px) / dt; g.px = me.x;
+  const margin = me.w * 0.3 + Math.min(r.lane, vx * 0.12); // more room if you're moving sideways
+  for (const c of s.cars) {
+    if (c.flung || c.kind === 'lorry') continue; // the lorry leaves its gap on the line's side instead
+    const vy = s.speed + c.own, ins = c.inset ?? c.w * 0.12;
+    const overlapX = c.x + c.w - ins > me.x - me.w / 2 - margin && c.x + ins < me.x + me.w / 2 + margin;
+    if (!overlapX) continue;
+    const gapY = top - (c.y + c.h); // pixels until its front reaches you
+    if (c.y > bot || gapY > vy * GRAIN.WARN) continue;
+    const toL = me.x - me.w / 2 - margin - c.w + ins, toR = me.x + me.w / 2 + margin - ins; // its x if it ends fully left / right of you
+    const okL = toL >= r.x, okR = toR + c.w <= r.x + r.w;
+    const goal = okL && okR ? (Math.abs(toL - c.x) < Math.abs(toR - c.x) ? toL : toR) : okL ? toL : toR;
+    if (!c.swerve) { c.swerve = Math.sign(goal - c.x) || 1; c.targetX = null; c.honk = 0.7; g.log.saves++; s.events.push({ type: 'grainSave', x: c.x + c.w / 2 }); }
+    const tLeft = Math.max(0.04, gapY / Math.max(60, vy)), need = Math.abs(goal - c.x) / tLeft;
+    const v = Math.max(r.lane * 9, need * 1.15) * dt;
+    c.x += Math.max(-v, Math.min(v, goal - c.x)); c.baseX = c.x;
+    if (c.kind === 'lorry') { c.skidTo = c.x; c.targetX = null; c.skid = true; }
   }
 }
 
-// Plan: lanes x time. A cell is clear if no car's body (with your half-width either side) covers that lane's centre
-// while it passes your line during that step. You can shift one lane per step at most (less on a slow thumb).
-function plan(s, g) {
-  const { r } = s, me = s.me, L = r.lanes, D = GRAIN.STEP, K = GRAIN.AHEAD;
-  const reach = Math.max(1, Math.floor((r.w / s.cross) * D / r.lane)); // a thumb at full speed (rages need it)
-  const top = me.y - me.h / 2, bot = me.y + me.h / 2, laneX = (i) => r.x + r.lane * (i + 0.5);
-  const cars = s.cars.filter((c) => !c.flung);
-  const clear = [];
-  for (let k = 0; k <= K; k++) {
-    const row = [];
-    for (let i = 0; i < L; i++) {
-      const x = laneX(i), lo = x - me.w * 0.62, hi = x + me.w * 0.62;
-      let ok = i >= (s.closed || 0) && i < L - (s.closed || 0);
-      for (const c of cars) {
-        if (!ok) break;
-        const [cl, cr] = span(c), tl = c.targetX ?? c.x, sl = Math.min(cl, tl), sr = Math.max(cr, tl + c.w); // a car changing lane counts on both
-        if (sr < lo || sl > hi) continue;
-        const vy = s.speed + c.own, y0 = c.y + vy * k * D, y1 = c.y + vy * (k + 1) * D; // its top, at the start and end of the step
-        const a = Math.min(y0, y1) - 6, b = Math.max(y0, y1) + c.h + 6; // a few pixels of air
-        if (b > top && a < bot) ok = false;
-      }
-      row.push(ok);
-    }
-    clear.push(row);
-  }
-  // backwards: how many steps you can survive from each cell
-  const live = clear.map((row) => row.map(() => 0)), nxt = clear.map((row) => row.map(() => -1));
-  for (let i = 0; i < L; i++) live[K][i] = clear[K][i] ? 1 : 0;
-  for (let k = K - 1; k >= 0; k--) for (let i = 0; i < L; i++) {
-    if (!clear[k][i]) continue;
-    let best = -1, bj = -1;
-    for (let j = Math.max(0, i - reach); j <= Math.min(L - 1, i + reach); j++) {
-      let path = true; // every lane you cross, and the one you land in, clear now and next step
-      for (let m = Math.min(i, j); m <= Math.max(i, j); m++) if (!clear[k][m] || !clear[k + 1][m]) path = false;
-      if (!path) continue;
-      const v = live[k + 1][j] * 4 - (j !== i ? 1 : 0) - Math.abs(j - (L - 1) / 2) * 0.05; // survive longest, move least, lean central
-      if (live[k + 1][j] && v > best) { best = v; bj = j; }
-    }
-    live[k][i] = bj < 0 ? 1 : live[k + 1][bj] + 1; nxt[k][i] = bj;
-  }
-  // start from the lane the grain is in (or the best one it can reach this step)
-  const gi = Math.max(0, Math.min(L - 1, Math.round((g.x - r.x) / r.lane - 0.5)));
-  let i = gi, bestV = -1;
-  for (let j = Math.max(0, gi - reach); j <= Math.min(L - 1, gi + reach); j++) { let ok = true; for (let m = Math.min(gi, j); m <= Math.max(gi, j); m++) if (!clear[0][m]) ok = false; const v = ok ? live[0][j] * 4 - (j !== gi ? 1 : 0) : -1; if (v > bestV) { bestV = v; i = j; } }
-  const pts = [];
-  for (let k = 0; k <= K && i >= 0; k++) { pts.push({ x: laneX(i), t: s.t + k * D, k }); i = nxt[k] ? nxt[k][i] : -1; }
-  g.pts = pts;
-}
-
-// Would car c, moved sideways to x, sit on the grain's line when it reaches you? (The sim asks before any car changes
-// lane, so the line the grain shows stays true: the road keeps its own promise, it just never says so.)
+// Would car c, moved sideways to x, sit on the line when it reaches you? (Asked before any car changes lane; only
+// for a trusted player, so the road's kindness is part of the reward.)
 export function inGrain(s, c, x) {
-  const g = s.grain; if (!g || !g.pts.length || g.dark > 0 || c.flung) return false;
-  const me = s.me, vy = s.speed + c.own; if (vy <= 0) return false;
-  const k = Math.round((me.y - me.h / 2 - (c.y + c.h)) / vy / GRAIN.STEP); // the step it reaches your line
-  if (k < 0 || k >= g.pts.length) return false;
-  const gx = g.pts[k].x, half = me.w * 0.62;
-  const was = c.x < gx + half && c.x + c.w > gx - half; if (was) return false; // already there: it was in the plan
-  return x < gx + half && x + c.w > gx - half;
+  const g = s.grain; if (GRAIN.passive || !g || !g.trusted || c.flung) return false;
+  const me = s.me, half = me.w * 0.7;
+  const was = c.x < g.x + half && c.x + c.w > g.x - half; if (was) return false;
+  const tx = s.r.x + s.r.lane * (g.lane + 0.5);
+  return (x < g.x + half && x + c.w > g.x - half) || (x < tx + half && x + c.w > tx - half);
 }
 
-// for the run log
 export function grainSummary(s) {
-  const g = s.grain; if (!g) return null;
-  return { onShare: s.t ? Math.round(g.onT / s.t * 100) / 100 : 0, caught: g.caught };
+  const g = s.grain; if (!g) return null; const L = g.log, t = Math.max(1, s.t);
+  return { onShare: Math.round(L.onT / t * 100) / 100, tests: L.tests, passes: L.passes, probes: L.probes, trustShare: Math.round(L.trustT / t * 100) / 100, saves: L.saves };
 }
