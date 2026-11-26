@@ -3,6 +3,7 @@ import { T, RELEASE } from './config.js';
 import { newRun, step, summary, progressOf, clamp, aim } from './sim.js';
 import { draw } from './draw.js';
 import { placeAt } from './scenery.js';
+import { grainGuide } from './grain.js';
 import { audio } from './audio.js';
 import { makeVoice, voiceTick, END, RACE_END } from './voice.js';
 import * as profile from './profile.js';
@@ -526,7 +527,7 @@ function frame(now) {
     fx.broke = Math.max(0, (fx.broke || 0) - real);
     const tw = /^(red|gold)-([\d.]+)$/.exec((s.words && s.words.tint) || ''), warm = (tw ? (tw[1] === 'gold' ? 1 : -1) * +tw[2] : 0) + (s.feel && s.feel.name === 'warming' ? 0.5 : 0);
     audio.music({ heat: s.heat, calm: s.calm, running: live && !(s.words && s.words.silence && s.t < s.words.silence), rage: s.rage && s.rage.phase !== 'calm' ? s.rage.phase : null,
-      place: s.race ? 'city' : placeAt(s.dist), warm, hush: live && !!s.hush, lesson: live && !!(s.lesson && s.t < s.lesson.until), broke: fx.broke > 0 });
+      place: s.race ? 'city' : placeAt(s.dist), warm, hush: live && !!s.hush, lesson: live && !!(s.lesson && s.t < s.lesson.until), broke: fx.broke > 0, guide: grainGuide(s) });
     if (live) audio.tick(s, panX);
     if (live) for (const c of s.cars) if (!c.whooshed && !c.flung && c.y > s.me.y) { c.whooshed = true; audio.sfx('whoosh', panX(c.x + c.w / 2)); }
   }

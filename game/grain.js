@@ -12,6 +12,10 @@
 //    Three running, and you're trusted (a good driver who isn't watching it matches about one step in three).
 //  - PROTECTION: while you're trusted, a car about to hit you swerves out of the way at the last second, and no car
 //    changes lane into the line. Lose the line for a few seconds, or miss two steps running, and the trust goes.
+//  - THE SONG (audio.js, the bell): Paul, later: "maybe the music like guides you completely so the grandma can also
+//    win by noticing something in the music". The same line, a second door: a quiet bell in the arrangement rings the
+//    chord's root while you're on the line, a higher note when the line is to your right, a lower one when it's to
+//    your left, and the music opens up a little while you're on it. Phones are mono, so pitch, not panning.
 //  - THE LOOK (scenery.js grainTrail) is a few specks of ordinary-looking dust; what gives them away is that they stay
 //    put on the road while the rest of the dust boils.
 // Logged anonymously in the run summary: share of the run on the line, steps tested and passed, share trusted, saves.
@@ -25,6 +29,8 @@ export const GRAIN = {
   ON: 0.5, // you're on the line within this many lanes of it
   LAT: 2.2, // seconds you have to follow a step (a slow thumb, late)
   STAY: 1, // or sat on it this long in the last 3 s and still near it (a slow thumb catching up after a step)
+  SING: 0.5, // the bell sings the line's next lane this long before the line moves there (the ear's head start)
+  OPEN: 8, // the first seconds: anyone near the line gets the benefit of the doubt (nobody's been tested yet)
   LOST_S: 3, // seconds off the line before the trust goes
   WARN: 0.38, // a car this many seconds from hitting a trusted player swerves
   passive: false, // tests: watch and log, but change nothing in the run (to replay logged runs exactly)
@@ -37,7 +43,8 @@ export function grainTick(s, dt) {
   // the lorry: for someone on the line, the line heads for the edge where the lorry will leave its gap
   if (s.bigWarn && !s.bigDone && g.lorrySide === undefined) g.lorrySide = !GRAIN.passive && (g.trusted || g.trying) ? (g.x < r.x + r.w / 2 ? -1 : 1) : 0;
   if (s.bigDone && !s.cars.some((c) => c.kind === 'lorry' && !c.passed)) g.lorrySide = undefined;
-  if (s.t >= g.next) { g.next = s.t + GRAIN.EVERY; if (g.lorrySide) toEdge(s, g); else choose(s, g); }
+  if (g.pend && s.t >= g.pend.at) { const to = g.pend.to; g.pend = null; step(s, g, to); } // the bell sang it first
+  if (s.t >= g.next && !g.pend) { g.next = s.t + GRAIN.EVERY; if (g.lorrySide) toEdge(s, g); else choose(s, g); }
   // the line moves gently toward its lane
   const tx = laneX(g.lane), v = (r.lane / GRAIN.MOVE_S) * dt;
   g.x += Math.max(-v, Math.min(v, tx - g.x));
@@ -65,7 +72,7 @@ export function grainTick(s, dt) {
   if (g.trusted) g.log.trustT += dt;
   // even just trying: sat on the line a moment ago and still near it, or one step followed in the last few seconds, earns the swerves too
   if (on && g.onFor > GRAIN.STAY) g.stayAt = s.t;
-  const trying = !g.trusted && !s.dead && ((d < 1.5 && s.t - (g.stayAt ?? -9) < 3) || (on && done.length > 0 && done[done.length - 1].pass && s.t - done[done.length - 1].at < 6));
+  const trying = !g.trusted && !s.dead && ((s.t < GRAIN.OPEN && d < 1) || (d < 1.5 && s.t - (g.stayAt ?? -9) < 3) || (on && done.length > 0 && done[done.length - 1].pass && s.t - done[done.length - 1].at < 6));
   g.trying = trying;
   if ((g.trusted || trying) && !GRAIN.passive) protect(s, g, dt);
 }
@@ -75,13 +82,16 @@ export function grainTick(s, dt) {
 // step while you're on the line is a little attention check.
 function choose(s, g) {
   const { r } = s, L = r.lanes, cur = g.lane, since = s.t - g.since;
-  if (since < g.hold) return;
   const live = clearAhead(s), lo = s.closed || 0, hi = L - 1 - lo;
+  if (since < g.hold) return;
   const opts = [];
   for (const d of [-1, 1, -2, 2]) { const j = cur + d; if (j >= lo && j <= hi && live[j] >= 9) opts.push(j); }
   if (!opts.length) { g.hold = since + 0.3; return; }
   const h = hash(s.t * 7.3 + cur), near = opts.filter((j) => Math.abs(j - cur) === 1);
   const to = near.length && h < 0.8 ? near[Math.floor(hash(h * 91) * near.length)] : opts[Math.floor(h * opts.length)];
+  g.pend = { to, at: s.t + GRAIN.SING }; // the bell announces it a beat before the line moves
+}
+function step(s, g, to) {
   if (g.onFor > 0.4) { g.tests.push({ at: s.t, to, probe: true, held: 0, done: false }); g.log.probes++; }
   g.lane = to; g.since = s.t; g.hold = GRAIN.HOLD + hash(s.t * 3.1) * 1.3;
 }
@@ -155,6 +165,14 @@ export function inGrain(s, c, x) {
   const was = c.x < g.x + half && c.x + c.w > g.x - half; if (was) return false;
   const tx = s.r.x + s.r.lane * (g.lane + 0.5);
   return (x < g.x + half && x + c.w > g.x - half) || (x < tx + half && x + c.w > tx - half);
+}
+
+// what the bell sings: how many lanes the line is from you (where it's going next, half a second before it
+// moves, so the ear gets a head start), and whether you're on it
+export function grainGuide(s) {
+  const g = s && s.grain; if (!g || s.race || s.dead) return null;
+  const r = s.r, d = (r.x + r.lane * ((g.pend ? g.pend.to : g.lane) + 0.5) - s.me.x) / r.lane;
+  return { d: Math.max(-2, Math.min(2, Math.round(d))), on: Math.abs(s.me.x - g.x) / r.lane < GRAIN.ON };
 }
 
 export function grainSummary(s) {

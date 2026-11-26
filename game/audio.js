@@ -109,7 +109,7 @@ let chordNow = MINOR[0];
 // state: { heat, calm, running, rage, place, warm (-1..1), hush, lesson, broke }
 function music(st) {
   if (!ac || !on) return;
-  const { heat = 0, calm = 0, running, rage, place = 'city', warm = 0, hush = false, lesson = false, broke = false } = st;
+  const { heat = 0, calm = 0, running, rage, place = 'city', warm = 0, hush = false, lesson = false, broke = false, guide = null } = st;
   if (!mus) {
     mus = { g: ac.createGain(), lp: ac.createBiquadFilter(), next: now() + 0.1, step: 0, echo: ac.createDelay(1), fb: ac.createGain(), wet: ac.createGain() };
     mus.g.gain.value = 0; mus.lp.type = 'lowpass'; mus.g.connect(mus.lp); mus.lp.connect(film);
@@ -127,7 +127,7 @@ function music(st) {
   if (running && t > bed.nextPop) { pop(t + 0.01, 0.03 + 0.05 * heat); bed.nextPop = t + (0.05 + Math.random() * (0.5 - 0.3 * heat)); }
 
   mus.g.gain.setTargetAtTime(running && !silent ? (lesson ? 0.25 : 0.5) : 0, t, silent ? 0.04 : running ? 0.6 : 0.25);
-  mus.lp.frequency.setTargetAtTime(700 + heat * 3800 + (rage === 'attack' ? 1800 : 0) - calm * 300 + (place === 'bridge' ? 800 : 0), t, 0.4);
+  mus.lp.frequency.setTargetAtTime(700 + heat * 3800 + (rage === 'attack' ? 1800 : 0) - calm * 300 + (place === 'bridge' ? 800 : 0) + (guide && guide.on ? 600 : 0), t, 0.4); // the safe grain's song: the music opens up while you're on the line
   if (!running || silent) { mus.next = t + 0.1; return; }
   const bpm = rage === 'attack' ? 168 : 100 + heat * 44 - calm * 24, stp = 60 / bpm / 4;
   const prog = warm > 0.25 ? MAJOR : MINOR, sparse = place === 'desert' || lesson;
@@ -136,6 +136,8 @@ function music(st) {
     chordNow = ch;
     const v = (f0, f1, dur, vol, type) => tone(f0, f1, dur, vol, type, 0, 0, g, at);
     const nz = (dur, f, vol) => noise(dur, 'highpass', f, f, vol, 0, g, at);
+    // the safe grain's bell (grain.js): the root while you're on the line, up for right, down for left, every eighth
+    if (guide && i % 2 === 0) { const f = guide.d === 0 ? ch[0] * 4 : guide.d === 1 ? ch[1] * 4 : guide.d >= 2 ? ch[2] * 4 : guide.d === -1 ? ch[2] * 2 : ch[1] * 2; v(f, f, stp * 1.2, guide.on ? 0.03 : 0.022, 'sine'); }
     if (rage === 'attack') { // a drone and a hammer
       if (i % 2 === 0) v(150, 60, 0.12, 0.5, 'square');
       if (i % 8 === 0) v(ch[0], ch[0] * 0.97, stp * 8, 0.2, 'sawtooth');
