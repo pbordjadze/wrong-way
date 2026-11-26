@@ -1,0 +1,306 @@
+// The page: screens, input, the fixed-step loop, sound and the voice, and the race room.
+import { T } from './config.js';
+import { newRun, step, summary, progressOf, clamp } from './sim.js';
+import { draw } from './draw.js';
+import { audio } from './audio.js';
+import { makeVoice, voiceTick, END, RACE_END } from './voice.js';
+import * as profile from './profile.js';
+import { joinRoom, logRun } from './net.js';
+import { TO_WICKED, TO_PAUL } from './trash-talk.js';
+
+const DT = 1 / 120;
+const $ = (id) => document.getElementById(id);
+const cv = $('game'), ctx = cv.getContext('2d');
+const P = profile.load();
+audio.on = P.settings.sound;
+
+// ---- View: the world is T.H tall; its width follows the screen (races use a fixed width so phones match) ----
+const view = { W: 430, scale: 1, ox: 0, oy: 0, dpr: 1 };
+const soloW = () => clamp(Math.round((T.H * innerWidth) / innerHeight), 380, 1100);
+function fit(W = view.W) {
+  view.W = W; view.dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(innerWidth * view.dpr); cv.height = Math.round(innerHeight * view.dpr);
+  view.scale = Math.min(innerWidth / W, innerHeight / T.H);
+  view.ox = (innerWidth - W * view.scale) / 2; view.oy = (innerHeight - T.H * view.scale) / 2;
+}
+addEventListener('resize', () => fit(run && run.race ? T.RACE_W : demo ? demo.W : soloW()));
+const toWorld = (clientX) => (clientX - view.ox) / view.scale;
+
+// ---- State ----
+let screen = 'home', mode = 'endless', run = null, demo = null, voice = null, countdown = 0, endAt = 0, lastDeath = 0;
+let target = null, keys = 0, paused = false;
+const fx = { parts: [], rings: [], shake: 0, flash: 0, kick: 0, dash: 0, beat: 0, dt: 0 };
+const cap = { until: 0 };
+
+function show(id) {
+  screen = id;
+  for (const k of ['home', 'settings', 'lobby', 'pick', 'end']) $(k).hidden = k !== id;
+  $('quit').hidden = id !== 'play';
+  if (id === 'home') { $('home-best').textContent = P.best > 0 ? `best ${P.best} m` : ''; startDemo(); }
+}
+
+function startDemo() {
+  fit(soloW());
+  demo = newRun({ mode: 'endless', W: view.W, seed: (Math.random() * 2 ** 31) | 0 });
+  demo.me.bot = { skill: 'cracked', aim: demo.me.x, next: 0 };
+  run = null;
+}
+
+function startRun(m, seed = (Math.random() * 2 ** 31) | 0, side = 0) {
+  mode = m;
+  const race = m !== 'endless';
+  fit(race ? T.RACE_W : soloW());
+  run = newRun({ mode: m, W: view.W, seed, side, dial: P.dial, cross: P.settings.cross, rageWon: P.rageWon, best: P.best });
+  if (m === 'online') run.ghost = { x: null, y: run.me.y + run.me.h, w: run.me.w, h: run.me.h, prog: 0, stall: 0, tilt: 0 };
+  demo = null; target = run.me.x; fx.parts.length = fx.rings.length = 0;
+  voice = makeVoice(P, m, Date.now() - lastDeath < 10e3);
+  profile.startedRun(P);
+  countdown = race ? 3 : 0; trash.last = -99; trash.lead = 0; trash.behindAt = -99;
+  cap.until = 0; $('say').classList.remove('on');
+  show('play');
+}
+
+// ---- Captions: one at a time, never cut off ----
+function say(text) {
+  if (!text || performance.now() < cap.until) return false;
+  const el = $('say'); el.textContent = text; el.classList.add('on');
+  cap.until = performance.now() + (1.8 + text.length * 0.05) * 1000;
+  clearTimeout(say.t); say.t = setTimeout(() => el.classList.remove('on'), cap.until - performance.now());
+  return true;
+}
+
+// ---- Trash talk (Race a friend only; lines are in trash-talk.js) ----
+const trash = { last: -99, lead: 0, behindAt: -99 };
+function trashLine(moment) {
+  const who = P.settings.who, lines = (who === 'wicked' ? TO_WICKED : who === 'paul' ? TO_PAUL : null)?.[moment];
+  return lines && lines.length ? lines[Math.floor(Math.random() * lines.length)] : null;
+}
+function talk(moment) {
+  if (!run || run.t - trash.last < 8) return;
+  if (say(trashLine(moment))) trash.last = run.t;
+}
+
+// ---- Input: only the finger's x matters, and it can rest anywhere ----
+addEventListener('pointerdown', (e) => { audio.start(); if (screen === 'play') target = toWorld(e.clientX); }, true);
+addEventListener('pointermove', (e) => { if (screen === 'play' && (e.pointerType === 'mouse' || e.buttons || e.pressure > 0)) target = toWorld(e.clientX); });
+cv.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+cv.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+addEventListener('keydown', (e) => {
+  audio.start();
+  if (e.key === 'ArrowLeft') keys = -1; else if (e.key === 'ArrowRight') keys = 1;
+  else if ((e.key === ' ' || e.key === 'Enter') && screen === 'end' && performance.now() - endAt > 500) again();
+});
+addEventListener('keyup', (e) => { if ((e.key === 'ArrowLeft' && keys < 0) || (e.key === 'ArrowRight' && keys > 0)) keys = 0; });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) paused = true;
+  else if (paused) { paused = false; if (run && !run.over && mode !== 'online') countdown = Math.max(countdown, 1.5); }
+});
+
+// ---- Events from the rules: sparks, sound, shake ----
+const panX = (x) => run ? (x - run.W / 2) / (run.W / 2) : 0;
+function sparks(x, y, color, n = 12, sp = 220) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * sp;
+    fx.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.25 + Math.random() * 0.4, color, size: 2 + Math.random() * 2.5 });
+  }
+}
+function handle(s) {
+  for (const e of s.events) {
+    const mine = e.who === 'me' || e.who === undefined;
+    switch (e.type) {
+      case 'close':
+        if (e.who !== 'me') break;
+        fx.rings.push({ x: s.me.x, y: s.me.y, color: e.streak > 2 ? '#fff' : '#7fc4ff', size: 0.6 + Math.min(1, e.streak * 0.2), t: 0 });
+        sparks(s.me.x + e.side * s.me.w * 0.5, s.me.y, '#7fc4ff', 6 + e.streak * 2);
+        fx.kick = Math.max(fx.kick, 0.6);
+        audio.sfx('horn', panX(e.x)); audio.sfx('close', 0, e.streak);
+        break;
+      case 'crash':
+        sparks(e.x, e.y, mine ? '#4aa8ff' : '#ff8a1a', 26, 300); sparks(e.x, e.y, '#ffe27a', 10, 300);
+        fx.shake = Math.max(fx.shake, mine ? (s.race ? 8 : 14) : 4);
+        audio.sfx(s.race ? 'bump' : 'crunch', panX(e.x));
+        if (mine) { fx.flash = s.race ? 0.2 : 0.5; if (navigator.vibrate) navigator.vibrate(s.race ? 60 : 160); }
+        if (mine && mode === 'online') talk('crash');
+        break;
+      case 'fling': sparks(e.x, e.y, e.color, 10); audio.sfx('bump', panX(e.x)); fx.shake = Math.max(fx.shake, 3); break;
+      case 'pickup': if (mine) { audio.sfx('pickup'); fx.rings.push({ x: s.me.x, y: s.me.y, color: '#fff', size: 1, t: 0 }); } break;
+      case 'shieldPop': if (mine) { audio.sfx('shield'); fx.rings.push({ x: s.me.x, y: s.me.y, color: '#c8ecff', size: 1.5, t: 0 }); } break;
+      case 'launch': if (mine) audio.sfx('launch'); break;
+      case 'fire': audio.sfx('boom', panX(e.x)); break;
+      case 'brake': audio.sfx('horn', panX(e.x)); break;
+      case 'oil': if (mine && mode === 'online') room?.send({ oil: { x: (e.slick.x - s.r.x) / s.r.w, P: e.slick.P } }); break;
+      case 'oilHit': sparks(e.x, e.y, '#9dff5a', 14); audio.sfx('bump', panX(e.x)); break;
+      case 'rageWindup': audio.sfx('windup'); fx.shake = Math.max(fx.shake, 3); break;
+      case 'rageSurvived': fx.flash = 0.5; sparks(s.me.x, s.me.y, '#ffd23a', 50, 320); audio.sfx('survived'); break;
+      case 'passBest': fx.rings.push({ x: s.me.x, y: s.me.y, color: '#ffc83c', size: 3, t: 0 }); break;
+      case 'finish': if (mine && mode === 'online') finishOnline(); break;
+    }
+  }
+  const line = voiceTick(voice, s, performance.now() < cap.until);
+  if (line) say(line);
+  s.events.length = 0;
+}
+
+// ---- Run over ----
+function endRun() {
+  const s = run, sum = summary(s);
+  lastDeath = Date.now();
+  if (mode !== 'online') profile.record(P, sum);
+  profile.save(P);
+  if (P.settings.share) logRun(sum);
+  let big, line, note = '';
+  if (mode === 'endless') {
+    big = `${sum.metres}<small> m</small>`; line = END[s.cause] || '';
+    note = sum.metres >= P.best && sum.metres > 0 ? 'new best' : `best ${P.best} m`;
+  } else {
+    const won = s.winner === 'me', margin = Math.abs(Math.round(progressOf(s, s.me) - (s.rivals[0] ? progressOf(s, s.rivals[0]) : online.oppProg)));
+    big = won ? 'FIRST' : 'SECOND';
+    line = mode === 'cpu' ? RACE_END[won ? 'cpuLose' : 'cpuWin'] : trashLine(won ? 'win' : 'lose') || RACE_END[won ? 'win' : 'lose'];
+    note = `by ${margin} m`;
+  }
+  $('end-big').innerHTML = big; $('end-line').textContent = line; $('end-note').textContent = note;
+  $('end-again').textContent = mode === 'online' ? 'Back to the room' : 'Again';
+  endAt = performance.now();
+  show('end');
+}
+function again() { if (mode === 'online') { show('lobby'); lobbyUI(); } else startRun(mode); }
+
+// ---- Race a friend: one room for the two of you (add #room=name to the link for a private one) ----
+let room = null;
+const online = { peers: 0, opp: null, go: null, oppProg: 0, oppFin: null, myFin: null, sentAt: 0 };
+function roomName() { const m = location.hash.match(/room=([a-z0-9-]{1,24})/i); return m ? m[1].toLowerCase() : 'main'; }
+function enterLobby() {
+  if (!P.settings.who) { show('pick'); return; }
+  show('lobby');
+  if (!room) room = joinRoom(roomName(), onRoom, (st) => { online.state = st; lobbyUI(); });
+  room.send({ hi: 1 });
+  lobbyUI();
+}
+function lobbyUI() {
+  const st = online.state;
+  $('lobby-status').textContent = st !== 'open' ? 'connecting...' : online.peers > 0 ? 'your friend is here.' : 'waiting for your friend to open Race a friend.';
+  $('lobby-go').disabled = !(st === 'open' && online.peers > 0);
+}
+function onRoom(m) {
+  if (typeof m.peers === 'number') { online.peers = m.peers; lobbyUI(); return; }
+  if (m.hi && screen === 'lobby') room.send({ here: 1 });
+  if (m.go && typeof m.go.seed === 'number' && (screen === 'lobby' || screen === 'end')) beginOnline(m.go.seed, 1);
+  if (!run || run.mode !== 'online') return;
+  const g = run.ghost, r = run.r;
+  if (m.p) {
+    const p = m.p;
+    if (typeof p.x === 'number') { const x = r.x + clamp(p.x, 0, 1) * r.w; g.x = g.x === null ? x : g.x; g.tx = x; }
+    if (typeof p.prog === 'number') { g.prog = p.prog; online.oppProg = p.prog; }
+    g.stall = p.stall ? 1 : 0; g.spin = p.stall ? Math.sin(run.t * 32) * 0.22 : 0;
+    g.shield = !!p.shield; g.dozer = p.dozer ? 1 : 0; g.rockets = p.rockets ? 1 : 0; g.tilt = clamp(+p.tilt || 0, -0.5, 0.5);
+  }
+  if (m.oil && typeof m.oil.x === 'number' && typeof m.oil.P === 'number') run.slicks.push({ x: r.x + clamp(m.oil.x, 0, 1) * r.w, P: m.oil.P, owner: 'them' });
+  if (typeof m.fin === 'number') { online.oppFin = m.fin; settleOnline(); }
+}
+function beginOnline(seed, side = 0) {
+  online.oppFin = online.myFin = null; online.oppProg = 0;
+  startRun('online', seed, side); // whoever pressed Start begins on the left, the friend on the right
+}
+function finishOnline() { online.myFin = run.t; room?.send({ fin: run.t }); settleOnline(); }
+function settleOnline() {
+  if (!run || run.over || online.myFin === null) return;
+  run.winner = online.oppFin !== null && online.oppFin < online.myFin ? 'them' : 'me';
+  run.over = true;
+}
+function sendPresence() {
+  const s = run, r = s.r, me = s.me;
+  room?.send({ p: { x: Math.round(((me.x - r.x) / r.w) * 1000) / 1000, prog: Math.round(progressOf(s, me) * 10) / 10,
+    stall: me.stall > 0, shield: me.shield, dozer: me.dozer > 0, rockets: me.rockets > 0, tilt: Math.round(me.tilt * 100) / 100 } });
+}
+function onlineTick() {
+  const s = run, g = s.ghost;
+  if (g.tx !== undefined) g.x += (g.tx - g.x) * Math.min(1, fx.dt * 20);
+  if (performance.now() - online.sentAt > 66) { online.sentAt = performance.now(); sendPresence(); }
+  const d = progressOf(s, s.me) - g.prog;
+  if (trash.lead > 0 && d < -2) talk('passed');
+  trash.lead = d > 2 ? 1 : d < -2 ? -1 : trash.lead;
+  if (d < -40 && s.t - trash.behindAt > 20) { trash.behindAt = s.t; talk('behind'); }
+  if (s.t > 1 && s.t < 1.1) talk('start');
+}
+
+// ---- Buttons ----
+for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => {
+  audio.start();
+  if (b.dataset.mode === 'online') enterLobby(); else startRun(b.dataset.mode);
+});
+$('open-settings').onclick = () => { show('settings'); settingsUI(); };
+$('close-settings').onclick = () => { profile.save(P); show('home'); };
+$('set-sound').onclick = () => { P.settings.sound = audio.on = !P.settings.sound; settingsUI(); };
+$('set-voice').onclick = () => { P.settings.voice = !P.settings.voice; settingsUI(); };
+$('set-share').onclick = () => { P.settings.share = !P.settings.share; settingsUI(); };
+$('set-who').onclick = () => { P.settings.who = { null: 'paul', paul: 'wicked', wicked: null }[P.settings.who ?? null]; settingsUI(); };
+$('set-cross').oninput = (e) => { P.settings.cross = +e.target.value; settingsUI(); };
+function settingsUI() {
+  $('set-sound').textContent = P.settings.sound ? 'on' : 'off';
+  $('set-voice').textContent = P.settings.voice ? 'on' : 'off';
+  $('set-share').textContent = P.settings.share ? 'on' : 'off';
+  $('set-who').textContent = P.settings.who || 'not set';
+  $('set-cross').value = P.settings.cross;
+  $('cross-label').textContent = `${P.settings.cross.toFixed(2)} s to cross the road`;
+}
+for (const b of document.querySelectorAll('[data-who]')) b.addEventListener('click', () => { P.settings.who = b.dataset.who; profile.save(P); enterLobby(); });
+$('lobby-go').onclick = () => { const seed = (Math.random() * 2 ** 31) | 0; room.send({ go: { seed } }); beginOnline(seed); };
+$('lobby-back').onclick = () => show('home');
+$('end-again').onclick = again;
+$('end-home').onclick = () => show('home');
+$('quit').onclick = () => { if (run && !run.over && mode === 'endless') { run.over = true; run.cause = null; profile.record(P, summary(run)); profile.save(P); } show('home'); };
+
+// ---- The loop ----
+let last = performance.now(), acc = 0;
+function frame(now) {
+  const real = Math.min(0.1, (now - last) / 1000); last = now; fx.dt = real;
+  const s = run || demo;
+  if (s && !paused) {
+    if (run && screen === 'play' && countdown > 0) {
+      const before = Math.ceil(countdown); countdown -= real;
+      if (Math.ceil(countdown) !== before) audio.sfx(countdown <= 0 ? 'go' : 'beep');
+    } else if (!(run && screen !== 'play')) {
+      if (keys && run) target = clamp((target ?? run.me.x) + keys * (run.r.w / run.cross) * real, 0, run.W);
+      acc += real;
+      while (acc >= DT && !s.over) {
+        step(s, DT, run ? { x: target } : { bot: 'cracked' });
+        if (run) handle(s); else s.events.length = 0;
+        acc -= DT;
+      }
+      acc = Math.min(acc, DT);
+      if (run && mode === 'online' && !run.over) onlineTick();
+      if (run && run.over && screen === 'play') { if (!run.overAt) run.overAt = now; if (now - run.overAt > (mode === 'endless' ? 700 : 400)) endRun(); }
+      if (!run && demo.over) startDemo();
+    }
+  }
+  // effects
+  for (const p of fx.parts) { p.x += p.vx * real; p.y += p.vy * real; p.vx *= 0.96; p.vy *= 0.96; p.life -= real; }
+  fx.parts = fx.parts.filter((p) => p.life > 0);
+  for (const g of fx.rings) g.t += real;
+  fx.rings = fx.rings.filter((g) => g.t < 0.5);
+  fx.shake = Math.max(0, fx.shake - real * 30); fx.flash = Math.max(0, fx.flash - real * 2); fx.kick = Math.max(0, fx.kick - real * 2);
+  if (s) fx.beat = 0.5 + 0.5 * Math.sin(s.t * Math.PI * 2 * (1.1 + s.heat * 0.9));
+  // sound
+  const live = !!run && screen === 'play' && !run.over && countdown <= 0 && !paused;
+  if (s) {
+    audio.engine(s.speed, live, s.calm);
+    audio.music({ heat: s.heat, calm: s.calm, running: live, rage: s.rage && s.rage.phase !== 'calm' ? s.rage.phase : null });
+    if (live) for (const c of s.cars) if (!c.whooshed && !c.flung && c.y > s.me.y) { c.whooshed = true; audio.sfx('whoosh', panX(c.x + c.w / 2)); }
+  }
+  // draw
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  ctx.fillStyle = '#07080c'; ctx.fillRect(0, 0, innerWidth, innerHeight);
+  if (s) {
+    ctx.setTransform(view.dpr * view.scale, 0, 0, view.dpr * view.scale, view.dpr * view.ox, view.dpr * view.oy);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, s.W, s.H); ctx.clip();
+    draw(ctx, s, fx);
+    if (run && countdown > 0 && screen === 'play') {
+      ctx.fillStyle = '#f2efe6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 italic 120px ui-monospace, Menlo, monospace'; ctx.fillText(String(Math.ceil(countdown)), s.W / 2, s.H * 0.42);
+    }
+    ctx.restore();
+  }
+  requestAnimationFrame(frame);
+}
+show('home');
+requestAnimationFrame(frame);

@@ -1,0 +1,82 @@
+// Every tuning number in one place. Distances are world pixels unless named in metres; 20 px = 1 m.
+// The world is H tall and W wide (main.js picks W from the screen; races use RACE_W so both phones match).
+
+export const T = {
+  H: 860,
+  RACE_W: 430,
+  PX_PER_M: 20,
+  LANE_PX: 50, // target lane width: wider screens get more lanes, cars stay small
+
+  CROSS: 0.4, // seconds to cross the whole road at full steering speed (settings slider 0.2 to 0.8)
+
+  START_SPEED: 260,
+  MAX_SPEED: 900,
+  ENDLESS_RAMP: 2.2, // px/s per s, x dial, easing off as speed rises
+  RACE_RAMP: 5,
+  RACE_M: 1500,
+  ONCOMING: 140, // oncoming cars' own speed toward you
+  ROW_GAP: 420, // road scrolled between rows
+  FILL_MIN: 0.15, // share of lanes filled per row, at start speed ...
+  FILL_MAX: 0.40, // ... and at max speed, both x dial
+  FILL_CAP: 0.45,
+
+  CAR_W: 0.56, // lanes
+  CAR_LEN: 1.85, // x width
+  PLAYER_W: 0.54,
+
+  // Endless unlocks, metres / dial. Races use RACE_AT.
+  ENDLESS_AT: { slate: 0, amber: 350, teal: 700, yellow: 1700, white: 3400, hunter: 5500, tank: 9400, black: 13000 },
+  RACE_AT: { slate: 0, teal: 120, yellow: 300, white: 520, hunter: 780 },
+  GROW_M: { endless: 1800, race: 600 }, // a kind's behaviour grows over this many metres after it unlocks
+  BOSS_EVERY_M: [1500, 2200],
+
+  PICKUP_S: { endless: [22, 30], race: [13, 19] },
+  PICKUP_FIRST_S: { endless: 18, race: 8 },
+  SHIELD_INV: 0.6,
+  DOZER_S: 6,
+  ROCKETS_S: 5,
+  OIL_SLICKS: 3,
+
+  // Races
+  STALL: 0.9, STALL_CHAIN: 0.45, STALL_MAX: 2.2, CHAIN_S: 3, // a crash stalls you; hits within 3 s chain
+  CLEAN_S: 3.5, CLEAN_BACK: 4, // clean for 3.5 s after a hit wins back 4 m (+3 per chained hit, up to 3)
+  RUBBER_FROM: 10, RUBBER_EASE: 0.8, RUBBER_PUSH: 0.4, // CPU only: beyond 10 m, eases/pushes at k x gap per s
+  OIL_STALL: 1.2,
+
+  // Close calls
+  CLOSE_GAP: 0.5, // x player width
+  CLOSE_STREAK_S: 2.5,
+
+  // Rage (Endless)
+  RAGE: {
+    tick: 0.006, heat: 0.03, cleanBoost: 1.5, close: 0.07, passBest: 0.4,
+    firstS: 25, firstM: 500, windup: 1.8, rows: 4, squeezeRows: 6, maxExtra: 4,
+    margin: 0.28, marginStep: 0.04, marginMin: 0.06, bonusBase: 40, bonusStep: 20,
+  },
+
+  // Self-tuning difficulty, one hidden dial per player, kept on the device
+  DIAL: { min: 0.55, max: 1.6, start: 1, shortS: 40, longS: 90, tense: 0.45, quit: -0.08 },
+
+  // The voice
+  VOICE: { gap: [20, 32], bigGap: 6, rest: 30 * 60, first: 8 },
+};
+
+export const KINDS = {
+  slate:  { color: '#5b6573' },          // drives straight
+  amber:  { color: '#e0913a' },          // goes your way slowly; brakes or drifts (tells: brake-light flicker, wheels turn)
+  teal:   { color: '#2fb59a' },          // weaves
+  yellow: { color: '#ffd23a' },          // blinks, then changes lane
+  white:  { color: '#e3e8ee' },          // fast
+  hunter: { color: '#a46bff' },          // steers at you (violet: red is kept for danger)
+  tank:   { color: '#6b7a3c' },          // late boss, fires shells
+  black:  { color: '#262b36' },          // lights off
+  rage:   { color: '#c8263c' },          // rage-attack rows
+};
+
+export const POWERUPS = {
+  shield:  { color: '#e8f6ff' },
+  dozer:   { color: '#ffcc33' },
+  rockets: { color: '#33f0c0' },
+  oil:     { color: '#9dff5a' },
+};
+export const POWERUP_POOL = { endless: ['shield', 'dozer'], race: ['shield', 'rockets', 'oil'] };

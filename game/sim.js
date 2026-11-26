@@ -1,0 +1,575 @@
+// The rules of the road. No DOM and no clock of its own: main.js (and the bot harness in test/) call
+// step() with a fixed dt. Traffic draws only from seeded generators, so two phones given the same seed
+// see the same road; nothing a player does feeds back into those generators.
+import { T, KINDS, POWERUP_POOL } from './config.js';
+
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function makeRoad(W) {
+  const w = Math.min(W - 16, 1100);
+  const lanes = Math.max(6, Math.round(w / T.LANE_PX));
+  return { x: (W - w) / 2, w, lanes, lane: w / lanes };
+}
+
+function racer(id, s, x) {
+  const w = s.r.lane * T.PLAYER_W, h = w * 1.8;
+  return { id, x, y: 0, w, h, lost: 0, stall: 0, inv: 0, shield: false, dozer: 0, rockets: 0, fireT: 0,
+    oilN: 0, oilT: 0, chain: 0, lastHit: -99, calm: false, streak: 0, lastNm: -99, hits: 0, tilt: 0, spin: 0,
+    finished: null, prevProg: 0 };
+}
+
+// mode: 'endless' | 'cpu' | 'online'. dial and rageWon come from the player's profile (Endless only).
+export function newRun({ mode, W, seed, dial = 1, cross = T.CROSS, rageWon = 0, best = 0, skill = 'good', side = 0 }) {
+  const race = mode !== 'endless';
+  const r = makeRoad(W);
+  const s = {
+    mode, race, W, H: T.H, r, cross, rageWon, best,
+    dial: race ? 1 : clamp(dial, T.DIAL.min, T.DIAL.max),
+    rng: seeded(seed), t: 0, dist: 0, speed: T.START_SPEED, rowAcc: T.ROW_GAP * 0.6, rowN: 0, nextOpen: null,
+    cars: [], pickups: [], shells: [], missiles: [], slicks: [], events: [],
+    met: new Set(['slate']), intro: null, pickupDue: false,
+    nextPickupT: T.PICKUP_FIRST_S[race ? 'race' : 'endless'], nextBossM: null,
+    bonus: 0, closeN: 0, bestStreak: 0, passedBest: false, dead: false, cause: null, over: false, winner: null,
+    mood: 0, heat: 0, calm: 0,
+    read: { prevX: null, vel: 0, revRate: 0, tension: 0, panic: 0, tensionSum: 0, n: 0, lastDir: 0 },
+    rage: race ? null : { anger: 0, phase: 'calm', lastEnd: 0, n: 0, attacks: 0, kind: null, fx: 0 },
+    me: null, rivals: [], ghost: null,
+  };
+  s.me = racer('me', s, r.x + r.w * (race ? (side ? 0.65 : 0.35) : 0.5));
+  if (mode === 'cpu') {
+    const v = racer('cpu', s, r.x + r.w * 0.65);
+    v.bot = { skill, aim: v.x, next: 0 };
+    s.rivals.push(v);
+  }
+  placeRacers(s);
+  for (const v of [s.me, ...s.rivals]) if (race) v.y = v.yTarget;
+  return s;
+}
+
+const emit = (s, type, data = {}) => s.events.push({ type, ...data });
+const prog = (s, v) => s.dist - v.lost;
+export const progressOf = prog;
+
+function placeRacers(s) {
+  if (!s.race) { s.me.y = s.H - s.me.h / 2 - Math.max(26, s.H * 0.06); return; }
+  const all = [s.me, ...s.rivals];
+  const ghostLost = s.ghost ? s.dist - s.ghost.prog : Infinity;
+  const min = Math.min(...all.map((v) => v.lost), ghostLost);
+  for (const v of all) v.yTarget = raceY(s, v.lost, min);
+  if (s.ghost) s.ghost.yTarget = raceY(s, ghostLost, min);
+}
+function raceY(s, lost, min) { return s.H * 0.76 + Math.min(s.H * 0.13, (lost - min) * 1.6); }
+
+// ---- Traffic ----
+function unlockAt(s, kind) {
+  const at = (s.race ? T.RACE_AT : T.ENDLESS_AT)[kind];
+  return at === undefined ? Infinity : s.race ? at : at / s.dial;
+}
+function grow(s, kind) { return clamp((s.dist - unlockAt(s, kind)) / T.GROW_M[s.race ? 'race' : 'endless'], 0, 1); }
+
+function makeCar(s, kind, lane) {
+  const { r } = s, tank = kind === 'tank';
+  const w = tank ? r.lane * 1.7 : r.lane * T.CAR_W, h = tank ? w * 1.25 : w * T.CAR_LEN;
+  const cx = r.x + r.lane * (lane + (tank ? 1 : 0.5));
+  const cr = seeded(Math.floor(s.rng() * 2 ** 32));
+  const c = { id: s.carN = (s.carN || 0) + 1, kind, lane, w, h, x: cx - w / 2, baseX: cx - w / 2, y: -h - cr() * 30, own: T.ONCOMING * (0.8 + cr() * 0.4),
+    g: kind === 'rage' ? 0 : grow(s, kind), phase: cr() * Math.PI * 2, r: cr, blink: 0, moves: 0, targetX: null, near: {} };
+  if (kind === 'white') { c.own = T.ONCOMING * (2.4 + c.g * 1.2); c.y -= 260; }
+  if (kind === 'tank') { c.own = -s.speed * 0.45; c.fireT = 1; }
+  if (kind === 'amber') {
+    c.cruise = 0.5 + cr() * 0.15; c.own = -s.speed * c.cruise; c.y = -h - 10;
+    const roll = cr();
+    if (roll < 0.45) c.plan = { what: 'brake', atY: s.H * (0.2 + cr() * 0.2) };
+    else if (roll < 0.8) c.plan = { what: 'drift', atY: s.H * (0.18 + cr() * 0.22), dir: lane === 0 ? 1 : lane === r.lanes - 1 ? -1 : cr() < 0.5 ? -1 : 1 };
+  }
+  return c;
+}
+
+function pickKind(s) {
+  const open = Object.keys(s.race ? T.RACE_AT : T.ENDLESS_AT)
+    .filter((k) => s.met.has(k) && !['tank', 'amber', 'black'].includes(k));
+  const w = open.map((k, i) => (k === 'slate' ? 2.5 : 1.5 + (i === open.length - 1 ? 0.5 : 0)));
+  let x = s.rng() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < open.length; i++) { x -= w[i]; if (x <= 0) return open[i]; }
+  return open[0];
+}
+
+function spawnRow(s) {
+  const { r } = s, L = r.lanes;
+  s.rowN++;
+  if (s.rage && s.rage.phase !== 'calm') return; // the attack lays its own rows
+  // a kind that has just unlocked arrives alone, so you meet it before it's mixed in
+  for (const k of Object.keys(s.race ? T.RACE_AT : T.ENDLESS_AT)) {
+    if (!s.met.has(k) && s.dist >= unlockAt(s, k)) { s.met.add(k); s.intro = k; break; }
+  }
+  if (s.intro) {
+    const k = s.intro; s.intro = null;
+    const c = makeCar(s, k, Math.floor(s.rng() * (k === 'tank' ? L - 1 : L)));
+    if (k === 'tank') { c.boss = true; s.nextBossM = s.dist + T.BOSS_EVERY_M[0] + s.rng() * (T.BOSS_EVERY_M[1] - T.BOSS_EVERY_M[0]); }
+    s.cars.push(c);
+    emit(s, 'newKind', { kind: k });
+    return;
+  }
+  if (!s.race && s.nextBossM && s.dist >= s.nextBossM && !s.cars.some((c) => c.kind === 'tank')) {
+    s.nextBossM = s.dist + T.BOSS_EVERY_M[0] + s.rng() * (T.BOSS_EVERY_M[1] - T.BOSS_EVERY_M[0]);
+    const c = makeCar(s, 'tank', Math.floor(s.rng() * (L - 1))); c.boss = true; s.cars.push(c);
+    emit(s, 'boss');
+    return;
+  }
+  if (s.nextOpen === null) s.nextOpen = Math.floor(s.rng() * L);
+  const open = Math.min(L - 1, s.nextOpen);
+  s.nextOpen = Math.floor(s.rng() * L);
+  const fill = Math.min((T.FILL_MIN + ((s.speed - T.START_SPEED) / (T.MAX_SPEED - T.START_SPEED)) * (T.FILL_MAX - T.FILL_MIN)) * s.dial, T.FILL_CAP);
+  const skip = new Set([open]);
+  // Endless: now and then a slow amber car going your way, never more than two at once
+  if (!s.race && s.met.has('amber') && s.rng() < 0.13 && s.cars.filter((c) => c.kind === 'amber' && c.y < s.me.y).length < 2) {
+    const cand = [...Array(L).keys()].filter((i) => i !== open);
+    const i = cand[Math.floor(s.rng() * cand.length)];
+    s.cars.push(makeCar(s, 'amber', i)); skip.add(i);
+  }
+  const blackOK = !s.race && s.met.has('black');
+  let placed = 0;
+  for (let i = 0; i < L; i++) {
+    if (skip.has(i)) continue;
+    if (s.rng() < fill || (placed === 0 && i === L - 1)) {
+      const k = blackOK && s.rng() < 0.12 ? 'black' : pickKind(s);
+      s.cars.push(makeCar(s, k, i)); placed++;
+    }
+  }
+  if (s.pickupDue) {
+    s.pickupDue = false;
+    const pool = POWERUP_POOL[s.race ? 'race' : 'endless'];
+    s.pickups.push({ kind: pool[Math.floor(s.rng() * pool.length)], x: r.x + r.lane * (open + 0.5), y: -r.lane, rad: r.lane * 0.3 });
+  }
+}
+
+function behave(s, c, dt) {
+  const { r } = s, me = s.me, ahead = c.y + c.h < me.y - me.h / 2 - 40;
+  if (c.kind === 'amber') {
+    c.own = -s.speed * c.cruise;
+    const p = c.plan;
+    if (p && !p.done) {
+      const rel = s.speed * (1 - c.cruise);
+      if (!p.tell && c.y >= p.atY - rel * 1.1 && c.y > -c.h / 2) { p.tell = true; c.tellT = s.t; } // ~1.1 s of tell first
+      if (c.y >= p.atY) {
+        p.done = true;
+        if (p.what === 'brake') { c.cruise = 0.12; c.braking = true; emit(s, 'brake', { x: c.x + c.w / 2 }); }
+        else { c.lane = clamp(c.lane + p.dir, 0, r.lanes - 1); c.targetX = r.x + r.lane * (c.lane + 0.5) - c.w / 2; }
+      }
+    }
+    slide(c, r.lane * 1.8 * dt);
+  } else if (c.kind === 'teal') {
+    c.x = c.baseX + Math.sin(c.phase + s.t * (1.6 + c.g * 1.6)) * r.lane * (0.25 + c.g * 0.9);
+  } else if (c.kind === 'yellow') {
+    const maxMoves = c.g > 0.6 ? 2 : 1;
+    if (c.targetX === null && c.moves < maxMoves && ahead && c.y > s.H * (0.05 + c.moves * 0.22)) {
+      if (c.blink === 0) {
+        const step = c.g > 0.4 && c.r() < 0.5 ? 2 : 1;
+        let dir = c.r() < 0.5 ? -1 : 1;
+        if (c.lane + dir * step < 0 || c.lane + dir * step >= r.lanes) dir = -dir;
+        c.dir = dir; c.step = step; c.blink = 1e-4;
+      }
+      c.blink += dt;
+      if (c.blink > 0.7 - c.g * 0.3) { c.lane += c.dir * c.step; c.targetX = r.x + r.lane * (c.lane + 0.5) - c.w / 2; c.blink = 0; c.moves++; }
+    }
+    slide(c, r.lane * 2.6 * dt);
+  } else if (c.kind === 'hunter') {
+    if (ahead && c.y > -c.h) {
+      // Endless: it steers at you. Races: at a lane it picks from the shared seed, so both phones agree.
+      let tx = me.x;
+      if (s.race) {
+        if (!(c.huntT > 0)) { c.hunt = r.x + r.lane * (Math.floor(c.r() * r.lanes) + 0.5); c.huntT = 0.8; }
+        c.huntT -= dt; tx = c.hunt;
+      }
+      const v = r.lane * (0.6 + c.g * 1.6) * dt;
+      c.x += clamp(tx - c.w / 2 - c.x, -v, v);
+    }
+  } else if (c.kind === 'tank') {
+    c.own = -s.speed * 0.45;
+    c.fireT -= dt;
+    if (c.fireT <= 0 && c.y > 0 && ahead) {
+      c.fireT = 1.1 - c.g * 0.5;
+      const ox = c.x + c.w / 2, oy = c.y + c.h * 0.55, shots = c.g > 0.7 ? 3 : 1, base = Math.atan2(me.y - oy, me.x - ox);
+      for (let k = 0; k < shots; k++) {
+        const a = base + (k - (shots - 1) / 2) * 0.22, sp = 300 + c.g * 120;
+        s.shells.push({ x: ox + Math.cos(a) * c.w * 0.5, y: oy + Math.sin(a) * c.w * 0.5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp });
+      }
+      emit(s, 'fire', { x: ox });
+    }
+  }
+  c.x = clamp(c.x, r.x + 2, r.x + r.w - c.w - 2);
+}
+function slide(c, v) {
+  if (c.targetX === null) return;
+  const d = c.targetX - c.x;
+  if (Math.abs(d) <= v) { c.x = c.targetX; c.targetX = null; } else c.x += Math.sign(d) * v;
+}
+
+function fling(s, c, fromX, power) {
+  const dir = c.x + c.w / 2 >= fromX ? 1 : -1;
+  c.flung = { vx: dir * (240 + Math.random() * 260) * power, vy: -(380 + Math.random() * 300) * power, vr: dir * (6 + Math.random() * 8) };
+  c.rot = 0;
+  emit(s, 'fling', { x: c.x + c.w / 2, y: c.y + c.h / 2, color: KINDS[c.kind].color });
+}
+
+// ---- Racers ----
+function box(v) {
+  const ix = v.w * 0.14, iy = v.h * 0.1;
+  return { L: v.x - v.w / 2 + ix, R: v.x + v.w / 2 - ix, T: v.y - v.h / 2 + iy, B: v.y + v.h / 2 - iy };
+}
+
+function drive(s, v, targetX, dt) {
+  const { r } = s, max = (r.w / s.cross) * dt, ox = v.x;
+  v.x += clamp(targetX - v.x, -max, max);
+  v.x = clamp(v.x, r.x + v.w / 2 + 2, r.x + r.w - v.w / 2 - 2);
+  v.tilt += (clamp(((v.x - ox) / dt) * 0.0007, -0.5, 0.5) - v.tilt) * (1 - Math.exp(-14 * dt));
+  if (s.race && v.yTarget !== undefined) v.y += (v.yTarget - v.y) * (1 - Math.exp(-4 * dt));
+  if (!s.race) placeRacers(s);
+  for (const k of ['dozer', 'rockets', 'inv']) v[k] = Math.max(0, v[k] - dt);
+
+  const b = box(v);
+  // pickups it drives over
+  for (const p of s.pickups) {
+    if (p.taken || p.x + p.rad < b.L || p.x - p.rad > b.R || p.y + p.rad < b.T || p.y - p.rad > b.B) continue;
+    p.taken = true;
+    if (p.kind === 'shield') v.shield = true;
+    if (p.kind === 'dozer') v.dozer = T.DOZER_S;
+    if (p.kind === 'rockets') { v.rockets = T.ROCKETS_S; v.fireT = 0.2; }
+    if (p.kind === 'oil') { v.oilN = T.OIL_SLICKS; v.oilT = 0; }
+    emit(s, 'pickup', { kind: p.kind, who: v.id });
+  }
+  if (v.rockets > 0 && (v.fireT -= dt) <= 0) { v.fireT = 0.32; s.missiles.push({ x: v.x, y: v.y - v.h / 2, owner: v.id }); emit(s, 'launch', { who: v.id }); }
+  if (v.oilN > 0 && (v.oilT -= dt) <= 0) {
+    v.oilT = 0.3; v.oilN--;
+    const sl = { x: v.x, P: prog(s, v) - 1, owner: v.id };
+    s.slicks.push(sl);
+    emit(s, 'oil', { who: v.id, slick: sl });
+  }
+
+  // close calls and crashes
+  let hit = null;
+  for (const c of s.cars) {
+    if (c.flung) continue;
+    const cx = c.w * 0.12, cy = c.h * 0.08, top = c.y + cy, bot = c.y + c.h - cy;
+    if (b.L < c.x + c.w - cx && b.R > c.x + cx && b.T < bot && b.B > top) {
+      if (v.dozer > 0 && c.kind !== 'tank') { fling(s, c, v.x, 1); emit(s, 'plow', { who: v.id }); continue; }
+      hit = c; break;
+    }
+    const n = c.near;
+    if (n[v.id] === true) continue;
+    if (bot > b.T && top < b.B) {
+      const gap = Math.max(c.x + cx - b.R, b.L - (c.x + c.w - cx));
+      if (gap > 0) n[v.id] = Math.min(n[v.id] ?? Infinity, gap);
+    } else if (top >= b.B && typeof n[v.id] === 'number') {
+      const gap = n[v.id]; n[v.id] = true;
+      if (gap < v.w * T.CLOSE_GAP && !(v.dozer > 0)) closeCall(s, v, c);
+    }
+  }
+  for (const sh of s.shells) {
+    if (sh.x > b.L - 3 && sh.x < b.R + 3 && sh.y > b.T - 3 && sh.y < b.B + 3) { sh.dead = true; if (v.dozer > 0) continue; hit = hit || { kind: 'shell', x: sh.x - 2, w: 4 }; }
+  }
+  if (hit && v.inv <= 0 && !(v.stall > 0)) crash(s, v, hit);
+}
+
+function closeCall(s, v, c) {
+  v.streak = s.t - v.lastNm < T.CLOSE_STREAK_S ? v.streak + 1 : 1;
+  v.lastNm = s.t;
+  const pay = Math.round(Math.min(8, 2 + v.streak) * (1 + s.heat)); // baited: pays up to double
+  if (v.id === 'me') {
+    s.closeN++; s.bestStreak = Math.max(s.bestStreak, v.streak);
+    if (s.rage && s.rage.phase === 'calm') s.rage.anger += T.RAGE.close * s.dial;
+  }
+  if (s.race) v.lost -= pay; else s.bonus += pay;
+  emit(s, 'close', { who: v.id, streak: v.streak, x: c.x + c.w / 2, side: c.x + c.w / 2 > v.x ? 1 : -1 });
+}
+
+function crash(s, v, hit) {
+  if (hit.kind !== 'shell' && hit.kind !== 'tank' && hit.flung === undefined && hit.y !== undefined) fling(s, hit, v.x, 0.8);
+  if (v.shield) { v.shield = false; v.inv = T.SHIELD_INV; emit(s, 'shieldPop', { who: v.id }); return; }
+  if (!s.race) {
+    s.dead = true; s.over = true; s.cause = hit.kind;
+    emit(s, 'crash', { who: v.id, kind: hit.kind, x: v.x, y: v.y });
+    return;
+  }
+  v.chain = s.t - v.lastHit < T.CHAIN_S ? v.chain + 1 : 1;
+  v.lastHit = s.t; v.calm = true; v.hits++;
+  v.stall = Math.min(T.STALL_MAX, T.STALL + T.STALL_CHAIN * (v.chain - 1));
+  v.inv = v.stall + 0.45; v.dozer = v.rockets = 0;
+  if (v.id === 'me') s.cause = hit.kind;
+  emit(s, 'crash', { who: v.id, kind: hit.kind, x: v.x, y: v.y, chain: v.chain });
+}
+
+function raceBook(s, v, dt) {
+  if (v.stall > 0) {
+    v.stall -= dt; v.lost += (s.speed * dt) / T.PX_PER_M;
+    v.spin = v.stall > 0 ? Math.sin(s.t * 32) * 0.22 : 0;
+  } else if (v.calm && s.t - v.lastHit > T.CLEAN_S) {
+    v.calm = false; v.lost -= T.CLEAN_BACK + 3 * Math.min(3, v.chain - 1);
+    emit(s, 'clean', { who: v.id });
+  }
+  // oil slicks dropped by someone else
+  const p0 = v.prevProg, p1 = prog(s, v);
+  for (const sl of s.slicks) {
+    if (sl.owner === v.id || sl.hit?.[v.id]) continue;
+    if (p0 < sl.P && p1 >= sl.P && Math.abs(v.x - sl.x) < s.r.lane * 0.8 && !(v.stall > 0)) {
+      (sl.hit ||= {})[v.id] = true;
+      v.stall = T.OIL_STALL; v.inv = v.stall + 0.3; v.lastHit = s.t; v.calm = true;
+      emit(s, 'oilHit', { who: v.id, x: v.x, y: v.y });
+    }
+  }
+  v.prevProg = p1;
+  if (v.finished === null && p1 >= T.RACE_M) { v.finished = s.t; emit(s, 'finish', { who: v.id }); }
+}
+
+// ---- Reading the thumb (on the device only) ----
+function readThumb(s, x, dt) {
+  const R = s.read, w = s.r.w;
+  if (R.prevX === null) { R.prevX = x; return; }
+  const vel = (x - R.prevX) / dt / w; // road widths per second
+  R.prevX = x;
+  R.vel += (vel - R.vel) * (1 - Math.exp(-20 * dt));
+  const dir = Math.abs(R.vel) > 0.25 ? Math.sign(R.vel) : 0;
+  if (dir && R.lastDir && dir !== R.lastDir) R.revRate += 1;
+  if (dir) R.lastDir = dir;
+  R.revRate *= Math.exp(-dt / 2); // reversals in roughly the last 2 s
+  // a panic swerve: a hard, fast move with a car about to arrive
+  if (Math.abs(R.vel) > 2.6 && s.t - (R.lastPanic || -9) > 0.6 && soonest(s, s.me, s.me.x) < 0.5) { R.panic++; R.lastPanic = s.t; }
+  const t = clamp(0.55 * Math.min(1, R.revRate / 5) + 0.45 * Math.min(1, Math.abs(R.vel) / 3), 0, 1);
+  R.tension += (t - R.tension) * (1 - Math.exp(-dt / 1.5));
+  R.tensionSum += R.tension * dt; R.n += dt;
+}
+
+// ---- Mood: one value from calm (-1) to bait (+1), from how well you're doing ----
+function moodTick(s, dt) {
+  const me = s.me, clean = s.t - Math.max(me.lastHit, 0);
+  let m = Math.min(0.5, clean / 40) + Math.min(0.45, (me.streak && s.t - me.lastNm < 3 ? me.streak : 0) * 0.12) - s.read.tension * 0.9;
+  if (!s.race && s.best > 200) m += clamp((s.dist - s.best * 0.75) / (s.best * 0.25), 0, 1) * 0.5;
+  if (s.race) {
+    const other = s.rivals[0] ? prog(s, s.rivals[0]) : s.ghost ? s.ghost.prog : prog(s, me);
+    m += clamp((prog(s, me) - other) / 40, -0.6, 0.6);
+    if (me.stall > 0) m -= 0.6;
+  }
+  if (s.t < 6) m = Math.min(m, 0);
+  if (s.rage && s.rage.phase !== 'calm') m = 1;
+  s.mood += (clamp(m, -1, 1) - s.mood) * (1 - Math.exp(-dt / 2.5));
+  s.heat = Math.max(0, s.mood); s.calm = Math.max(0, -s.mood);
+}
+
+// ---- Rage (Endless): do well and the road gets angry ----
+const rageLevel = (s) => s.rage.n + Math.floor(s.rageWon / 3);
+function rageTick(s, dt) {
+  const R = s.rage, G = T.RAGE, me = s.me, { r } = s;
+  R.fx += ((R.phase === 'calm' ? 0 : 1) - R.fx) * (1 - Math.exp(-(R.phase === 'calm' ? 1.2 : 3) * dt));
+  if (R.phase === 'calm') {
+    R.anger += s.dial * (G.tick + G.heat * s.heat) * (s.t - Math.max(0, me.lastHit) > 12 ? G.cleanBoost : 1) * dt;
+    if (R.anger >= 1 && s.t - R.lastEnd > G.firstS && s.t > G.firstS && s.dist > G.firstM && !(me.dozer > 0)) {
+      R.phase = 'windup'; R.at = s.t; R.anger = 0; R.attacks++;
+      for (const c of s.cars) if (c.kind === 'amber') { c.cruise = 1.4; c.plan = null; } // the slow ones get out of the way
+      const kinds = ['zigzag', 'hunt', 'squeeze'];
+      R.kind = kinds[(R.n + s.rageWon) % 3];
+      if (rageLevel(s) >= 3 && s.rng() < 0.4) R.kind = kinds[Math.floor(s.rng() * 3)];
+      emit(s, 'rageWindup', { kind: R.kind });
+    }
+  } else if (R.phase === 'windup') {
+    if (s.t - R.at > G.windup) {
+      const lvl = rageLevel(s);
+      R.phase = 'attack'; R.i = 0; R.next = s.t;
+      R.rows = (R.kind === 'squeeze' ? G.squeezeRows : G.rows) + Math.min(G.maxExtra, lvl);
+      R.gap = clamp(Math.floor((me.x - r.x) / r.lane), 0, r.lanes - 1);
+      R.margin = Math.max(G.marginMin, G.margin - lvl * G.marginStep);
+      emit(s, 'rageAttack', { kind: R.kind, level: lvl });
+    }
+  } else if (R.phase === 'attack') {
+    if (R.i < R.rows && s.t >= R.next) {
+      const L = r.lanes, prev = R.gap;
+      let g;
+      if (R.kind === 'zigzag') g = prev < L / 2 ? L - 1 : 0;
+      else if (R.kind === 'hunt') {
+        const far = [...Array(L).keys()].filter((i) => Math.abs(i - prev) >= Math.ceil(L / 2) - 1);
+        g = far[Math.floor(s.rng() * far.length)];
+      } else {
+        const d = R.i % 3 === 2 ? -(R.dir || 1) : R.dir || 1;
+        g = prev + d; if (g < 0 || g >= L) g = prev - d;
+        R.dir = g - prev;
+      }
+      R.gap = g;
+      const ch = r.lane * T.CAR_W * T.CAR_LEN, rel = s.speed + T.ONCOMING;
+      for (let i = 0; i < L; i++) if (i !== g) {
+        const c = makeCar(s, 'rage', i); c.own = T.ONCOMING; c.y = -ch - 4; c.rage = true; s.cars.push(c);
+      }
+      // next row: steer across to its gap at full speed, clear this row, plus a margin that shrinks with level
+      const span = R.i + 1 < R.rows ? (R.kind === 'squeeze' ? 1 : L - 1) : 0;
+      R.next = s.t + (s.cross * span) / L + (ch + me.h) / rel + R.margin;
+      R.i++;
+    }
+    if (R.i >= R.rows && !s.cars.some((c) => c.rage && !c.flung && c.y < me.y + me.h)) {
+      const lvl = rageLevel(s), bonus = G.bonusBase + G.bonusStep * lvl;
+      R.phase = 'calm'; R.lastEnd = s.t; R.n++;
+      s.bonus += bonus;
+      emit(s, 'rageSurvived', { level: lvl, bonus });
+    }
+  }
+}
+
+// ---- Bots: same steering cap as you. The oracle plays perfectly; the others are human-like. ----
+// Seconds until a car occupies the band around x at v's height (Infinity if none soon).
+// A weaving car is treated as filling the whole width it sways across.
+function span(s, c) {
+  if (c.kind !== 'teal') return [c.x, c.x + c.w];
+  const amp = s.r.lane * (0.25 + c.g * 0.9);
+  return [c.baseX - amp, c.baseX + c.w + amp];
+}
+function soonest(s, v, x) {
+  let best = Infinity;
+  const L = x - v.w / 2, R = x + v.w / 2, top = v.y - v.h / 2, bot = v.y + v.h / 2;
+  for (const c of s.cars) {
+    const [cl, cr] = span(s, c);
+    if (c.flung || cr - c.w * 0.1 < L || cl + c.w * 0.1 > R) continue;
+    const rel = s.speed + c.own;
+    if (rel <= 0 || c.y > bot) continue;
+    const tIn = Math.max(0, (top - (c.y + c.h)) / rel);
+    if (tIn < best) best = tIn;
+  }
+  return best;
+}
+function blockedPath(s, v, from, to, travel) {
+  const lo = Math.min(from, to) - v.w / 2, hi = Math.max(from, to) + v.w / 2, top = v.y - v.h / 2, bot = v.y + v.h / 2;
+  for (const c of s.cars) {
+    const [cl, cr] = span(s, c);
+    if (c.flung || cr < lo || cl > hi) continue;
+    const rel = s.speed + c.own;
+    if (rel <= 0 || c.y > bot) continue;
+    const tIn = Math.max(0, (top - (c.y + c.h)) / rel), tOut = (bot - c.y) / rel;
+    if (tIn < travel && tOut > 0) return true;
+  }
+  return false;
+}
+
+export const SKILLS = {
+  oracle:  { react: 0, noise: 0 },
+  cracked: { react: 0.12, noise: 0.08 },
+  good:    { react: 0.2, noise: 0.18 },
+  casual:  { react: 0.32, noise: 0.3 },
+};
+
+export function aim(s, v) {
+  const { r } = s, speed = r.w / s.cross;
+  let best = v.x, bestScore = -Infinity;
+  const cands = [v.x];
+  for (let i = 0; i < r.lanes; i++) cands.push(r.x + r.lane * (i + 0.5));
+  for (const x of cands) {
+    const travel = Math.abs(x - v.x) / speed;
+    let score = Math.min(soonest(s, v, x), 2.5) - travel * 0.35;
+    if (blockedPath(s, v, v.x, x, travel)) score -= 4;
+    for (const p of s.pickups) if (!p.taken && Math.abs(p.x - x) < r.lane * 0.5 && p.y < v.y) score += 0.3;
+    if (score > bestScore) { bestScore = score; best = x; }
+  }
+  return best;
+}
+
+function botTarget(s, v, dt) {
+  const b = v.bot, k = SKILLS[b.skill] || SKILLS.good;
+  b.next -= dt;
+  if (b.next <= 0) {
+    b.next = k.react;
+    b.aim = aim(s, v) + (Math.random() - 0.5) * 2 * k.noise * s.r.lane;
+  }
+  return b.aim;
+}
+
+// ---- One fixed step ----
+// input: { x } the finger's x in world units (the thumb's target), or { bot: 'oracle'|... } to let a bot drive you.
+export function step(s, dt, input) {
+  if (s.over) return;
+  const { r } = s;
+  s.t += dt;
+  if (s.race) s.speed = Math.min(T.MAX_SPEED, s.speed + T.RACE_RAMP * dt);
+  else s.speed = Math.min(T.MAX_SPEED, s.speed + T.ENDLESS_RAMP * s.dial * Math.max(0.3, 1 - (s.speed - T.START_SPEED) / 700) * dt);
+  s.dist += (s.speed * dt) / T.PX_PER_M;
+
+  if (s.t >= s.nextPickupT) {
+    const [a, b] = T.PICKUP_S[s.race ? 'race' : 'endless'];
+    s.nextPickupT = s.t + a + s.rng() * (b - a);
+    s.pickupDue = true;
+  }
+  s.rowAcc += s.speed * dt;
+  while (s.rowAcc >= T.ROW_GAP) { s.rowAcc -= T.ROW_GAP; spawnRow(s); }
+
+  for (const c of s.cars) {
+    if (c.flung) {
+      c.x += c.flung.vx * dt; c.y += c.flung.vy * dt + s.speed * dt; c.flung.vy += 900 * dt; c.rot += c.flung.vr * dt;
+      continue;
+    }
+    behave(s, c, dt);
+    c.y += (s.speed + c.own) * dt;
+  }
+  s.cars = s.cars.filter((c) => c.y < s.H + 200 && c.y > -2000 && c.x > -300 && c.x < s.W + 300);
+  for (const p of s.pickups) p.y += s.speed * dt;
+  s.pickups = s.pickups.filter((p) => !p.taken && p.y < s.H + 50);
+  for (const sh of s.shells) { sh.x += sh.vx * dt; sh.y += (sh.vy + s.speed * 0.3) * dt; }
+  s.shells = s.shells.filter((sh) => !sh.dead && sh.y < s.H + 20 && sh.y > -40 && sh.x > -20 && sh.x < s.W + 20);
+  for (const m of s.missiles) {
+    m.y -= 950 * dt;
+    for (const c of s.cars) {
+      if (!c.flung && c.kind !== 'tank' && m.x > c.x && m.x < c.x + c.w && m.y > c.y && m.y < c.y + c.h) { fling(s, c, m.x, 1); m.dead = true; break; }
+    }
+  }
+  s.missiles = s.missiles.filter((m) => !m.dead && m.y > -40);
+  if (s.slicks.length > 12) s.slicks.splice(0, s.slicks.length - 12);
+
+  // you
+  const me = s.me;
+  let tx = input && typeof input.x === 'number' ? input.x : me.x;
+  if (input && input.bot) { me.bot ||= { skill: input.bot, aim: me.x, next: 0 }; tx = botTarget(s, me, dt); }
+  readThumb(s, tx, dt);
+  drive(s, me, tx, dt);
+  if (s.race) raceBook(s, me, dt);
+  // the CPU
+  for (const v of s.rivals) {
+    drive(s, v, v.stall > 0 ? v.x : botTarget(s, v, dt), dt);
+    raceBook(s, v, dt);
+    if (s.mode === 'cpu' && v.finished === null && me.finished === null) {
+      const d = me.lost - v.lost; // > 0: the CPU is ahead
+      if (d > T.RUBBER_FROM) v.lost += Math.min((s.speed / T.PX_PER_M) * 0.9, (d - T.RUBBER_FROM) * T.RUBBER_EASE) * dt;
+      else if (d < -T.RUBBER_FROM) v.lost -= Math.min(14, (-d - T.RUBBER_FROM) * T.RUBBER_PUSH) * dt;
+    }
+  }
+  if (s.ghost) s.ghost.y += ((s.ghost.yTarget ?? s.ghost.y) - s.ghost.y) * (1 - Math.exp(-4 * dt));
+  if (s.race) {
+    placeRacers(s);
+    if (s.mode === 'cpu' && !s.winner) {
+      const v = s.rivals[0];
+      if (me.finished !== null || v.finished !== null) { s.winner = me.finished !== null && (v.finished === null || me.finished <= v.finished) ? 'me' : 'cpu'; s.over = true; emit(s, 'raceOver', { winner: s.winner }); }
+    }
+  }
+  if (!s.race && !s.passedBest && s.best > 50 && s.dist + s.bonus > s.best) {
+    s.passedBest = true;
+    if (s.rage) s.rage.anger += T.RAGE.passBest;
+    emit(s, 'passBest');
+  }
+  moodTick(s, dt);
+  if (s.rage) rageTick(s, dt);
+}
+
+// A summary of a run: what the profile, the dial and the (opt-in, anonymous) run log keep.
+export function summary(s) {
+  const R = s.read;
+  return {
+    mode: s.mode, seconds: Math.round(s.t), metres: Math.round(s.race ? prog(s, s.me) : s.dist + s.bonus),
+    cause: s.cause, closeCalls: s.closeN, bestStreak: s.bestStreak, crashes: s.me.hits,
+    tension: Math.round((R.n ? R.tensionSum / R.n : 0) * 100) / 100, panic: R.panic,
+    dial: Math.round(s.dial * 100) / 100,
+    rage: s.rage ? { attacks: s.rage.attacks, survived: s.rage.n, kind: s.rage.kind } : null,
+    winner: s.winner,
+  };
+}
