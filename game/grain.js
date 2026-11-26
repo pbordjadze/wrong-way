@@ -24,6 +24,8 @@ export const GRAIN = {
   STEP: 0.1, AHEAD: 24, // the plan: 2.4 s ahead in tenths
   EVERY: 0.1, // replan this often (seconds)
   MOVE_S: 0.45, // seconds the line takes to cross one lane (gentle)
+  WEAVE_S: 0.25, // ...and when it weaves out of a car's way (about Paul's thumb)
+  NEED: 18, // tenths of clear road the line wants ahead in its lane before it weaves
   HOLD: 1.2, // it stays in a lane at least this long
   PROBE_AFTER: 3.5, // seconds without a step, while you're on it, before an attention check
   ON: 0.5, // you're on the line within this many lanes of it
@@ -32,7 +34,7 @@ export const GRAIN = {
   SING: 0.5, // the bell sings the line's next lane this long before the line moves there (the ear's head start)
   OPEN: 8, // the first seconds: anyone near the line gets the benefit of the doubt (nobody's been tested yet)
   LOST_S: 3, // seconds off the line before the trust goes
-  WARN: 0.38, // a car this many seconds from hitting a trusted player swerves
+  WARN: 0.8, // a car this many seconds from hitting a trusted player changes lane (or brakes) as a last resort
   passive: false, // tests: watch and log, but change nothing in the run (to replay logged runs exactly)
 };
 
@@ -43,10 +45,10 @@ export function grainTick(s, dt) {
   // the lorry: for someone on the line, the line heads for the edge where the lorry will leave its gap
   if (s.bigWarn && !s.bigDone && g.lorrySide === undefined) g.lorrySide = !GRAIN.passive && (g.trusted || g.trying) ? (g.x < r.x + r.w / 2 ? -1 : 1) : 0;
   if (s.bigDone && !s.cars.some((c) => c.kind === 'lorry' && !c.passed)) g.lorrySide = undefined;
-  if (g.pend && s.t >= g.pend.at) { const to = g.pend.to; g.pend = null; step(s, g, to); } // the bell sang it first
+  if (g.pend && s.t >= g.pend.at) { const { to, weave } = g.pend; g.pend = null; step(s, g, to, weave); } // the bell sang it first
   if (s.t >= g.next && !g.pend) { g.next = s.t + GRAIN.EVERY; if (g.lorrySide) toEdge(s, g); else choose(s, g); }
   // the line moves gently toward its lane
-  const tx = laneX(g.lane), v = (r.lane / GRAIN.MOVE_S) * dt;
+  const tx = laneX(g.lane), v = (r.lane / (g.weave === 'fast' ? GRAIN.WEAVE_S : GRAIN.MOVE_S)) * dt;
   g.x += Math.max(-v, Math.min(v, tx - g.x));
   g.pts = trail(s, g);
   // are you on it?
@@ -63,7 +65,7 @@ export function grainTick(s, dt) {
     else if (s.t - t.at > GRAIN.LAT) { t.done = true; t.pass = false; }
     if (t.done) { g.log.tests++; if (t.pass) { g.log.passes++; g.fails = 0; } else g.fails++; }
   }
-  const done = g.tests.filter((t) => t.done).slice(-3);
+  const done = g.tests.filter((t) => t.done && !t.void).slice(-3);
   if (!g.trusted && done.length >= 3 && done.every((t) => t.pass)) {
     g.trusted = true; s.events.push({ type: 'grainTrust', on: true });
   }
@@ -72,7 +74,7 @@ export function grainTick(s, dt) {
   if (g.trusted) g.log.trustT += dt;
   // even just trying: sat on the line a moment ago and still near it, or one step followed in the last few seconds, earns the swerves too
   if (on && g.onFor > GRAIN.STAY) g.stayAt = s.t;
-  const trying = !g.trusted && !s.dead && ((s.t < GRAIN.OPEN && d < 1) || (d < 1.5 && s.t - (g.stayAt ?? -9) < 3) || (on && done.length > 0 && done[done.length - 1].pass && s.t - done[done.length - 1].at < 6));
+  const trying = !g.trusted && !s.dead && ((s.t < GRAIN.OPEN && d < 2) || (d < 1.5 && s.t - (g.stayAt ?? -9) < 3) || (on && done.length > 0 && done[done.length - 1].pass && s.t - done[done.length - 1].at < 6));
   g.trying = trying;
   if ((g.trusted || trying) && !GRAIN.passive) protect(s, g, dt);
 }
@@ -83,6 +85,7 @@ export function grainTick(s, dt) {
 function choose(s, g) {
   const { r } = s, L = r.lanes, cur = g.lane, since = s.t - g.since;
   const live = clearAhead(s), lo = s.closed || 0, hi = L - 1 - lo;
+  if (live[cur] < GRAIN.NEED && since > 0.25) { const to = escape(s, g, live, lo, hi); if (to !== null) return; } // a car is coming down the line: it weaves into a real gap
   if (since < g.hold) return;
   const opts = [];
   for (const d of [-1, 1, -2, 2]) { const j = cur + d; if (j >= lo && j <= hi && live[j] >= 9) opts.push(j); }
@@ -91,7 +94,24 @@ function choose(s, g) {
   const to = near.length && h < 0.8 ? near[Math.floor(hash(h * 91) * near.length)] : opts[Math.floor(h * opts.length)];
   g.pend = { to, at: s.t + GRAIN.SING }; // the bell announces it a beat before the line moves
 }
-function step(s, g, to) {
+// the line weaves: to the lane, near enough to reach in time, that stays clear longest (each lane crossed on the way
+// must be clear while it passes). No test: good driving would go there too. The bell still sings it first, for as
+// long as there's time to.
+function escape(s, g, live, lo, hi) {
+  const cur = g.lane; let best = null, bv = live[cur] + 2;
+  for (let j = lo; j <= hi; j++) {
+    if (j === cur) continue;
+    const n = Math.abs(j - cur); let ok = true;
+    for (let m = 1; m <= n; m++) if (live[cur + Math.sign(j - cur) * m] < Math.ceil(m * GRAIN.WEAVE_S / GRAIN.STEP) + 3) ok = false;
+    const v = live[j] - n * 2;
+    if (ok && v > bv) { bv = v; best = j; }
+  }
+  if (best === null) return null;
+  g.pend = { to: best, at: s.t + Math.min(GRAIN.SING, Math.max(0, (live[cur] - 8) * GRAIN.STEP)), weave: live[cur] < 11 ? 'fast' : 'calm' };
+  return best;
+}
+function step(s, g, to, weave = false) {
+  if (g.weave = weave) { for (const q of g.tests) if (!q.done) { q.done = true; q.void = true; } g.lane = to; g.since = s.t; g.hold = GRAIN.HOLD; return; } // a weave voids the check in flight
   if (g.onFor > 0.4) { g.tests.push({ at: s.t, to, probe: true, held: 0, done: false }); g.log.probes++; }
   g.lane = to; g.since = s.t; g.hold = GRAIN.HOLD + hash(s.t * 3.1) * 1.3;
 }
@@ -133,28 +153,37 @@ function trail(s, g) {
   return pts;
 }
 
-// a trusted player (or one trying): any car about to hit you darts aside at the last second, to whichever side of you
-// it can fully clear, fast enough to make it; the lorry slides past instead of into you
+// a trusted player (or one trying), as a last resort when the line couldn't weave clear: a car about to hit you
+// signals and changes lane into real free space (never onto another car), or, with nowhere to go, brakes. It should
+// read as ordinary traffic, so the thumb gets the credit.
 function protect(s, g, dt) {
   const { r } = s, me = s.me, top = me.y - me.h / 2, bot = me.y + me.h / 2;
   const vx = g.px === undefined ? 0 : Math.abs(me.x - g.px) / dt; g.px = me.x;
-  const margin = me.w * 0.3 + Math.min(r.lane, vx * 0.12); // more room if you're moving sideways
+  const margin = me.w * 0.25 + Math.min(r.lane, vx * 0.12); // more room if you're moving sideways
   for (const c of s.cars) {
-    if (c.flung || c.kind === 'lorry') continue; // the lorry leaves its gap on the line's side instead
-    const vy = s.speed + c.own, ins = c.inset ?? c.w * 0.12;
-    const overlapX = c.x + c.w - ins > me.x - me.w / 2 - margin && c.x + ins < me.x + me.w / 2 + margin;
-    if (!overlapX) continue;
-    const gapY = top - (c.y + c.h); // pixels until its front reaches you
-    if (c.y > bot || gapY > vy * GRAIN.WARN) continue;
-    const toL = me.x - me.w / 2 - margin - c.w + ins, toR = me.x + me.w / 2 + margin - ins; // its x if it ends fully left / right of you
-    const okL = toL >= r.x, okR = toR + c.w <= r.x + r.w;
-    const goal = okL && okR ? (Math.abs(toL - c.x) < Math.abs(toR - c.x) ? toL : toR) : okL ? toL : toR;
-    if (!c.swerve) { c.swerve = Math.sign(goal - c.x) || 1; c.targetX = null; c.honk = 0.7; g.log.saves++; s.events.push({ type: 'grainSave', x: c.x + c.w / 2 }); }
-    const tLeft = Math.max(0.04, gapY / Math.max(60, vy)), need = Math.abs(goal - c.x) / tLeft;
-    const v = Math.max(r.lane * 9, need * 1.15) * dt;
-    c.x += Math.max(-v, Math.min(v, goal - c.x)); c.baseX = c.x;
-    if (c.kind === 'lorry') { c.skidTo = c.x; c.targetX = null; c.skid = true; }
+    if (c.flung || c.kind === 'lorry' || c.special) continue; // the lorry leaves its gap on the line's side instead
+    const vy = s.speed + c.own, ins = c.inset ?? c.w * 0.12, cx = c.targetX ?? c.x;
+    const hits = (x) => x + c.w - ins > me.x - me.w / 2 - margin && x + ins < me.x + me.w / 2 + margin;
+    if (!hits(cx) && !hits(c.x)) continue;
+    const gapY = top - (c.y + c.h);
+    if (c.y > bot || gapY > Math.max(60, vy) * GRAIN.WARN) continue;
+    const tLeft = Math.max(0.05, gapY / Math.max(60, vy));
+    if (c.targetX !== null && c.targetX !== undefined && !hits(c.targetX) && c.dodgeV) { c.dodgeV = Math.max(c.dodgeV, Math.abs(c.targetX - c.x) / tLeft * 1.2); continue; } // already on its way clear
+    if (c.braked && c.own <= -s.speed * 0.75) continue; // braked as far as it will
+    // a lane it can take that clears you and sits on no other car
+    let goal = null;
+    for (const d of [1, -1, 2, -2]) {
+      const lane = Math.round((c.x + c.w / 2 - r.x) / r.lane - 0.5) + d, x = r.x + r.lane * (lane + 0.5) - c.w / 2;
+      const lineTo = g.pend ? g.pend.to : g.lane;
+      if (lane < (s.closed || 0) || lane > r.lanes - 1 - (s.closed || 0) || hits(x) || lane === lineTo || lane === g.lane) continue; // never into where the line (and your thumb) is going
+      const free = !s.cars.some((k) => k !== c && !k.flung && Math.min(k.x, k.targetX ?? k.x) < x + c.w + 4 && Math.max(k.x, k.targetX ?? k.x) + k.w > x - 4 && Math.abs((k.y + k.h / 2) - (c.y + c.h / 2)) < (c.h + k.h) * 0.9);
+      if (free && (goal === null || Math.abs(x - c.x) < Math.abs(goal - c.x))) goal = x;
+    }
+    if (!c.saved) { c.saved = true; g.log.saves++; s.events.push({ type: 'grainSave', x: c.x + c.w / 2 }); }
+    if (goal !== null) { c.targetX = goal; c.baseX = goal; c.lane = Math.round((goal + c.w / 2 - r.x) / r.lane - 0.5); c.signal = Math.sign(goal - c.x); c.signalT = s.t; c.swerve = c.signal; c.dodgeV = Math.max(r.lane * 3, Math.abs(goal - c.x) / tLeft * 1.2); }
+    else { c.braked ??= c.own || 1e-6; c.own = Math.max(-s.speed * 0.75, Math.min(c.own, 0) - s.speed * 0.25); } // nowhere to go: it brakes hard (never to a stop), buying the line time to weave round it
   }
+  for (const c of s.cars) if (c.dodgeV && c.targetX !== null && !c.flung) { const d = c.targetX - c.x, v = c.dodgeV * dt; if (Math.abs(d) <= v) { c.x = c.targetX; c.targetX = null; c.dodgeV = 0; } else c.x += Math.sign(d) * v; c.baseX = c.targetX ?? c.x; }
 }
 
 // Would car c, moved sideways to x, sit on the line when it reaches you? (Asked before any car changes lane; only
