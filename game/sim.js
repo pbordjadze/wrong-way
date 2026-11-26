@@ -29,7 +29,7 @@ function racer(id, s, x) {
 }
 
 // mode: 'endless' | 'cpu' | 'online'. dial and rageWon come from the player's profile (Endless only).
-export function newRun({ mode, W, seed, dial = 1, cross = T.CROSS, rageWon = 0, best = 0, skill = 'good', side = 0 }) {
+export function newRun({ mode, W, seed, startSpeed = null, dial = 1, cross = T.CROSS, rageWon = 0, best = 0, skill = 'good', side = 0 }) {
   const race = mode !== 'endless';
   const r = makeRoad(W);
   const s = {
@@ -47,6 +47,7 @@ export function newRun({ mode, W, seed, dial = 1, cross = T.CROSS, rageWon = 0, 
   };
   // two-way road (idea/temper): a yellow line down the middle; your side is left or right, nothing says which
   if (!race) s.mySide = s.rng() < 0.5 ? 'left' : 'right';
+  if (!race && startSpeed) s.speed = clamp(startSpeed, T.START_SPEED, 700);
   s.me = racer('me', s, r.x + r.w * (race ? (side ? 0.65 : 0.35) : 0.5));
   if (mode === 'cpu') {
     const v = racer('cpu', s, r.x + r.w * 0.65);
@@ -147,8 +148,10 @@ function spawnRow(s) {
   for (let i = 0; i < L; i++) {
     if (skip.has(i)) continue;
     if (mine(i)) { // your side: traffic going your way, slow, that you overtake; it lingers, so fewer of them
-      if (s.rng() < Math.min(T.FILL_CAP, fill * busy) * 0.35 && !s.cars.some((c) => c.lane === i && c.y < c.h * 3)) {
-        const c = makeCar(s, 'amber', i); if (c.plan && c.plan.what === 'drift') c.plan = null; s.cars.push(c); placed++;
+      if (s.rng() < Math.min(T.FILL_CAP, fill * busy) * (0.35 + 0.25 * Math.min(1, s.dist / 2000)) && !s.cars.some((c) => c.lane === i && c.y < c.h * 3)) {
+        const c = makeCar(s, 'amber', i); c.cruise = 0.3 + c.r() * 0.45; // some crawl, some nearly keep up
+        if (c.plan && c.plan.what === 'drift') { const h = Math.floor(L / 2), to = c.lane + c.plan.dir; if (to < 0 || to >= L || (to < h) !== (c.lane < h)) c.plan.dir = -c.plan.dir; }
+        s.cars.push(c); placed++;
       }
       continue;
     }
@@ -175,12 +178,13 @@ function behave(s, c, dt) {
       if (c.y >= p.atY) {
         p.done = true;
         if (p.what === 'brake') { c.cruise = 0.12; c.braking = true; emit(s, 'brake', { x: c.x + c.w / 2 }); }
-        else { c.lane = clamp(c.lane + p.dir, 0, r.lanes - 1); c.targetX = r.x + r.lane * (c.lane + 0.5) - c.w / 2; }
+        else { const to = clamp(c.lane + p.dir, 0, r.lanes - 1), tx = r.x + r.lane * (to + 0.5) - c.w / 2; if (!blocked(s, c, tx, 2.5)) { c.lane = to; c.targetX = tx; } }
       }
     }
     slide(c, r.lane * 1.8 * dt);
   } else if (c.kind === 'teal') {
-    c.x = c.baseX + Math.sin(c.phase + s.t * (1.6 + c.g * 1.6)) * r.lane * (0.25 + c.g * 0.9);
+    const nx = c.baseX + Math.sin(c.phase + s.t * (1.6 + c.g * 1.6)) * r.lane * (0.25 + c.g * 0.9);
+    if (!blocked(s, c, nx)) c.x = nx; // it sways, but not into a neighbour
   } else if (c.kind === 'yellow') {
     const maxMoves = c.g > 0.6 ? 2 : 1;
     if (c.targetX === null && c.moves < maxMoves && ahead && c.y > s.H * (0.05 + c.moves * 0.22)) {
@@ -191,7 +195,8 @@ function behave(s, c, dt) {
         c.dir = dir; c.step = step; c.blink = 1e-4;
       }
       c.blink += dt;
-      if (c.blink > 0.7 - c.g * 0.3) { c.lane += c.dir * c.step; c.targetX = r.x + r.lane * (c.lane + 0.5) - c.w / 2; c.blink = 0; c.moves++; }
+      if (c.blink > 0.7 - c.g * 0.3 && blocked(s, c, r.x + r.lane * (c.lane + c.dir * c.step + 0.5) - c.w / 2, 2.5)) { c.blink = 0; c.moves++; } // lane taken: it stays
+      else if (c.blink > 0.7 - c.g * 0.3) { c.lane += c.dir * c.step; c.targetX = r.x + r.lane * (c.lane + 0.5) - c.w / 2; c.blink = 0; c.moves++; }
     }
     slide(c, r.lane * 2.6 * dt);
   } else if (c.kind === 'hunter') {
@@ -203,7 +208,8 @@ function behave(s, c, dt) {
         c.huntT -= dt; tx = c.hunt;
       }
       const v = r.lane * (0.6 + c.g * 1.6) * dt;
-      c.x += clamp(tx - c.w / 2 - c.x, -v, v);
+      const hx = c.x + clamp(tx - c.w / 2 - c.x, -v, v);
+      if (!blocked(s, c, hx)) c.x = hx;
     }
   } else if (c.kind === 'tank') {
     c.own = -s.speed * 0.45;
@@ -228,30 +234,46 @@ function behave(s, c, dt) {
   c.temper = clamp(s.style + c.tOff, 0, 1);
   c.x = clamp(c.x, r.x + 2, r.x + r.w - c.w - 2);
 }
-// Solid traffic (idea/solid-traffic): a car going your way doesn't ghost through oncoming cars. When one is about to
-// run into it, it signals and moves over a lane if there's room; if not, they hit and both go flying (a pileup).
-function solidTick(s) {
-  const { r } = s;
-  for (const c of s.cars) {
-    if (c.kind !== 'amber' || c.flung) continue;
-    for (const o of s.cars) {
-      if (o === c || o.flung || o.kind === 'amber' || o.kind === 'tank') continue;
-      if (o.x + o.w * 0.9 < c.x || o.x + o.w * 0.1 > c.x + c.w || o.y > c.y + c.h) continue;
-      const gap = c.y - (o.y + o.h), close = o.own - c.own; // o comes down onto c from above
-      if (gap <= 0) {
-        fling(s, c, o.x + o.w / 2, 0.7); fling(s, o, c.x + c.w / 2, 0.7);
-        emit(s, 'pileup', { x: c.x + c.w / 2, y: c.y });
-        break;
-      }
-      if (close > 0 && gap / close < 1.2 && c.targetX === null && !c.dodged) {
-        const free = (lane) => lane >= 0 && lane < r.lanes && !s.cars.some((k) => k !== c && !k.flung && k.lane === lane && Math.abs(k.y - c.y) < c.h * 2.2);
-        const dirs = [-1, 1].sort(() => (c.r() < 0.5 ? -1 : 1));
-        const d = dirs.find((d) => free(c.lane + d));
-        c.dodged = true;
-        if (d) { c.lane += d; c.targetX = r.x + r.lane * (c.lane + 0.5) - c.w / 2; c.signal = d; c.signalT = s.t; emit(s, 'dodge', { x: c.x + c.w / 2 }); }
-      }
+// Solid traffic: cars never run into each other (Paul, playing Temper: "NPC cars just shouldn't ever collide").
+// When one is about to catch another, the car going your way moves over a lane if there's room (staying on its side
+// of the line), else the catching car moves over, else it brakes in behind and leans on the horn.
+// Would car c at x touch another car (within `ylen` of its length, above or below)?
+function blocked(s, c, x, ylen = 1.15) {
+  return s.cars.some((k) => k !== c && !k.flung && k.x < x + c.w && k.x + k.w > x && Math.abs((k.y + k.h / 2) - (c.y + c.h / 2)) < (c.h + k.h) / 2 * ylen);
+}
+function laneFree(s, c, lane) {
+  const L = s.r.lanes, half = Math.floor(L / 2);
+  if (lane < 0 || lane >= L) return false;
+  if (s.mySide && (lane < half) !== (c.lane < half)) return false; // nobody crosses the yellow line
+  return !s.cars.some((k) => k !== c && !k.flung && Math.abs(k.x + k.w / 2 - (s.r.x + s.r.lane * (lane + 0.5))) < s.r.lane * 0.8 && Math.abs(k.y - c.y) < c.h * 2.4);
+}
+function moveOver(s, c) {
+  for (const d of c.r() < 0.5 ? [-1, 1] : [1, -1]) {
+    if (!laneFree(s, c, c.lane + d)) continue;
+    c.lane += d; c.targetX = s.r.x + s.r.lane * (c.lane + 0.5) - c.w / 2; c.baseX = c.targetX; c.signal = d; c.signalT = s.t;
+    emit(s, 'dodge', { x: c.x + c.w / 2 });
+    return true;
+  }
+  return false;
+}
+function solidTick(s, dt) {
+  const cars = s.cars.filter((c) => !c.flung && c.kind !== 'tank' && !c.rage);
+  for (const a of cars) for (const b of cars) {
+    if (a === b || a.y >= b.y) continue; // a is above b
+    if (a.x + a.w * 0.95 < b.x || a.x + a.w * 0.05 > b.x + b.w) continue;
+    const gap = b.y - (a.y + a.h), close = a.own - b.own; // > 0: a is catching b
+    if (close <= 0 || gap / close > 1.3) continue;
+    if (!a.solved) {
+      a.solved = true;
+      const first = b.kind === 'amber' ? b : a.kind === 'amber' ? a : b, second = first === a ? b : a;
+      if ((first.targetX === null && moveOver(s, first)) || (second.targetX === null && moveOver(s, second))) continue;
+    }
+    if (gap < a.h * 0.5) { // nowhere to go: a brakes in behind b
+      if (a.kind === 'amber') a.cruise = b.kind === 'amber' ? b.cruise : 0; else a.own = b.own;
+      if (!a.honked) { a.honked = true; a.honk = 0.7; a.tOff = Math.min(0.6, (a.tOff || 0) + 0.3); emit(s, 'npcHonk', { x: a.x + a.w / 2 }); }
     }
   }
+  for (const c of cars) if (c.targetX !== null && !['amber', 'yellow'].includes(c.kind)) slide(c, s.r.lane * 2.2 * dt); // others slide here
 }
 function slide(c, v) {
   if (c.targetX === null) return;
@@ -423,7 +445,7 @@ function rageTick(s, dt) {
     R.anger += s.dial * (G.tick + G.heat * s.heat) * (s.t - Math.max(0, me.lastHit) > 12 ? G.cleanBoost : 1) * dt;
     if (R.anger >= 1 && s.t - R.lastEnd > G.firstS && s.t > G.firstS && s.dist > G.firstM && !(me.dozer > 0)) {
       R.phase = 'windup'; R.at = s.t; R.anger = 0; R.attacks++;
-      for (const c of s.cars) if (c.kind === 'amber') { c.cruise = 1.4; c.plan = null; } // the slow ones get out of the way
+      for (const c of s.cars) if (c.kind === 'amber') { c.cruise = 3; c.plan = null; } // the slow ones get out of the way, fast
       const kinds = ['zigzag', 'hunt', 'squeeze'];
       R.kind = kinds[(R.n + s.rageWon) % 3];
       if (rageLevel(s) >= 3 && s.rng() < 0.4) R.kind = kinds[Math.floor(s.rng() * 3)];
@@ -562,7 +584,7 @@ export function step(s, dt, input) {
     behave(s, c, dt);
     c.y += (s.speed + c.own) * dt;
   }
-  solidTick(s);
+  solidTick(s, dt);
   s.cars = s.cars.filter((c) => c.y < s.H + 200 && c.y > -2000 && c.x > -300 && c.x < s.W + 300);
   for (const p of s.pickups) p.y += s.speed * dt;
   s.pickups = s.pickups.filter((p) => !p.taken && p.y < s.H + 50);

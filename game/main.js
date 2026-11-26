@@ -20,10 +20,14 @@ function bookEvent(s, e) {
   for (const [k, v] of Object.entries(e)) if (k !== 'type' && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') && Object.keys(o).length < 8) o[k] = typeof v === 'number' ? r2(v) : v;
   book.events.push(o);
 }
+let engNext = 0;
 function bookSample(s) {
-  if (!book || s.t < book.nextT || book.samples.length >= 600) return;
-  book.nextT = s.t + 2;
-  book.samples.push([Math.round(s.t), Math.round(s.dist), Math.round(s.speed), r2(s.mood), r2((s.me.x - s.r.x) / s.r.w), r2(s.read.tension), r2(s.style ?? -1), r2(s.dial)]);
+  if (s.mode !== 'endless' || s.t < engNext) return;
+  engNext = s.t + 2;
+  const e = engSample(s);
+  if (!book || book.samples.length >= 600) return;
+  // [t, metres, speed, mood, x, tension, style, dial, steering activity, seconds since a close call, intensity]
+  book.samples.push([Math.round(s.t), Math.round(s.dist), Math.round(s.speed), r2(s.mood), r2((s.me.x - s.r.x) / s.r.w), r2(s.read.tension), r2(s.style ?? -1), r2(s.dial), r2(e.v), Math.round(e.since), r2(e.score)]);
 }
 const $ = (id) => document.getElementById(id);
 const cv = $('game'), ctx = cv.getContext('2d');
@@ -64,11 +68,37 @@ function startDemo() {
   run = null;
 }
 
+// ---- Engagement (idea/temper): strong feelings good, frustration included; boredom is the only failure ----
+// Every 2 s of Endless scores how intense the moment was: hard, fast steering, close calls, crashes you come straight
+// back from score high; a still thumb with nothing near you scores low. A run you quit (not one you crashed out of)
+// and leaving the app mark the last moments as boredom. A new run starts at the speed where you've been most intense.
+const eng = { vel: 0, n: 0, endedAt: 0, ended: null };
+function engSample(s) {
+  const v = eng.n ? eng.vel / eng.n : 0, since = s.t - Math.max(s.me.lastNm, 0);
+  eng.vel = eng.n = 0;
+  const score = Math.min(1, v * 1.4 + (since < 3 ? 0.5 : since < 8 ? 0.2 : 0) + (s.read.panic > (eng.panic || 0) ? 0.3 : 0));
+  eng.panic = s.read.panic;
+  (P.engage ||= []).push([Math.round(s.speed), Math.round(score * 100) / 100]);
+  if (P.engage.length > 240) P.engage.splice(0, P.engage.length - 240);
+  return { v, since, score };
+}
+function markBored(n) { const e = P.engage || []; for (let i = Math.max(0, e.length - n); i < e.length; i++) e[i][1] = 0; }
+function engagingSpeed() {
+  const e = P.engage || [], buckets = {};
+  e.forEach(([sp, sc], i) => { const b = Math.floor(sp / 60) * 60, w = 0.5 + i / e.length; (buckets[b] ||= [0, 0]); buckets[b][0] += sc * w; buckets[b][1] += w; });
+  let best = null, bestScore = -1;
+  for (const [b, [sum, w]] of Object.entries(buckets)) if (w >= 2 && sum / w + b / 6000 > bestScore) { bestScore = sum / w + b / 6000; best = +b; } // ties lean faster
+  return best === null ? null : Math.max(T.START_SPEED, best - 30);
+}
+
 function startRun(m, seed = (Math.random() * 2 ** 31) | 0, side = 0) {
   mode = m;
+  const retry = eng.endedAt ? (Date.now() - eng.endedAt) / 1000 : null, how = eng.ended;
+  if (retry !== null && how === 'crash' && retry < 5 && P.engage?.length) P.engage[P.engage.length - 1][1] = 1; // straight back: it got to you
+  eng.endedAt = 0; engNext = 0;
   const race = m !== 'endless';
   fit(race ? T.RACE_W : soloW());
-  run = newRun({ mode: m, W: view.W, seed, side, dial: P.dial, cross: P.settings.cross, rageWon: P.rageWon, best: P.best });
+  run = newRun({ mode: m, W: view.W, seed, startSpeed: m === 'endless' ? engagingSpeed() : null, side, dial: P.dial, cross: P.settings.cross, rageWon: P.rageWon, best: P.best });
   if (m === 'online') run.ghost = { x: null, y: run.me.y + run.me.h, w: run.me.w, h: run.me.h, prog: 0, stall: 0, tilt: 0 };
   demo = null; target = run.me.x; fx.parts.length = fx.rings.length = 0;
   voice = makeVoice(P, m, Date.now() - lastDeath < 10e3);
@@ -79,6 +109,7 @@ function startRun(m, seed = (Math.random() * 2 ** 31) | 0, side = 0) {
   // (steps since the last change and x in half pixels, base 36), enough to replay the run in the same rules
   book = LAB ? { events: [], samples: [], nextT: 0, n: 0, lastN: 0, lastX: null, input: [],
     trace: { seed, W: view.W, mode: m, cross: P.settings.cross, dial: P.dial, rageWon: P.rageWon, best: P.best, dt: DT } } : null;
+  if (book) { book.trace.startSpeed = Math.round(run.speed); book.events.push({ t: 0, type: 'start', speed: Math.round(run.speed), retryS: retry === null ? -1 : Math.round(retry), after: how || 'none' }); }
   show('play');
 }
 
@@ -115,7 +146,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { if ((e.key === 'ArrowLeft' && keys < 0) || (e.key === 'ArrowRight' && keys > 0)) keys = 0; });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) paused = true;
+  if (document.hidden) { paused = true; if (run && !run.over && screen === 'play') { markBored(2); if (book) bookEvent(run, { type: 'background' }); } }
   else if (paused) { paused = false; if (run && !run.over && mode !== 'online') countdown = Math.max(countdown, 1.5); }
 });
 
@@ -176,6 +207,7 @@ function labLog(sum, how = 'ended') {
 
 // ---- Run over ----
 function endRun() {
+  eng.endedAt = Date.now(); eng.ended = run.cause ? 'crash' : 'quit';
   const s = run, sum = summary(s);
   lastDeath = Date.now();
   if (mode !== 'online') profile.record(P, sum);
@@ -281,7 +313,7 @@ $('lobby-go').onclick = () => { const seed = (Math.random() * 2 ** 31) | 0; room
 $('lobby-back').onclick = () => show('home');
 $('end-again').onclick = again;
 $('end-home').onclick = () => show('home');
-$('quit').onclick = () => { if (run && !run.over && mode === 'endless') { run.over = true; run.cause = null; profile.record(P, summary(run)); profile.save(P); }
+$('quit').onclick = () => { if (run && !run.over && mode === 'endless') { markBored(3); run.over = true; run.cause = null; profile.record(P, summary(run)); profile.save(P); }
   if (LAB && run && book) labLog(summary(run), 'quit'); show('home'); };
 
 // ---- The loop ----
@@ -304,6 +336,7 @@ function frame(now) {
           if (xq !== book.lastX && book.input.length < 40000) { book.input.push((book.n - book.lastN).toString(36) + ':' + xq.toString(36)); book.lastN = book.n; book.lastX = xq; }
           book.n++;
         }
+        if (run && mode === 'endless') { eng.vel += Math.abs(s.read.vel) * DT; eng.n += DT; }
         if (run) { bookSample(s); handle(s); } else s.events.length = 0;
         acc -= DT;
       }
