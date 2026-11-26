@@ -119,6 +119,10 @@ export async function wrongWay(request, env, url, { notFound }) {
     return env.WW_ROOM.get(env.WW_ROOM.idFromName(name)).fetch(request);
   }
   if (rest === 'runs') return runs(request, env, lab);
+  if (rest === 'top' && method === 'GET') { // the best Endless distances anyone has logged, numbers only
+    const top = env.WW_KV ? await env.WW_KV.get(topKey(lab), 'json') : null;
+    return new Response(JSON.stringify(top || []), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' } });
+  }
   if (rest === 'lab' && !lab && method === 'GET') return new Response(await labPage(env, await token(env)), { headers: { ...HTML, 'cache-control': 'no-store' } });
   if (method !== 'GET' && method !== 'HEAD') return new Response(null, { status: 405 });
   if (rest === '' || rest === 'index.html') {
@@ -178,6 +182,8 @@ function labDetail(body) {
   if (t && typeof t === 'object' && typeof t.input === 'string' && /^[0-9a-z:,-]{0,350000}$/.test(t.input)) out.trace = { ...flat(t, 12), input: t.input };
   return out;
 }
+const topKey = (lab) => (lab ? `top:${lab}` : 'top:main');
+
 async function runs(request, env, lab) {
   const prefix = lab ? `run:${lab}:` : 'run:'; // the lab's runs share one namespace, apart from main's
   if (!env.WW_KV) return new Response(null, { status: 503 });
@@ -197,6 +203,10 @@ async function runs(request, env, lab) {
     if (g && typeof g === 'object') { run.grain = {}; for (const k of ['onShare', 'tests', 'passes', 'probes', 'trustShare', 'saves']) if (typeof g[k] === 'number' && Number.isFinite(g[k])) run.grain[k] = g[k]; }
     if (lab) Object.assign(run, labDetail(body)); // lab builds log generously: what happened, not who
     run.at = new Date().toISOString();
+    if (run.mode === 'endless' && run.metres > 0 && run.metres < 1e6) { // keep the top 3 for the home screen
+      const top = (await env.WW_KV.get(topKey(lab), 'json')) || [];
+      if (top.length < 3 || run.metres > top[top.length - 1]) await env.WW_KV.put(topKey(lab), JSON.stringify(top.concat(run.metres).sort((a, b) => b - a).slice(0, 3)));
+    }
     await env.WW_KV.put(`${prefix}${run.at}:${crypto.randomUUID().slice(0, 6)}`, JSON.stringify(run), { expirationTtl: 400 * 24 * 3600 });
     return new Response(null, { status: 204 });
   }

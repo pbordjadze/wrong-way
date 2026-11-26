@@ -63,7 +63,7 @@ function show(id) {
   $('quit').hidden = id !== 'play';
   keepAwake(id === 'play');
   if (id === 'home' || id === 'end') setTimeout(checkVersion, 1500);
-  if (id === 'home') { signFace('home-sign', (P.road || { rel: 0 }).rel); $('home-best').textContent = P.best > 0 ? `best ${P.best} m` : ''; startDemo(); }
+  if (id === 'home') { signFace('home-sign', (P.road || { rel: 0 }).rel); $('home-best').textContent = P.best > 0 ? `best ${P.best} m` : ''; showTop(); startDemo(); }
 }
 
 function startDemo() {
@@ -98,6 +98,13 @@ function engagingSpeed() {
   let best = null, bestScore = -1;
   for (const [b, [sum, w]] of Object.entries(buckets)) if (w >= 2 && sum / w + b / 6000 > bestScore) { bestScore = sum / w + b / 6000; best = +b; } // ties lean faster
   return best === null ? null : Math.max(T.START_SPEED, Math.min(T.START_SPEED + 120, best - 90)); // Paul, release 6: "Needs to be a little slower when you restart endless mode again"
+}
+
+// The home screen's top three Endless distances anyone has logged (no names), so a new player sees the bar.
+function showTop() {
+  fetch('/wrong-way/top', { credentials: 'same-origin' }).then((r) => r.json()).then((top) => {
+    $('home-top').textContent = Array.isArray(top) && top.length ? `top ${top.map((m) => Number(m).toLocaleString('en-US')).join(' · ')} m` : '';
+  }).catch(() => {});
 }
 
 // ---- A ghost that learns you (idea/best-ghost) ----
