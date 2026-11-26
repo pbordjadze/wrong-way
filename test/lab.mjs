@@ -1,8 +1,8 @@
 // The lab, over plain HTTP: the real site's /wrong-way/lab, and a copy pretending to be an idea/ branch's preview.
 //   npx wrangler dev --port 8787
-//   npx wrangler dev --port 8788 --inspector-port 9230 --var WW_TEST_HOST:idea-ghost-run-paulbordjadze-com.paul-bordjadze.workers.dev
-//   node wrong-way/test/lab.mjs
-// A third address, a preview of some other branch, should serve no game: --var WW_TEST_HOST:fix-x-paulbordjadze-com.paul-bordjadze.workers.dev
+//   npx wrangler dev --port 8788 --inspector-port 9230 --var WW_TEST_HOST:idea-ghost-run-wrong-way.paul-bordjadze.workers.dev
+//   node test/lab.mjs
+// A third address, a preview of some other branch, should serve no game: --var WW_TEST_HOST:fix-x-wrong-way.paul-bordjadze.workers.dev
 import { readFileSync } from 'node:fs';
 
 const MAIN = 'http://127.0.0.1:8787/wrong-way/', LAB = 'http://127.0.0.1:8788/wrong-way/';
@@ -20,6 +20,8 @@ const lab = await fetch(MAIN + 'lab', { headers: { cookie: `ww=${tok}` } });
 const html = await lab.text();
 check(lab.status === 200 && html.includes('The lab') && html.includes('Wrong Way'), '/wrong-way/lab draws the tree');
 check(html.includes('WW_CF_TOKEN'), 'says why it can\'t list branches without the token');
+const home = await (await fetch(MAIN, { headers: { cookie: `ww=${tok}` } })).text();
+check(home.includes('href="lab"'), 'the real game\'s home screen links to the lab');
 check((await fetch(MAIN + 'lab')).status === 404, '/wrong-way/lab needs the password');
 
 const login = await (await fetch(LAB)).text();
@@ -30,6 +32,7 @@ check(hand.status === 303 && labTok === tok, 'a lab link signs the preview in');
 check(!(await fetch(LAB + '?k=' + '0'.repeat(64), { redirect: 'manual' })).headers.get('set-cookie'), 'a wrong link signs nobody in');
 const game = await (await fetch(LAB, { headers: { cookie: `ww=${tok}` } })).text();
 check(game.includes('LAB · idea/ghost-run') && game.includes('ww-version'), 'the preview\'s game names its branch');
+check(!game.includes('href="lab"'), 'and has no lab link of its own');
 check((await fetch(LAB + 'lab', { headers: { cookie: `ww=${tok}` } })).status === 404, 'the lab page lives only on the real site');
 
 const run = { mode: 'endless', seconds: 12, metres: 345, cause: 'lab-test' };
