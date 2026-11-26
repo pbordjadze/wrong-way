@@ -75,6 +75,8 @@ export const KINDS = {
   black:  { color: '#262b36' },          // lights off
   rage:   { color: '#e8242f' },          // rage-attack rows
   lorry:  { color: '#c9c4b8' },          // the set piece: a jack-knifed trailer
+  truck:  { color: '#c9c4b8' },          // a threat: overtakes slowly, then drifts into your lane
+  cone:   { color: '#e8242f' },          // a threat: the road narrowing
 };
 
 export const POWERUPS = {

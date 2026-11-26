@@ -284,7 +284,11 @@ function handle(s) {
       case 'rageWindup': audio.sfx('windup'); fx.shake = Math.max(fx.shake, 3); break;
       case 'coin': sparks(e.x, e.y, '#ffc83c', 8, 160); fx.rings.push({ x: e.x, y: e.y, color: '#ffc83c', size: 0.4, t: 0 }); audio.sfx('close', 0, Math.min(6, e.n)); break;
       case 'trailAll': fx.rings.push({ x: s.me.x, y: s.me.y, color: '#ffc83c', size: 3, t: 0 }); sparks(s.me.x, s.me.y, '#ffc83c', 30, 300); fx.flash = Math.max(fx.flash, 0.12); audio.sfx('pickup'); break;
-      case 'setpiece': audio.sfx('windup'); fx.shake = Math.max(fx.shake, 3); break;
+      case 'lorryWarn': audio.sfx('windup'); fx.shake = Math.max(fx.shake, 5); break;
+      case 'setpiece': audio.sfx('crunch'); fx.shake = Math.max(fx.shake, 10); fx.slow = 0.5; fx.flash = Math.max(fx.flash, 0.2); break;
+      case 'threat': if (e.what === 'hush') audio.sfx('windup'); else audio.sfx('horn'); break;
+      case 'hushEnd': fx.shake = Math.max(fx.shake, 5); audio.sfx('horn'); break;
+      case 'bluff': fx.rings.push({ x: s.me.x, y: s.me.y, color: '#a46bff', size: 2.5, t: 0 }); break;
       case 'skid': audio.sfx('crunch', panX(e.x)); fx.shake = Math.max(fx.shake, 4); break;
       case 'setpieceSurvived': fx.rings.push({ x: s.me.x, y: s.me.y, color: '#ffc83c', size: 2.5, t: 0 }); sparks(s.me.x, s.me.y, '#ffc83c', 24, 260); break;
       case 'rageSurvived': fx.shockT = 0.9; fx.flash = 0.5; sparks(s.me.x, s.me.y, '#ffd23a', 50, 320); audio.sfx('survived'); break;
@@ -327,7 +331,7 @@ function roastLine(sum) {
   if (sum.tension > 0.6) out.push('you grip too hard.');
   if (sum.tension < 0.2 && sum.seconds > 30) out.push('so calm. suspicious.');
   if (sum.closeCalls >= 8) out.push('you kept scraping my cars.');
-  if (sum.wrongShare > 0.3) out.push("that wasn't your side.");
+  if (sum.wrongShare > 0.3) out.push('you live in the red lanes.');
   if (sum.rage && sum.rage.attacks > sum.rage.survived) out.push('you made me do that.');
   return out.length ? out[Math.floor(Math.random() * out.length)] : null;
 }

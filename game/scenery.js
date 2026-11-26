@@ -27,9 +27,10 @@ export function gantry(context, state) {
   if (s.race) return;
   const { r } = s, next = (Math.floor(s.dist / PLACE_M) + 1) * PLACE_M, y = s.me.y - (next - s.dist) * T.PX_PER_M;
   if (y < -60 || y > s.H + 40) return;
-  ctx.fillStyle = C.place.steel; ctx.fillRect(0, y - 4, s.W, 7); // the beam across the road, posts at the edges
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(0, y + 6, s.W, 30); // its shadow
+  ctx.fillStyle = C.place.steel; ctx.fillRect(0, y - 6, s.W, 12); // the beam across the road, posts at the edges
   ctx.fillRect(r.x - 10, y - 10, 8, 18); ctx.fillRect(r.x + r.w + 2, y - 10, 8, 18);
-  const pw = Math.min(r.w * 0.34, 120), px = s.W / 2 - pw / 2; // a blank sign panel: no words, it's a place, not a caption
+  const pw = Math.min(r.w * 0.5, 180), px = s.W / 2 - pw / 2; // a blank sign panel: no words, it's a place, not a caption
   ctx.fillStyle = C.place.sign; ctx.fillRect(px, y - 14, pw, 22);
   ctx.strokeStyle = C.reflector; ctx.globalAlpha = 0.6; ctx.lineWidth = 1.5; ctx.strokeRect(px + 3, y - 11, pw - 6, 16); ctx.globalAlpha = 1;
   ctx.fillStyle = C.reflector; ctx.beginPath(); ctx.moveTo(s.W / 2, y - 9); ctx.lineTo(s.W / 2 - 6, y + 1); ctx.lineTo(s.W / 2 + 6, y + 1); ctx.fill(); // an arrow: straight on
@@ -44,48 +45,62 @@ function band(place, y0, y1) {
 const scroll = (period) => (s.dist * T.PX_PER_M) % period;
 const lampC = () => (raging() ? C.danger : C.place.lamp);
 
-function city() {
-  const { r } = s, sc = scroll(200), stretch = 1 + gearOf() * 0.35;
-  side((x, w) => { // storefronts in the strip beside the road, where there's room
+// Paul didn't notice the places changing, so each one now owns the whole road surface, its light and its colour.
+function city() { // wet black asphalt, sodium-white streetlight pools, storefronts, an overpass now and then
+  const { r } = s, sc = scroll(160), stretch = 1 + gearOf() * 0.35;
+  side((x, w) => {
     for (let y = -200 + scroll(90); y < s.H + 90; y += 90) {
       const i = Math.floor((y - scroll(90)) / 90 + s.dist * T.PX_PER_M / 90);
       ctx.fillStyle = C.place.block; ctx.fillRect(x, y, w, 70);
-      ctx.fillStyle = hash(i) < 0.5 ? C.place.window : C.place.windowCool; ctx.globalAlpha = 0.5;
+      ctx.fillStyle = hash(i) < 0.5 ? C.place.window : C.place.windowCool; ctx.globalAlpha = 0.6;
       ctx.fillRect(x + 2, y + 10, Math.max(2, w - 4), 8); ctx.fillRect(x + 2, y + 34, Math.max(2, w - 4), 8); ctx.globalAlpha = 1;
     }
   });
-  for (let y = -200 + sc; y < s.H + 200; y += 200) for (const x of [r.x, r.x + r.w]) { // streetlights: a lamp at the kerb and its pool of light
-    const g = ctx.createRadialGradient(x, y, 2, x, y, r.lane * 1.6);
-    g.addColorStop(0, hexA(lampC(), 0.16)); g.addColorStop(1, hexA(lampC(), 0));
-    ctx.fillStyle = g; ctx.save(); ctx.translate(x, y); ctx.scale(1, stretch); ctx.beginPath(); ctx.arc(0, 0, r.lane * 1.6, 0, 7); ctx.fill(); ctx.restore();
-    ctx.fillStyle = lampC(); ctx.fillRect(x - 3, y - 2, 6, 4);
+  for (let y = -160 + sc; y < s.H + 160; y += 160) for (const x of [r.x, r.x + r.w]) {
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r.lane * 2.4);
+    g.addColorStop(0, hexA(lampC(), 0.32)); g.addColorStop(1, hexA(lampC(), 0));
+    ctx.fillStyle = g; ctx.save(); ctx.translate(x, y); ctx.scale(1, stretch); ctx.beginPath(); ctx.arc(0, 0, r.lane * 2.4, 0, 7); ctx.fill(); ctx.restore();
+    ctx.fillStyle = lampC(); ctx.fillRect(x - 4, y - 3, 8, 6);
   }
-  const oy = -300 + scroll(1300); // now and then an overpass shadow sweeps across
-  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(r.x - 10, oy, r.w + 20, 70);
+  const oy = -300 + scroll(900); // an overpass: a wide band of shadow with its lit edge
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(r.x - 10, oy, r.w + 20, 110);
+  ctx.fillStyle = hexA(C.place.lamp, 0.5); ctx.fillRect(r.x - 10, oy + 108, r.w + 20, 3);
 }
-function tunnel() {
-  const { r } = s;
-  ctx.fillStyle = hexA(raging() ? C.danger : C.place.sodium, 0.035); ctx.fillRect(r.x, -40, r.w, s.H + 80); // everything sodium-lit
-  side((x, w) => { ctx.fillStyle = C.place.wall; ctx.fillRect(x, -40, w, s.H + 80); });
-  for (let y = -120 + scroll(120); y < s.H + 120; y += 120) { // light bands sweep down the walls and across the road
-    ctx.fillStyle = hexA(raging() ? C.danger : C.place.sodium, 0.05); ctx.fillRect(r.x, y, r.w, 16 * (1 + gearOf() * 0.4));
-    ctx.fillStyle = raging() ? C.danger : C.place.sodium; ctx.fillRect(r.x - 6, y, 4, 12); ctx.fillRect(r.x + r.w + 2, y, 4, 12);
+function tunnel() { // closed in: concrete walls eat the edges, everything orange, light bars racing down
+  const { r } = s, lc = raging() ? C.danger : C.place.sodium;
+  ctx.fillStyle = hexA(lc, 0.16); ctx.fillRect(r.x, -40, r.w, s.H + 80);
+  ctx.fillStyle = C.place.wall; ctx.fillRect(0, -40, r.x + 6, s.H + 80); ctx.fillRect(r.x + r.w - 6, -40, s.W, s.H + 80);
+  for (let y = -90 + scroll(90); y < s.H + 90; y += 90) {
+    ctx.fillStyle = hexA(lc, 0.16); ctx.fillRect(r.x, y, r.w, 18 * (1 + gearOf() * 0.5));
+    ctx.fillStyle = lc; ctx.fillRect(r.x - 1, y, 6, 22); ctx.fillRect(r.x + r.w - 5, y, 6, 22);
   }
+  const v = ctx.createLinearGradient(r.x, 0, r.x + r.w, 0); // the walls' shadow on the lanes
+  v.addColorStop(0, 'rgba(0,0,0,.45)'); v.addColorStop(0.18, 'rgba(0,0,0,0)'); v.addColorStop(0.82, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.45)');
+  ctx.fillStyle = v; ctx.fillRect(r.x, -40, r.w, s.H + 80);
 }
-function bridge() {
+function bridge() { // a steel deck over black water: blue moonlight, grating, cable shadows sweeping across
   const { r } = s;
-  side((x, w) => { // dark water far below, a shimmer of city lights on it
+  side((x, w) => {
     ctx.fillStyle = C.place.water; ctx.fillRect(x, -40, w, s.H + 80);
     for (let i = 0; i < 14; i++) { const y = (hash(i) * s.H + scroll(s.H)) % s.H; ctx.fillStyle = hexA(i % 3 ? C.place.lamp : C.place.windowCool, 0.35 + 0.3 * Math.sin(s.t * 3 + i)); ctx.fillRect(x + hash(i + 9) * Math.max(1, w - 3), y, 3, 1.5); }
   });
-  for (let y = -40 + scroll(30); y < s.H + 30; y += 30) { ctx.fillStyle = C.place.rail; ctx.fillRect(r.x - 3, y, 3, 10); ctx.fillRect(r.x + r.w, y, 3, 10); } // railing posts
-  for (let y = -300 + scroll(300); y < s.H + 300; y += 300) { // the suspension cables' shadows
-    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.moveTo(r.x, y); ctx.lineTo(r.x + r.w * 0.5, y + 60); ctx.lineTo(r.x + r.w, y); ctx.lineTo(r.x + r.w, y + 10); ctx.lineTo(r.x + r.w * 0.5, y + 70); ctx.lineTo(r.x, y + 10); ctx.fill();
+  ctx.fillStyle = hexA(C.place.windowCool, 0.1); ctx.fillRect(r.x, -40, r.w, s.H + 80);
+  ctx.fillStyle = 'rgba(255,255,255,.045)'; for (let y = -12 + scroll(12); y < s.H + 12; y += 12) ctx.fillRect(r.x, y, r.w, 2); // the grating
+  for (let y = -40 + scroll(26); y < s.H + 26; y += 26) { ctx.fillStyle = C.place.rail; ctx.fillRect(r.x - 4, y, 5, 12); ctx.fillRect(r.x + r.w - 1, y, 5, 12); }
+  for (let y = -320 + scroll(320); y < s.H + 320; y += 320) {
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.moveTo(r.x, y); ctx.lineTo(r.x + r.w * 0.5, y + 80); ctx.lineTo(r.x + r.w, y); ctx.lineTo(r.x + r.w, y + 16); ctx.lineTo(r.x + r.w * 0.5, y + 96); ctx.lineTo(r.x, y + 16); ctx.fill();
   }
 }
-function desert() {
+function desert() { // dust on the road, sand drifting over the edges, nothing lit but you
   const { r } = s;
-  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(r.x, -40, r.w, s.H + 80); // no lamps out here: just your lights
+  ctx.fillStyle = hexA(C.place.sand, 0.16); ctx.fillRect(r.x, -40, r.w, s.H + 80);
+  for (let i = 0; i < 16; i++) { // drifts of sand blown across the lanes
+    const y = (hash(i + 70) * s.H * 1.5 + scroll(s.H * 1.5)) % (s.H * 1.5) - 100, left = hash(i) < 0.5, w = r.lane * (0.6 + hash(i + 5) * 1.6);
+    ctx.fillStyle = hexA(C.place.sand, 0.28); ctx.beginPath(); ctx.ellipse(left ? r.x : r.x + r.w, y, w, 26, 0, 0, 7); ctx.fill();
+  }
+  const g = ctx.createRadialGradient(s.me.x, s.me.y - 200, 60, s.me.x, s.me.y - 200, s.H * 0.8); // only your headlights out here
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)');
+  ctx.fillStyle = g; ctx.fillRect(r.x, -40, r.w, s.H + 80);
   side((x, w) => { for (let i = 0; i < 30; i++) { const y = (hash(i + 40) * s.H * 1.3 + scroll(s.H * 1.3)) % (s.H * 1.3) - 60; ctx.fillStyle = hexA(C.reflector, 0.15 + 0.25 * hash(i)); ctx.fillRect(x + hash(i + 3) * Math.max(1, w - 2), y, 1.5, 1.5); } });
 }
 function side(fn) { // the strips beside the road (narrow on a phone, wide on a tablet)
@@ -187,3 +202,81 @@ export function lorry(context, state, c) {
 }
 
 function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${Math.max(0, a).toFixed(3)})`; }
+
+// ---- The hot lanes: red chevrons on the asphalt; close calls there pay double ----
+export function hotLanes(context, state) {
+  ctx = context; s = state;
+  if (!s.hot || s.hot.k < 0) return;
+  const { r } = s, x0 = r.x + r.lane * s.hot.lo, w = r.lane * 2;
+  ctx.fillStyle = hexA(C.danger, 0.06); ctx.fillRect(x0, -40, w, s.H + 80);
+  ctx.strokeStyle = hexA(C.danger, 0.32); ctx.lineWidth = 4;
+  for (let y = -80 + scroll(80); y < s.H + 80; y += 80) { ctx.beginPath(); ctx.moveTo(x0 + w * 0.2, y + 18); ctx.lineTo(x0 + w / 2, y); ctx.lineTo(x0 + w * 0.8, y + 18); ctx.stroke(); }
+  ctx.fillStyle = hexA(C.danger, 0.5); ctx.fillRect(x0, -40, 2, s.H + 80); ctx.fillRect(x0 + w - 2, -40, 2, s.H + 80);
+}
+
+// ---- Threats' bodies ----
+function brakeGlow(x, y, w) { const g = ctx.createRadialGradient(x, y, 2, x, y, w); g.addColorStop(0, 'rgba(255,60,40,.5)'); g.addColorStop(1, 'rgba(255,60,40,0)'); ctx.fillStyle = g; ctx.fillRect(x - w, y - w, w * 2, w * 2); }
+function blinker(c) { if (c.signal && s.t - c.signalT < 1.2 && Math.floor(s.t * 8) % 2 === 0) { const sx = c.signal < 0 ? c.x - 4 : c.x + c.w - 3; ctx.fillStyle = C.signal; ctx.fillRect(sx, c.y + 2, 7, 7); ctx.fillRect(sx, c.y + c.h - 9, 7, 7); } }
+export function special(context, state, c) {
+  ctx = context; s = state;
+  if (c.special === 'cone') { // a cone, and the closed lane behind it shaded to the edge
+    const { r } = s;
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; if (c.edge < 0) ctx.fillRect(r.x, c.y - 30, c.x - r.x, 60); else ctx.fillRect(c.x + c.w, c.y - 30, r.x + r.w - c.x - c.w, 60);
+    ctx.fillStyle = C.danger; ctx.beginPath(); ctx.moveTo(c.x + c.w / 2, c.y - 4); ctx.lineTo(c.x, c.y + c.h); ctx.lineTo(c.x + c.w, c.y + c.h); ctx.fill();
+    ctx.fillStyle = C.reflector; ctx.fillRect(c.x + c.w * 0.25, c.y + c.h * 0.45, c.w * 0.5, 2.5);
+    return true;
+  }
+  if (c.special === 'tail') { // it drives your way, nose up at your bumper, high beams in your mirror
+    const cx = c.x + c.w / 2, lunge = c.phase === 'chase' ? Math.max(0, Math.sin((s.t - c.born) * 5)) : 0;
+    if (c.phase === 'chase' || c.phase === 'signal') { // high beams up at you
+      const g = ctx.createRadialGradient(cx, c.y, 2, cx, c.y - c.h, c.h * 2.2);
+      g.addColorStop(0, `rgba(255,250,225,${(0.35 + 0.35 * lunge).toFixed(2)})`); g.addColorStop(1, 'rgba(255,250,225,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, c.y - c.h, c.h * 2.2, 0, 7); ctx.fill();
+    }
+    ctx.save(); ctx.translate(cx, c.y + c.h / 2); ctx.rotate((c.targetX !== null ? Math.sign(c.targetX - c.x) * 0.12 : 0)); ctx.translate(-cx, -(c.y + c.h / 2));
+    ctx.fillStyle = '#0b0c10'; ctx.fillRect(c.x - 2, c.y + c.h * 0.12, c.w + 4, c.h * 0.2); ctx.fillRect(c.x - 2, c.y + c.h * 0.68, c.w + 4, c.h * 0.2);
+    ctx.fillStyle = C.place.steel; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(c.x, c.y, c.w, c.h, c.w * 0.18) : ctx.rect(c.x, c.y, c.w, c.h); ctx.fill();
+    ctx.strokeStyle = C.danger; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = 'rgba(10,14,22,.85)'; ctx.fillRect(c.x + c.w * 0.14, c.y + c.h * 0.2, c.w * 0.72, c.h * 0.18); // windscreen at the front (the top)
+    ctx.fillStyle = '#fff6d8'; ctx.fillRect(c.x + c.w * 0.06, c.y + 1, c.w * 0.26, 4); ctx.fillRect(c.x + c.w * 0.68, c.y + 1, c.w * 0.26, 4);
+    ctx.fillStyle = c.braking ? '#ff3020' : 'rgba(255,90,60,.7)'; ctx.fillRect(c.x + c.w * 0.06, c.y + c.h - 4, c.w * 0.26, 3); ctx.fillRect(c.x + c.w * 0.68, c.y + c.h - 4, c.w * 0.26, 3);
+    if (c.phase === 'check' && !c.braking && Math.floor(s.t * 14) % 2 === 0) { ctx.fillStyle = '#ff3020'; ctx.fillRect(c.x + c.w * 0.06, c.y + c.h - 4, c.w * 0.88, 3); } // the flicker before the brake-check
+    if (c.braking) brakeGlow(cx, c.y + c.h, c.w * 1.1);
+    ctx.restore(); blinker(c);
+    return true;
+  }
+  if (c.special === 'truck') { // a long trailer going your way
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(c.x + 4, c.y + 6, c.w, c.h);
+    ctx.fillStyle = C.place.trailer; ctx.fillRect(c.x, c.y + c.h * 0.18, c.w, c.h * 0.82);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; for (let y = c.y + c.h * 0.22; y < c.y + c.h - 4; y += 12) ctx.fillRect(c.x + 3, y, c.w - 6, 2);
+    ctx.fillStyle = C.place.cab; ctx.fillRect(c.x + 2, c.y, c.w - 4, c.h * 0.16);
+    ctx.fillStyle = '#fff6d8'; ctx.fillRect(c.x + 3, c.y - 2, 6, 3); ctx.fillRect(c.x + c.w - 9, c.y - 2, 6, 3);
+    ctx.fillStyle = 'rgba(255,90,60,.8)'; ctx.fillRect(c.x + 2, c.y + c.h - 4, 7, 4); ctx.fillRect(c.x + c.w - 9, c.y + c.h - 4, 7, 4);
+    blinker(c);
+    return true;
+  }
+  return false;
+}
+// a car with its high beams on: the glare hides what's near it, then it passes and you see what was there
+export function glare(context, state) {
+  ctx = context; s = state;
+  for (const c of s.cars) {
+    if (!c.blind || c.flung || c.y > s.H * 0.62 || c.y < -c.h * 2) continue;
+    const k = Math.min(1, (c.y + c.h * 2) / (s.H * 0.25)) * Math.min(1, (s.H * 0.62 - c.y) / (s.H * 0.12));
+    const cx = c.x + c.w / 2, cy = c.y + c.h;
+    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy + 40, s.W * 0.75);
+    g.addColorStop(0, `rgba(255,252,235,${(0.92 * k).toFixed(3)})`); g.addColorStop(0.35, `rgba(255,250,225,${(0.55 * k).toFixed(3)})`); g.addColorStop(1, 'rgba(255,250,225,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, -40, s.W, s.H + 80);
+  }
+}
+// the lorry's warning: long black skid marks streaking down the road toward you
+export function skidMarks(context, state) {
+  ctx = context; s = state;
+  if (!s.bigWarn) return;
+  const k = Math.min(1, (s.t - s.bigWarn) / 1.6), { r } = s;
+  ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 6;
+  for (let i = 0; i < 4; i++) {
+    const x = r.x + r.w * (0.25 + i * 0.17); ctx.beginPath(); ctx.moveTo(x, -40);
+    ctx.bezierCurveTo(x + 30 * Math.sin(i), s.H * 0.3 * k, x - 40, s.H * 0.5 * k, x + 20 * (i - 1.5), s.H * 0.75 * k); ctx.stroke();
+  }
+}

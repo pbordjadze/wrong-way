@@ -29,11 +29,18 @@ export function draw(context, state, effects) {
   ctx.save();
   const sh = fx.shake + (s.race ? 0 : SC.tremble(s));
   if (sh > 0) ctx.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
+  const lorry = s.cars.find((c) => c.kind === 'lorry' && c.y < s.H);
+  const tiltTo = s.bigWarn ? 0.045 * Math.min(1, (s.t - s.bigWarn) / 0.8) : lorry && lorry.y < s.me.y ? 0.03 : 0; // the picture tilts: something big is coming
+  fx.tilt = (fx.tilt || 0) + (tiltTo - (fx.tilt || 0)) * Math.min(1, fx.dt * 4);
+  if (Math.abs(fx.tilt) > 0.001) { ctx.translate(s.W / 2, s.H / 2); ctx.rotate(fx.tilt); ctx.scale(1.06, 1.06); ctx.translate(-s.W / 2, -s.H / 2); }
   ctx.fillStyle = '#07080c'; ctx.fillRect(-40, -40, s.W + 80, s.H + 80);
   // the ground stays dark in every mood: mood lives at the edges and in the light
   const rm = moodOf(), road = mix(C.asphalt, rm < 0 ? C.angry : C.friendly, Math.abs(rm));
   ctx.fillStyle = rgb(road); ctx.fillRect(r.x, -40, r.w, s.H + 80);
   SC.places(ctx, s, fx); // where you are: city, tunnel, bridge, desert
+  SC.hotLanes(ctx, s);
+  SC.skidMarks(ctx, s);
+  if (s.hush) { ctx.fillStyle = `rgba(0,0,0,${(0.4 * Math.min(1, (s.t - s.hush.at) * 3)).toFixed(3)})`; ctx.fillRect(r.x, -40, r.w, s.H + 80); } // the road holds its breath
   if (s.closed) { // the squeeze: coned-off lanes at both edges
     const cw = s.closed * r.lane;
     for (const x0 of [r.x, r.x + r.w - cw]) {
@@ -62,7 +69,7 @@ export function draw(context, state, effects) {
   let edgeA = ang > 0.08 ? 0.45 + 0.5 * ang * (0.55 + 0.45 * beat) : fr > 0.08 ? 0.5 + 0.45 * fr : 0.28;
   if (fx.edgeBlue > 0 && !rage) { edgeC = mix(edgeC, hex3(C.you), Math.min(1, fx.edgeBlue * 2)); edgeA = Math.max(edgeA, 0.8 * Math.min(1, fx.edgeBlue * 2)); } // a streak of close calls: the road's edges turn your colour
   for (const x of [r.x - 4, r.x + r.w]) { ctx.fillStyle = rgb(edgeC, edgeA); ctx.fillRect(x, -40, 4, s.H + 80); }
-  for (let y = -60 + fx.dash; y < s.H; y += 60) for (const x of [r.x + 3, r.x + r.w - 7]) { // cat's eyes
+  if (!s.hush) for (let y = -60 + fx.dash; y < s.H; y += 60) for (const x of [r.x + 3, r.x + r.w - 7]) { // cat's eyes
     ctx.fillStyle = rgb(edgeC, Math.min(1, edgeA + 0.3)); ctx.fillRect(x, y, 4, 7); }
 
   const myProg = s.race ? progressOf(s, me) : s.dist + s.bonus;
@@ -101,6 +108,7 @@ export function draw(context, state, effects) {
 
   for (const v of s.rivals) drawRacer(v, C.rival);
   if (s.ghost && s.ghost.x !== null) { ctx.save(); ctx.globalAlpha = s.race ? 0.85 : 0.32; drawRacer(s.ghost, s.race ? C.rival : C.you); ctx.restore(); }
+  SC.glare(ctx, s);
   SC.gantry(ctx, s);
   SC.payoff(ctx, s, fx);
   drawRacer(me, s.dead ? '#24344f' : C.you, true);
@@ -141,6 +149,19 @@ function sheen(l, t, w, h) {
 }
 
 function drawCar(c) {
+  // body language: how a car sits tells you what it's about to do
+  const lean = bodyLean(c);
+  if (lean && !c.flung) { ctx.save(); ctx.translate(c.x + c.w / 2, c.y + c.h / 2); ctx.rotate(lean); ctx.translate(-(c.x + c.w / 2), -(c.y + c.h / 2)); drawCar1(c); ctx.restore(); return; }
+  drawCar1(c);
+}
+function bodyLean(c) {
+  if (c.kind === 'yellow' && c.blink > 0) return Math.sin(s.t * 34) * 0.07 + (c.dir || 0) * 0.05; // fidgets toward where it's going (a feint fidgets the same)
+  if (c.persona === 'timid') return Math.sin(s.t * 5 + c.phase) * 0.05; // a nervous wobble
+  if (c.juke) return c.juke.d * 0.12; // the hop
+  if (c.kind === 'hunter' && !c.special) return Math.max(-0.15, Math.min(0.15, (s.me.x - (c.x + c.w / 2)) / 400)); // nose pointed at you
+  return 0;
+}
+function drawCar1(c) {
   const M = mood();
   if (M && M.wiggle && !c.flung) { // laughing: the cars bob
     ctx.save(); ctx.translate(0, Math.sin(s.t * 22 + c.phase) * 3 * M.k); drawCar0(c); ctx.restore(); return;
@@ -152,8 +173,9 @@ function drawCar0(c) {
     ctx.save(); ctx.translate(c.x + c.w / 2, c.y + c.h / 2); ctx.rotate(c.rot); ctx.translate(-(c.x + c.w / 2), -(c.y + c.h / 2));
     body(c); ctx.restore(); return;
   }
+  if (c.special && SC.special(ctx, s, c)) return;
   if (c.kind === 'tank') return drawTank(c);
-  if (c.kind === 'lorry') return SC.lorry(ctx, s, c);
+  if (c.kind === 'lorry') { ctx.save(); ctx.translate(c.x + c.w / 2, c.y + c.h / 2); ctx.rotate(c.spin || 0); ctx.translate(-(c.x + c.w / 2), -(c.y + c.h / 2)); SC.lorry(ctx, s, c); ctx.restore(); return; }
   if (c.kind === 'amber') return drawAmber(c);
   if (c.kind === 'black') {
     // lights off: barely there until it's close, or caught in your headlights
@@ -185,6 +207,11 @@ function drawCar0(c) {
 // Temper (idea/temper): headlights are the car's face. Angry: slanted, narrowed, hot, flashing high beams and
 // honk lines. Calm: round soft lights and slow hazards, the polite kind of driver.
 function face(c) {
+  if (s.hush || s.bigWarn) { // a hush: every car stares at you; a warning: every car's hazards at once
+    const y = c.y + c.h - 6, dx = Math.max(-2.5, Math.min(2.5, (s.me.x - (c.x + c.w / 2)) / 40));
+    if (s.bigWarn && Math.floor(s.t * 6) % 2 === 0) { ctx.fillStyle = 'rgba(255,176,0,.95)'; ctx.fillRect(c.x - 2, c.y + 2, 5, 5); ctx.fillRect(c.x + c.w - 3, c.y + 2, 5, 5); ctx.fillRect(c.x - 2, c.y + c.h - 8, 5, 5); ctx.fillRect(c.x + c.w - 3, c.y + c.h - 8, 5, 5); }
+    if (s.hush) { for (const sx of [-0.25, 0.25]) { const ex = c.x + c.w / 2 + sx * c.w; ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.arc(ex, y, 4.2, 0, 7); ctx.fill(); ctx.fillStyle = '#07080c'; ctx.beginPath(); ctx.arc(ex + dx, y + 1.5, 2, 0, 7); ctx.fill(); } return; }
+  }
   if (s.words && s.words.greeting && s.t < 3 && Math.floor(s.t * 3) % 2 === 0) { // a wave hello: every car's hazards at once
     ctx.fillStyle = 'rgba(255,176,0,.95)'; ctx.fillRect(c.x - 2, c.y + 2, 5, 5); ctx.fillRect(c.x + c.w - 3, c.y + 2, 5, 5); ctx.fillRect(c.x - 2, c.y + c.h - 8, 5, 5); ctx.fillRect(c.x + c.w - 3, c.y + c.h - 8, 5, 5);
   }
@@ -273,6 +300,7 @@ function sheen2(l, t, w, h, rad) {
 function drawAmber(c) {
   const p = c.plan, tell = p && p.tell && !p.done;
   ctx.save();
+  if (tell && p.what === 'brake') { const k = Math.min(1, (s.t - c.tellT) / 0.3); ctx.translate(0, c.y + c.h); ctx.scale(1, 1 - 0.08 * k); ctx.translate(0, -(c.y + c.h)); } // the nose dips before it brakes
   if (tell && p.what === 'drift') { // it leans and its front wheels turn the way it's about to go
     const k = Math.min(1, (s.t - c.tellT) / 0.5) * p.dir;
     ctx.translate(c.x + c.w / 2, c.y + c.h / 2); ctx.rotate(-k * 0.13); ctx.translate(-(c.x + c.w / 2), -(c.y + c.h / 2));

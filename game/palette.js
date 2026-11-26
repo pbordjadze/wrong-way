@@ -16,5 +16,5 @@ export const C = {
   paint: { line: 'rgba(242,239,230,.10)', yellow: 'rgba(214,170,40,.70)' },
   // the places beside the road (scenery.js): matte, kept under a quarter of the cars' brightness, lights excepted
   place: { lamp: '#ffd9a0', sodium: '#ff9a3c', block: '#151820', window: '#ffcf8a', windowCool: '#9fc4ff', wall: '#1d2027',
-    water: '#0b1626', rail: '#5d6470', steel: '#2b3038', sign: '#1f5a3d', trailer: '#c9c4b8', cab: '#8a9099' },
+    water: '#0b1626', rail: '#5d6470', steel: '#2b3038', sign: '#1f5a3d', trailer: '#c9c4b8', cab: '#8a9099', sand: '#c79a5a' },
 };

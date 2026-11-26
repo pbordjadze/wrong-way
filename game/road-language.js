@@ -30,9 +30,25 @@ export const WORDS = {
   parting:   { built: true,  means: 'Oncoming traffic ahead of you moves over to let you through. The director uses it on a warm road.' },
   path:      { built: true,  means: 'A gold path of coins down the gaps of four rows, on your side. Kindness pays: the director uses it most on a warm road.' },
   lorry:     { built: true,  means: 'Once a run, 450-800 m: a jack-knifed lorry skids across the road, away from you if it likes you, toward you if not.' },
+  // ---- threats (after Paul: "it just tries to kill me with a row of obstacles over and over"); the director in sim.js
+  // picks them, and they unlock as the run goes on: tier 0 from the start, tier 1 past 450 m, tier 2 past 1300 m ----
+  feint:     { built: true,  means: 'Tier 0. A van fidgets and blinks toward you, then goes the other way, or nowhere.' },
+  tailgater: { built: true,  means: 'Tier 1. High beams in your mirror, lunging at your bumper; then it pulls out, passes, cuts in and brake-checks you (the brake lights flicker first).' },
+  narrowing: { built: true,  means: 'Tier 1. Red cones taper in from the side you are on, close half the road for a stretch, then open again.' },
+  hush:      { built: true,  means: 'Tier 1. The road holds its breath: lights dim, traffic slows, every car stares at you. Then they all honk at once.' },
+  highbeams: { built: true,  means: 'Tier 1. An oncoming car with its high beams on; the glare hides a car with no lights beside it.' },
+  convoy:    { built: true,  means: 'Tier 2. Two cars rise from behind on either side of you while a slow one waits ahead: get out before the box closes.' },
+  truck:     { built: true,  means: 'Tier 2. A long truck overtakes in the next lane, blinks, and drifts into yours.' },
+  pack:      { built: true,  means: 'A rage: three hunters, staggered, each steering at you.' },
+  bluff:     { built: true,  means: 'A rage that winds up and then sends nothing. It laughs (smug) at your flinch.' },
+  hot:       { built: true,  means: 'Two lanes with red chevrons, moving every 300 m: close calls there pay double, and the road reads you as mean.' },
+  // ---- body language: each driver has a persona; how it sits tells you what it'll do ----
+  calm:      { built: true,  means: 'Drives straight, leans with the road\'s temper. Most drivers.' },
+  timid:     { built: true,  means: 'Wobbles a little; shies away from you as you close in.' },
+  bold:      { built: true,  means: 'Dead straight lines, a bit faster, never gives way to your temper.' },
+  jumpy:     { built: true,  means: 'Jukes: a quick hop to one side and back. Usually nothing.' },
   // ---- not built yet (ideas for the vocabulary) ----
   escort:    { built: false, means: 'A car going your way drives beside you for a while, then peels off.' },
-  tailgater: { built: false, means: 'Headlights appear behind you and stay too close.' },
   streetlights: { built: false, means: 'Lamps along the edges that light up as you pass, or go out one by one.' },
   detour:    { built: false, means: 'A sign gantry that sends you somewhere you didn\'t choose.' },
   echo:      { built: false, means: 'The road repeats a pattern you drove earlier, back at you.' },
