@@ -131,7 +131,7 @@ const cookie = (value) => `${COOKIE}=${value}; Path=${BASE}; Max-Age=${LONG}; Ht
 function labelled(lab, page) {
   if (!lab) return page;
   const name = lab.replace('-', '/');
-  return page.replace('<title>Wrong Way</title>', `<title>${name} · Wrong Way</title>`).replace('</body>',
+  return page.replace('<title>Wrong Way</title>', `<title>${name} · Wrong Way</title><meta name="ww-lab" content="${lab}">`).replace('</body>',
     `<div style="position:fixed;z-index:9;left:max(10px,env(safe-area-inset-left));top:calc(env(safe-area-inset-top,0px) + 10px);pointer-events:none;`
     + `padding:4px 8px;border-radius:6px;background:#ff8a1a;color:#07080c;font:900 11px ui-monospace,Menlo,monospace;letter-spacing:.06em">`
     + `LAB · ${name}</div>\n</body>`);
@@ -156,12 +156,26 @@ async function same(a, b) {
 // The run log: POST one summary (the game does this only when "Send run stats" is on); GET the latest.
 const FIELDS = { mode: 'string', seconds: 'number', metres: 'number', cause: 'string', closeCalls: 'number', bestStreak: 'number',
   crashes: 'number', tension: 'number', panic: 'number', dial: 'number', winner: 'string' };
+// A lab build's run also carries `extra` (flat values its idea adds to the summary), `events` (the run's key
+// moments, each { t, type, ...a few small fields }) and `samples` (every 2 s: [t, metres, speed, mood, x, ...]).
+// Only numbers and short strings survive, so nothing but the run itself can be in it.
+function labDetail(body) {
+  const small = (v) => (typeof v === 'number' && Number.isFinite(v)) || typeof v === 'boolean' || (typeof v === 'string' && v.length <= 200);
+  const flat = (o, n) => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {})
+    .filter(([k, v]) => /^[a-zA-Z0-9_]{1,24}$/.test(k) && small(v)).slice(0, n));
+  const out = { extra: flat(body.extra, 40) };
+  if (Array.isArray(body.events)) out.events = body.events.slice(0, 400).map((e) => flat(e, 8)).filter((e) => typeof e.type === 'string');
+  if (Array.isArray(body.samples)) out.samples = body.samples.slice(0, 600).filter(Array.isArray).map((a) => a.slice(0, 10).filter((v) => typeof v === 'number' && Number.isFinite(v)));
+  const t = body.trace;
+  if (t && typeof t === 'object' && typeof t.input === 'string' && /^[0-9a-z:,-]{0,350000}$/.test(t.input)) out.trace = { ...flat(t, 12), input: t.input };
+  return out;
+}
 async function runs(request, env, lab) {
   const prefix = lab ? `run:${lab}:` : 'run:'; // the lab's runs share one namespace, apart from main's
   if (!env.WW_KV) return new Response(null, { status: 503 });
   if (request.method === 'POST') {
     const text = await request.text();
-    if (text.length > 2000) return new Response(null, { status: 413 });
+    if (text.length > (lab ? 400000 : 2000)) return new Response(null, { status: 413 });
     let body;
     try { body = JSON.parse(text); } catch { return new Response(null, { status: 400 }); }
     const run = {};
@@ -171,6 +185,7 @@ async function runs(request, env, lab) {
     }
     const r = body.rage;
     if (r && typeof r === 'object') run.rage = { attacks: +r.attacks || 0, survived: +r.survived || 0, kind: typeof r.kind === 'string' ? r.kind.slice(0, 12) : null };
+    if (lab) Object.assign(run, labDetail(body)); // lab builds log generously: what happened, not who
     run.at = new Date().toISOString();
     await env.WW_KV.put(`${prefix}${run.at}:${crypto.randomUUID().slice(0, 6)}`, JSON.stringify(run), { expirationTtl: 400 * 24 * 3600 });
     return new Response(null, { status: 204 });

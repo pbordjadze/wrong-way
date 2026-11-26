@@ -9,6 +9,22 @@ import { joinRoom, logRun } from './net.js';
 import { TO_WICKED, TO_PAUL } from './trash-talk.js';
 
 const DT = 1 / 120;
+// A lab build (an idea/ branch's preview) logs every run in detail to its own log, on by default (README › The lab).
+const LAB = document.querySelector('meta[name=ww-lab]')?.content || null;
+const QUIET = new Set(['fling', 'launch', 'fire', 'oil', 'brake', 'plow']);
+let book = null; // this run's events and samples, for the lab log
+const r2 = (v) => Math.round(v * 100) / 100;
+function bookEvent(s, e) {
+  if (!book || QUIET.has(e.type) || book.events.length >= 400) return;
+  const o = { t: Math.round(s.t * 10) / 10, type: e.type, m: Math.round(s.dist) };
+  for (const [k, v] of Object.entries(e)) if (k !== 'type' && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') && Object.keys(o).length < 8) o[k] = typeof v === 'number' ? r2(v) : v;
+  book.events.push(o);
+}
+function bookSample(s) {
+  if (!book || s.t < book.nextT || book.samples.length >= 600) return;
+  book.nextT = s.t + 2;
+  book.samples.push([Math.round(s.t), Math.round(s.dist), Math.round(s.speed), r2(s.mood), r2((s.me.x - s.r.x) / s.r.w), r2(s.read.tension), r2(s.style ?? -1), r2(s.dial)]);
+}
 const $ = (id) => document.getElementById(id);
 const cv = $('game'), ctx = cv.getContext('2d');
 const P = profile.load();
@@ -68,6 +84,10 @@ function startRun(m, seed = (Math.random() * 2 ** 31) | 0, side = 0) {
   profile.startedRun(P);
   countdown = race ? 3 : 0; trash.last = -99; trash.lead = 0; trash.behindAt = -99;
   cap.until = 0; $('say').classList.remove('on');
+  // the input trace: the run's seed and settings, then every change of the thumb's target as it reached the rules
+  // (steps since the last change and x in half pixels, base 36), enough to replay the run in the same rules
+  book = LAB ? { events: [], samples: [], nextT: 0, n: 0, lastN: 0, lastX: null, input: [],
+    trace: { seed, W: view.W, mode: m, cross: P.settings.cross, dial: P.dial, rageWon: P.rageWon, best: P.best, dt: DT } } : null;
   show('play');
 }
 
@@ -117,6 +137,7 @@ function sparks(x, y, color, n = 12, sp = 220) {
 }
 function handle(s) {
   for (const e of s.events) {
+    bookEvent(s, e);
     const mine = e.who === 'me' || e.who === undefined;
     switch (e.type) {
       case 'close':
@@ -152,6 +173,14 @@ function handle(s) {
   s.events.length = 0;
 }
 
+function labLog(sum, how = 'ended') {
+  const extra = { how, build: LAB };
+  for (const [k, v] of Object.entries(sum)) if (!['mode', 'seconds', 'metres', 'cause', 'closeCalls', 'bestStreak', 'crashes', 'tension', 'panic', 'dial', 'winner', 'rage'].includes(k) && v != null)
+    extra[k] = Array.isArray(v) ? v.join('>') : typeof v === 'object' ? JSON.stringify(v).slice(0, 200) : v;
+  logRun({ ...sum, extra, events: book?.events || [], samples: book?.samples || [], trace: book ? { ...book.trace, steps: book.n, input: book.input.join(',') } : null });
+  book = null;
+}
+
 // ---- Run over ----
 function endRun() {
   const s = run, sum = summary(s);
@@ -159,7 +188,7 @@ function endRun() {
   if (mode !== 'online') profile.record(P, sum);
   if (rec && sum.metres > 0 && sum.metres >= P.best) try { localStorage.setItem(GKEY, JSON.stringify(rec)); } catch {}
   profile.save(P);
-  if (P.settings.share) logRun(sum);
+  if (LAB) labLog(sum); else if (P.settings.share) logRun(sum);
   let big, line, note = '';
   if (mode === 'endless') {
     big = `${sum.metres}<small> m</small>`; line = END[s.cause] || '';
@@ -260,7 +289,8 @@ $('lobby-go').onclick = () => { const seed = (Math.random() * 2 ** 31) | 0; room
 $('lobby-back').onclick = () => show('home');
 $('end-again').onclick = again;
 $('end-home').onclick = () => show('home');
-$('quit').onclick = () => { if (run && !run.over && mode === 'endless') { run.over = true; run.cause = null; profile.record(P, summary(run)); profile.save(P); } show('home'); };
+$('quit').onclick = () => { if (run && !run.over && mode === 'endless') { run.over = true; run.cause = null; profile.record(P, summary(run)); profile.save(P); }
+  if (LAB && run && book) labLog(summary(run), 'quit'); show('home'); };
 
 // ---- The loop ----
 let last = performance.now(), acc = 0;
@@ -275,8 +305,14 @@ function frame(now) {
       if (keys && run) target = clamp((target ?? run.me.x) + keys * (run.r.w / run.cross) * real, 0, run.W);
       acc += real;
       while (acc >= DT && !s.over) {
+        if (book && target != null) target = Math.round(target * 2) / 2; // half pixels, so the trace replays exactly
         step(s, DT, run ? { x: target } : { bot: 'cracked' });
-        if (run) handle(s); else s.events.length = 0;
+        if (run && book) {
+          const xq = Math.round((target ?? run.me.x) * 2);
+          if (xq !== book.lastX && book.input.length < 40000) { book.input.push((book.n - book.lastN).toString(36) + ':' + xq.toString(36)); book.lastN = book.n; book.lastX = xq; }
+          book.n++;
+        }
+        if (run) { bookSample(s); handle(s); } else s.events.length = 0;
         acc -= DT;
       }
       acc = Math.min(acc, DT);
