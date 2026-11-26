@@ -8,9 +8,20 @@
 //   behind   you've fallen well behind
 //   lose     they won
 //   win      you won (they're being a sore loser)
+//   endless  the end of an Endless run (Paul, 2026-11-25: "funnier to make it blatantly insult him next time he plays")
 // At most one line every 8 seconds, so it stays a jab, not a stream. Delete a whole moment's lines to mute it.
 
 export const TO_WICKED = {
+  endless: [
+    'wicked. buddy. the cars were not the problem.',
+    'chat saw that. chat will never forget that.',
+    'paul made this game and you still lost to it.',
+    'that was the road being nice to you.',
+    'you drive like your stream lags.',
+    'imagine streaming that.',
+    'skill issue, wicked.',
+    "is this the famous wicked? i'm underwhelmed.",
+  ],
   start: [
     "don't stream this one.",
     'chat is about to see something sad.',

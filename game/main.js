@@ -181,7 +181,7 @@ function endRun() {
   if (LAB) labLog(sum); else if (P.settings.share) logRun(sum);
   let big, line, note = '';
   if (mode === 'endless') {
-    big = `${sum.metres}<small> m</small>`; line = END[s.cause] || '';
+    big = `${sum.metres}<small> m</small>`; line = (P.settings.who === 'wicked' && trashLine('endless')) || END[s.cause] || ''; // Wicked gets roasted
     note = sum.metres >= P.best && sum.metres > 0 ? 'new best' : `best ${P.best} m`;
   } else {
     const won = s.winner === 'me', margin = Math.abs(Math.round(progressOf(s, s.me) - (s.rivals[0] ? progressOf(s, s.rivals[0]) : online.oppProg)));
