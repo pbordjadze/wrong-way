@@ -1,5 +1,7 @@
 // The two network pieces, both on paulbordjadze.com behind the same password:
-// a race room (a WebSocket relay; each phone sends only its own car), and the opt-in, anonymous run log.
+// a race room (a WebSocket relay; each phone sends only its own car), and the anonymous run log (on by default since
+// release 9; Settings > Send run stats turns it off).
+import { RELEASE } from './config.js';
 
 export function joinRoom(room, onMessage, onState) {
   let ws = null, closed = false, retry = 0;
@@ -19,5 +21,5 @@ export function joinRoom(room, onMessage, onState) {
 }
 
 export function logRun(sum) {
-  fetch('/wrong-way/runs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sum), keepalive: true, credentials: 'same-origin' }).catch(() => {});
+  fetch('/wrong-way/runs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...sum, release: RELEASE }), keepalive: true, credentials: 'same-origin' }).catch(() => {});
 }

@@ -162,7 +162,8 @@ async function same(a, b) {
 
 // The run log: POST one summary (the game does this only when "Send run stats" is on); GET the latest.
 const FIELDS = { mode: 'string', seconds: 'number', metres: 'number', cause: 'string', closeCalls: 'number', bestStreak: 'number',
-  crashes: 'number', tension: 'number', panic: 'number', dial: 'number', winner: 'string' };
+  crashes: 'number', tension: 'number', panic: 'number', dial: 'number', winner: 'string', release: 'number',
+  runNo: 'number' }; // runNo: this phone's run count, so a new player's first runs show as 1, 2, 3 (no id, no name)
 // A lab build's run also carries `extra` (flat values its idea adds to the summary), `events` (the run's key
 // moments, each { t, type, ...a few small fields }) and `samples` (every 2 s: [t, metres, speed, mood, x, ...]).
 // Only numbers and short strings survive, so nothing but the run itself can be in it.
@@ -192,6 +193,8 @@ async function runs(request, env, lab) {
     }
     const r = body.rage;
     if (r && typeof r === 'object') run.rage = { attacks: +r.attacks || 0, survived: +r.survived || 0, kind: typeof r.kind === 'string' ? r.kind.slice(0, 12) : null };
+    const g = body.grain; // the safe grain: share of the run on the line, its tests, saves (numbers only)
+    if (g && typeof g === 'object') { run.grain = {}; for (const k of ['onShare', 'tests', 'passes', 'probes', 'trustShare', 'saves']) if (typeof g[k] === 'number' && Number.isFinite(g[k])) run.grain[k] = g[k]; }
     if (lab) Object.assign(run, labDetail(body)); // lab builds log generously: what happened, not who
     run.at = new Date().toISOString();
     await env.WW_KV.put(`${prefix}${run.at}:${crypto.randomUUID().slice(0, 6)}`, JSON.stringify(run), { expirationTtl: 400 * 24 * 3600 });

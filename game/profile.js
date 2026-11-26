@@ -5,12 +5,14 @@ import { T } from './config.js';
 const KEY = 'wrongway.v1';
 const fresh = () => ({
   best: 0, dial: T.DIAL.start, runs: 0, rageWon: 0, killers: {}, days: [], lastPlayed: 0, pendingQuit: false,
-  said: {}, settings: { sound: true, voice: true, cross: T.CROSS, share: false },
+  said: {}, settings: { sound: true, voice: true, cross: T.CROSS, share: true },
 });
 
 export function load() {
   let p = fresh();
   try { p = { ...p, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; p.settings = { ...fresh().settings, ...p.settings }; } catch {}
+  // Release 9: run stats are on by default, for phones that already had the game too (Paul: "Make it on by default").
+  if (!p.shareV) { p.settings.share = true; p.shareV = 9; }
   // Left after a short run last time (and didn't come back within a few minutes): the road was too much.
   if (p.pendingQuit && Date.now() - p.lastPlayed > 5 * 60e3) { p.dial = clampDial(p.dial + T.DIAL.quit); p.pendingQuit = false; }
   return p;

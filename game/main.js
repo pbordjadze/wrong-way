@@ -355,7 +355,7 @@ const FACES = [[-0.65, 'M27 60 Q42 44 52 50 Q62 44 73 56'], [-0.15, 'M27 57 Q50 
 function signFace(id, rel) { const el = document.querySelector('#' + id + ' .bar'); if (el) el.setAttribute('d', FACES.find(([at]) => rel < at)[1]); }
 function endRun() {
   if (run.cause === 'sleep') { // you made it to the end of the road: no score, no again, just bed
-    const sum = summary(run); if (LAB) labLog(sum, 'asleep'); else if (P.settings.share) logRun(sum);
+    const sum = summary(run); if (LAB) labLog(sum, 'asleep'); else if (P.settings.share) logRun({ ...sum, runNo: P.runs });
     lockSleep(); show('sleep'); return;
   }
   if (mode === 'endless') {
@@ -373,7 +373,7 @@ function endRun() {
   if (mode !== 'online') profile.record(P, sum);
   if (G) { finishSection(false); saveG(); }
   profile.save(P);
-  if (LAB) labLog(sum); else if (P.settings.share) logRun(sum);
+  if (LAB) labLog(sum); else if (P.settings.share) logRun({ ...sum, runNo: P.runs });
   let big, line, note = '';
   if (mode === 'endless') {
     big = `${sum.metres}<small> m</small>`; line = (P.settings.who === 'wicked' && trashLine('endless')) || END[s.cause] || ''; // Wicked gets roasted

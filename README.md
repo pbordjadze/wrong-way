@@ -28,7 +28,9 @@ request to this one through a service binding (`WRONG_WAY`). `server.js` bundles
 - **Race a friend:** a Durable Object per room (`WrongWayRoom`, binding `WW_ROOM`) relays each phone's car to the
   other. Both phones run the same traffic from a shared seed, so only positions travel. The room is `main`;
   `#room=<name>` on the link picks another.
-- **Run log:** off by default; Settings > Send run stats turns it on per phone. Each run's summary (no name, no
+- **Run log:** on by default since release 9 (the password page says so; phones that had the game were switched on
+  once); Settings > Send run stats turns it off. Each run carries its release, the phone's run count (`runNo`, no id)
+  and the safe grain's numbers (`grain`: share of the run on the line, trusted share, tests passed, saves). Each run's summary (no name, no
   device id) goes to Workers KV `paulbordjadze-com-wrong-way` (binding `WW_KV`) as `run:<time>`, kept 400 days.
   Read it signed in at `/wrong-way/runs` (latest 300, JSON).
 - **Home screen:** `manifest.webmanifest` and `icons/` (The Sign, drawn in `icons/sign.svg`) are served without the
