@@ -115,7 +115,8 @@ export async function wrongWay(request, env, url, { notFound }) {
   if (rest === 'lab' && !lab && method === 'GET') return new Response(await labPage(env, await token(env)), { headers: { ...HTML, 'cache-control': 'no-store' } });
   if (method !== 'GET' && method !== 'HEAD') return new Response(null, { status: 405 });
   if (rest === '' || rest === 'index.html') {
-    const page = labelled(lab, INDEX).replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
+    // The real game's home screen links to the lab (inside a home-screen app too); a preview's doesn't.
+    const page = labelled(lab, INDEX).replace('<!--lab-link-->', lab ? '' : '<a class="btn small" href="lab" style="text-decoration:none;color:inherit">Lab</a>').replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
     return new Response(method === 'HEAD' ? null : page, { headers: HTML });
   }
   if (Object.hasOwn(FILES, rest)) {
@@ -236,6 +237,7 @@ body > ul { padding-left: 0; border: 0; } li { margin: 10px 0; } small { display
 a { color: #3d9bff; font-weight: 700; } .gone { color: #8a8f9c; text-decoration: line-through; } .gone small { text-decoration: none; }
 .note { color: #ff8a1a; } footer { margin-top: 32px; color: #8a8f9c; font-size: 12px; } footer p { margin: 6px 0; }
 </style></head><body>
+<p style="margin:0 0 14px"><a href="./">&larr; Back to the game</a></p>
 <h1>The lab</h1><small>Every idea/ branch, under the idea it belongs to.</small>
 ${problem ? `<p class="note">${problem}</p>` : ''}
 <ul>${roots}</ul>
