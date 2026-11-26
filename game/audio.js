@@ -13,13 +13,13 @@
 // flicker and dust. Nothing here is the only way to learn anything.
 
 let ac = null, master = null, film = null, noiseBuf = null, eng = null, mus = null, bed = null, on = true, lastWhoosh = 0;
-let wowPhase = 0;
+let wowPhase = 0, duck = 1, slp = null;
 
 export const audio = {
   get on() { return on; },
   set on(v) { on = v; if (ac) (v ? ac.resume() : ac.suspend()).catch(() => {}); if (v) start(); },
   start,
-  engine, music, sfx, tick,
+  engine, music, sfx, tick, sleep,
 };
 
 function start() {
@@ -98,7 +98,7 @@ function engine(speed, running, calm) {
   eng.a.frequency.setTargetAtTime(f, t, 0.08); eng.b.frequency.setTargetAtTime(f * 0.5, t, 0.08);
   eng.lp.frequency.setTargetAtTime((260 + speed * 0.9) * (1 - 0.5 * calm), t, 0.1);
   eng.g.gain.setTargetAtTime(running ? 0.05 * (1 - 0.5 * calm) : 0, t, 0.15);
-  master.gain.setTargetAtTime(0.6 * (1 - 0.3 * calm), t, 0.3);
+  master.gain.setTargetAtTime(0.6 * (1 - 0.3 * calm) * duck, t, 0.3);
 }
 
 // ---- the music: a small sequencer, sixteen steps a bar ----
@@ -225,5 +225,64 @@ function sfx(name, x = 0, n = 0) {
     case 'mood:warming': chordNow.forEach((f, i) => tone(f * 4, f * 4, 0.6, 0.025, 'sine', 0, i * 0.05)); break; // a chime
     case 'mood:laughing': [0, 0.1, 0.2, 0.3].forEach((d) => tone(700, 600, 0.07, 0.04, 'square', 0, d)); break;
     default: if (name.startsWith('mood:')) tone(chordNow[1] * 2, chordNow[1] * 2, 0.4, 0.03, 'triangle');
+  }
+}
+
+// ---- Sleep (idea/sleep): the game's own sound sinks away under a low drone and slow surf you breathe with ----
+// level 0..1 is how present the sleep layer is; p 0..1 how far the wind-down is (the film sound ducks under it);
+// breath 0..1 follows the breathing guide on screen: the surf swells as you breathe in and falls as you breathe out.
+// It goes straight to the speakers, not through the optical track, so the low notes survive.
+function sleep({ level = 0, p = 0, breath = 0 } = {}) {
+  if (!ac || !on) return;
+  const t = now();
+  duck = 1 - 0.97 * Math.min(1, p * 1.6);
+  if (!slp) {
+    if (level <= 0) return;
+    const out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination);
+    // brown noise: the surf
+    const len = ac.sampleRate * 4, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    let last = 0; for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+    const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300; lp.Q.value = 0.4;
+    const sg = ac.createGain(); sg.gain.value = 0; src.connect(lp); lp.connect(sg); sg.connect(out); src.start();
+    // the drone: a low fifth, slightly detuned so it beats slowly
+    const dg = ac.createGain(); dg.gain.value = 0.0; dg.connect(out);
+    for (const [f, v, det] of [[55, 0.5, 0], [55, 0.35, 5], [82.41, 0.25, -3], [110, 0.08, 2]]) {
+      const o = ac.createOscillator(), og = ac.createGain(); o.type = 'sine'; o.frequency.value = f; o.detune.value = det; og.gain.value = v; o.connect(og); og.connect(dg); o.start();
+    }
+    // screwed (Paul: "very subtly influenced by DJ Screw... just swangin'"): the game's own chords slowed right down
+    // and pitched low, a soft thump at half time, and now and then a chop where the chord catches and repeats
+    const pg = ac.createGain(); pg.gain.value = 0; const plp = ac.createBiquadFilter(); plp.type = 'lowpass'; plp.frequency.value = 520; plp.Q.value = 2;
+    pg.connect(plp); plp.connect(out);
+    slp = { out, lp, sg, dg, pg, next: t + 1, beat: 0 };
+  }
+  screwTick(t);
+  slp.out.gain.setTargetAtTime(Math.max(0, Math.min(1, level)), t, 1.2);
+  slp.sg.gain.setTargetAtTime(0.05 + 0.32 * breath, t, 0.35);
+  slp.lp.frequency.setTargetAtTime(180 + 520 * breath, t, 0.4);
+  slp.dg.gain.setTargetAtTime(0.16 * (1 - 0.4 * p), t, 0.8);
+}
+
+const SCREW = [[110, 130.81, 164.81], [87.31, 110, 130.81], [130.81, 164.81, 196], [98, 123.47, 146.83]].map((c) => c.map((f) => f * 0.5 * 0.84)); // the chords, down an octave and screwed down ~3 semitones
+const BEAT = 60 / 58; // a slow, heavy beat
+function screwTick(t) {
+  slp.pg.gain.setTargetAtTime(0.55, t, 2);
+  while (slp.next < t + 0.3) {
+    const at = slp.next, b = slp.beat++, chord = SCREW[Math.floor(b / 4) % 4];
+    if (b % 2 === 0) { // the thump, lazy and low
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(70, at); o.frequency.exponentialRampToValueAtTime(38, at + 0.35);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.22, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.6);
+      o.connect(g); g.connect(slp.out); o.start(at); o.stop(at + 0.7);
+    }
+    if (b % 4 === 0) padChord(chord, at, BEAT * 4);
+    if (b % 4 === 3 && Math.random() < 0.3) { padChord(chord, at, BEAT * 0.45, 0.8); padChord(chord, at + BEAT * 0.5, BEAT * 0.45, 0.7); } // the chop
+    slp.next += BEAT;
+  }
+}
+function padChord(chord, at, dur, vol = 1) {
+  for (const f of chord) for (const det of [-7, 6]) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; o.detune.setValueAtTime(det, at); o.detune.linearRampToValueAtTime(det - 25, at + dur); // sagging, like a slowed tape
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.035 * vol, at + Math.min(0.4, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g); g.connect(slp.pg); o.start(at); o.stop(at + dur + 0.05);
   }
 }
