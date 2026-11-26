@@ -2,7 +2,7 @@
 // The world is H tall and W wide (main.js picks W from the screen; races use RACE_W so both phones match).
 
 // Bump RELEASE with each change you ship; the home screen shows it next to the build's hash.
-export const RELEASE = 3;
+export const RELEASE = 4;
 
 export const T = {
   H: 860,
