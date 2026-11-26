@@ -11,7 +11,19 @@ export function draw(context, state, effects) {
   if (fx.shake > 0) ctx.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake);
   ctx.fillStyle = '#07080c'; ctx.fillRect(-40, -40, s.W + 80, s.H + 80);
   const st = s.style ?? 0.3; // the road warms when you drive mean and cools when you drive kind
-  ctx.fillStyle = `rgb(${Math.round(14 + 34 * st)},${Math.round(26 - 10 * st)},${Math.round(42 - 24 * st)})`; ctx.fillRect(r.x, -40, r.w, s.H + 80);
+  let road = [14 + 34 * st, 26 - 10 * st, 42 - 24 * st];
+  const tw = /^(red|gold|ash)-([\d.]+)$/.exec((s.words && s.words.tint) || ''); // the road's tint word
+  if (tw) { const to = { red: [74, 12, 18], gold: [66, 50, 16], ash: [40, 40, 40] }[tw[1]], k = Math.min(1, +tw[2]) * 0.8; road = road.map((v, i) => v + (to[i] - v) * k); }
+  ctx.fillStyle = `rgb(${road.map(Math.round).join(',')})`; ctx.fillRect(r.x, -40, r.w, s.H + 80);
+  if (s.closed) { // the squeeze: coned-off lanes at both edges
+    const cw = s.closed * r.lane;
+    for (const x0 of [r.x, r.x + r.w - cw]) {
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x0, -40, cw, s.H + 80);
+      ctx.fillStyle = '#ff7a1a';
+      const cx = x0 === r.x ? x0 + cw - 6 : x0 + 6;
+      for (let y = -60 + (fx.dash * 2) % 60; y < s.H; y += 60) { ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx - 5, y + 12); ctx.lineTo(cx + 5, y + 12); ctx.fill(); }
+    }
+  }
 
   // lane dashes scroll with the road
   fx.dash = (fx.dash + s.speed * fx.dt) % 60;
@@ -127,6 +139,9 @@ function drawCar(c) {
 // Temper (idea/temper): headlights are the car's face. Angry: slanted, narrowed, hot, flashing high beams and
 // honk lines. Calm: round soft lights and slow hazards, the polite kind of driver.
 function face(c) {
+  if (s.words && s.words.greeting && s.t < 3 && Math.floor(s.t * 3) % 2 === 0) { // a wave hello: every car's hazards at once
+    ctx.fillStyle = 'rgba(255,176,0,.95)'; ctx.fillRect(c.x - 2, c.y + 2, 5, 5); ctx.fillRect(c.x + c.w - 3, c.y + 2, 5, 5); ctx.fillRect(c.x - 2, c.y + c.h - 8, 5, 5); ctx.fillRect(c.x + c.w - 3, c.y + c.h - 8, 5, 5);
+  }
   const t = c.temper ?? 0.5, ang = Math.max(0, (t - 0.5) * 2), calm = Math.max(0, (0.5 - t) * 2);
   const y = c.y + c.h - 5, lw = c.w * 0.32, cx = c.x + c.w / 2;
   if (ang > 0.15 || c.honk > 0) { // high beams flicker when it's mad or honking

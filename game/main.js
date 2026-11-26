@@ -7,6 +7,7 @@ import { makeVoice, voiceTick, END, RACE_END } from './voice.js';
 import * as profile from './profile.js';
 import { joinRoom, logRun } from './net.js';
 import { TO_WICKED, TO_PAUL } from './trash-talk.js';
+import { beatFor, nudge } from './road-language.js';
 
 const DT = 1 / 120;
 // A lab build (an idea/ branch's preview) logs every run in detail to its own log, on by default (README › The lab).
@@ -91,6 +92,13 @@ function engagingSpeed() {
   return best === null ? null : Math.max(T.START_SPEED, best - 30);
 }
 
+// ---- The relationship with the road (idea/road-speaks): one number, -1 hates you .. +1 loves you ----
+function relNow() {
+  const o = LAB && /rel=(-?[\d.]+)/.exec(location.hash); // lab only: #rel=-0.8 tries a beat
+  return o ? Math.max(-1, Math.min(1, +o[1])) : ((P.road ||= { rel: 0 }).rel);
+}
+function roadBeat() { return beatFor(relNow()); }
+
 function startRun(m, seed = (Math.random() * 2 ** 31) | 0, side = 0) {
   mode = m;
   const retry = eng.endedAt ? (Date.now() - eng.endedAt) / 1000 : null, how = eng.ended;
@@ -98,7 +106,7 @@ function startRun(m, seed = (Math.random() * 2 ** 31) | 0, side = 0) {
   eng.endedAt = 0; engNext = 0;
   const race = m !== 'endless';
   fit(race ? T.RACE_W : soloW());
-  run = newRun({ mode: m, W: view.W, seed, startSpeed: m === 'endless' ? engagingSpeed() : null, side, dial: P.dial, cross: P.settings.cross, rageWon: P.rageWon, best: P.best });
+  run = newRun({ mode: m, W: view.W, seed, road: m === 'endless' ? roadBeat().road : null, startSpeed: m === 'endless' ? engagingSpeed() : null, side, dial: P.dial, cross: P.settings.cross, rageWon: P.rageWon, best: P.best });
   if (m === 'online') run.ghost = { x: null, y: run.me.y + run.me.h, w: run.me.w, h: run.me.h, prog: 0, stall: 0, tilt: 0 };
   demo = null; target = run.me.x; fx.parts.length = fx.rings.length = 0;
   voice = makeVoice(P, m, Date.now() - lastDeath < 10e3);
@@ -207,6 +215,11 @@ function labLog(sum, how = 'ended') {
 
 // ---- Run over ----
 function endRun() {
+  if (mode === 'endless') {
+    const sm = summary(run), before = (P.road ||= { rel: 0 }).rel;
+    P.road.rel = nudge(before, { style: sm.styleAvg, closeCalls: sm.closeCalls, seconds: sm.seconds, wrongShare: sm.wrongShare });
+    if (book) book.events.push({ t: Math.round(run.t), type: 'relationship', before: Math.round(before * 100) / 100, after: Math.round(P.road.rel * 100) / 100, beat: roadBeat().at });
+  }
   eng.endedAt = Date.now(); eng.ended = run.cause ? 'crash' : 'quit';
   const s = run, sum = summary(s);
   lastDeath = Date.now();
@@ -357,7 +370,7 @@ function frame(now) {
   const live = !!run && screen === 'play' && !run.over && countdown <= 0 && !paused;
   if (s) {
     audio.engine(s.speed, live, s.calm);
-    audio.music({ heat: s.heat, calm: s.calm, running: live, rage: s.rage && s.rage.phase !== 'calm' ? s.rage.phase : null });
+    audio.music({ heat: s.heat, calm: s.calm, running: live && !(s.words && s.words.silence && s.t < s.words.silence), rage: s.rage && s.rage.phase !== 'calm' ? s.rage.phase : null });
     if (live) for (const c of s.cars) if (!c.whooshed && !c.flung && c.y > s.me.y) { c.whooshed = true; audio.sfx('whoosh', panX(c.x + c.w / 2)); }
   }
   // draw

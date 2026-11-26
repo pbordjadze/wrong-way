@@ -29,7 +29,7 @@ function racer(id, s, x) {
 }
 
 // mode: 'endless' | 'cpu' | 'online'. dial and rageWon come from the player's profile (Endless only).
-export function newRun({ mode, W, seed, startSpeed = null, dial = 1, cross = T.CROSS, rageWon = 0, best = 0, skill = 'good', side = 0 }) {
+export function newRun({ mode, W, seed, road = null, startSpeed = null, dial = 1, cross = T.CROSS, rageWon = 0, best = 0, skill = 'good', side = 0 }) {
   const race = mode !== 'endless';
   const r = makeRoad(W);
   const s = {
@@ -47,6 +47,9 @@ export function newRun({ mode, W, seed, startSpeed = null, dial = 1, cross = T.C
   };
   // two-way road (idea/temper): a yellow line down the middle; your side is left or right, nothing says which
   if (!race) s.mySide = s.rng() < 0.5 ? 'left' : 'right';
+  // the road's words this run (idea/road-speaks, game/road-language.js); {} in races and on main
+  s.words = race || !road ? {} : road;
+  s.closed = Math.min(Math.floor((r.lanes - 3) / 2), Math.round((s.words.squeeze || 0) * 2)); // coned-off lanes each side
   if (!race && startSpeed) s.speed = clamp(startSpeed, T.START_SPEED, 700);
   s.me = racer('me', s, r.x + r.w * (race ? (side ? 0.65 : 0.35) : 0.5));
   if (mode === 'cpu') {
@@ -131,10 +134,12 @@ function spawnRow(s) {
     return;
   }
   if (s.nextOpen === null) s.nextOpen = Math.floor(s.rng() * L);
-  const open = Math.min(L - 1, s.nextOpen);
+  const open = clamp(Math.min(L - 1, s.nextOpen), s.closed || 0, L - 1 - (s.closed || 0));
   s.nextOpen = Math.floor(s.rng() * L);
   const fill = Math.min((T.FILL_MIN + ((s.speed - T.START_SPEED) / (T.MAX_SPEED - T.START_SPEED)) * (T.FILL_MAX - T.FILL_MIN)) * s.dial, T.FILL_CAP);
   const skip = new Set([open]);
+  for (let i = 0; i < (s.closed || 0); i++) { skip.add(i); skip.add(L - 1 - i); }
+  if (s.words.breathing && s.rng() < s.words.breathing) { const n = open + (open > L / 2 ? -1 : 1); if (n >= 0 && n < L) skip.add(n); } // room to breathe
   const busy = 0.75 + 0.6 * s.style; // aggressive driving: crazy traffic; defensive: a quiet road
   // Endless: now and then a slow amber car going your way, never more than two at once
   if (!s.race && s.met.has('amber') && s.rng() < 0.13 && s.cars.filter((c) => c.kind === 'amber' && c.y < s.me.y).length < 2) {
@@ -231,7 +236,8 @@ function behave(s, c, dt) {
   }
   c.honk = Math.max(0, c.honk - dt);
   c.tOff = Math.max(-0.5, c.tOff - dt * 0.05); // a honk's grudge fades
-  c.temper = clamp(s.style + c.tOff, 0, 1);
+  c.temper = clamp(s.style + c.tOff + ((s.words.frown || 0) - (s.words.smile || 0)) * 0.6, 0, 1);
+  if (s.words.honk && ahead && c.y > s.H * 0.15 && c.honk <= 0 && c.r() < s.words.honk * dt * 0.6) { c.honk = 0.7; emit(s, 'npcHonk', { x: c.x + c.w / 2 }); }
   c.x = clamp(c.x, r.x + 2, r.x + r.w - c.w - 2);
 }
 // Solid traffic: cars never run into each other (Paul, playing Temper: "NPC cars just shouldn't ever collide").
@@ -297,7 +303,8 @@ function box(v) {
 function drive(s, v, targetX, dt) {
   const { r } = s, max = (r.w / s.cross) * dt, ox = v.x;
   v.x += clamp(targetX - v.x, -max, max);
-  v.x = clamp(v.x, r.x + v.w / 2 + 2, r.x + r.w - v.w / 2 - 2);
+  const cl = (s.closed || 0) * r.lane;
+  v.x = clamp(v.x, r.x + cl + v.w / 2 + 2, r.x + r.w - cl - v.w / 2 - 2);
   v.tilt += (clamp(((v.x - ox) / dt) * 0.0007, -0.5, 0.5) - v.tilt) * (1 - Math.exp(-14 * dt));
   if (s.race && v.yTarget !== undefined) v.y += (v.yTarget - v.y) * (1 - Math.exp(-4 * dt));
   if (!s.race) placeRacers(s);
@@ -416,6 +423,8 @@ function readThumb(s, x, dt) {
   R.tensionSum += R.tension * dt; R.n += dt;
   // style drifts toward how you're steering: fast, twitchy thumbs read aggressive; smooth ones defensive
   const half = s.r.x + Math.floor(s.r.lanes / 2) * s.r.lane, wrong = s.mySide && ((s.mySide === 'left') !== (x < half));
+  if (wrong) s.wrongT = (s.wrongT || 0) + dt;
+  s.styleSum = (s.styleSum || 0) + s.style * dt;
   const want = clamp(0.1 + Math.abs(R.vel) * 0.35 + R.revRate * 0.08 + (wrong ? 0.3 : 0), 0, 1); // the wrong side reads as aggressive
   s.style += (want - s.style) * (1 - Math.exp(-dt / 3));
 }
@@ -442,7 +451,7 @@ function rageTick(s, dt) {
   const R = s.rage, G = T.RAGE, me = s.me, { r } = s;
   R.fx += ((R.phase === 'calm' ? 0 : 1) - R.fx) * (1 - Math.exp(-(R.phase === 'calm' ? 1.2 : 3) * dt));
   if (R.phase === 'calm') {
-    R.anger += s.dial * (G.tick + G.heat * s.heat) * (s.t - Math.max(0, me.lastHit) > 12 ? G.cleanBoost : 1) * dt;
+    R.anger += (s.words.temper ?? 1) * s.dial * (G.tick + G.heat * s.heat) * (s.t - Math.max(0, me.lastHit) > 12 ? G.cleanBoost : 1) * dt;
     if (R.anger >= 1 && s.t - R.lastEnd > G.firstS && s.t > G.firstS && s.dist > G.firstM && !(me.dozer > 0)) {
       R.phase = 'windup'; R.at = s.t; R.anger = 0; R.attacks++;
       for (const c of s.cars) if (c.kind === 'amber') { c.cruise = 3; c.plan = null; } // the slow ones get out of the way, fast
@@ -569,9 +578,9 @@ export function step(s, dt, input) {
   s.dist += (s.speed * dt) / T.PX_PER_M;
 
   if (s.t >= s.nextPickupT) {
-    const [a, b] = T.PICKUP_S[s.race ? 'race' : 'endless'];
-    s.nextPickupT = s.t + a + s.rng() * (b - a);
-    s.pickupDue = true;
+    const [a, b] = T.PICKUP_S[s.race ? 'race' : 'endless'], gifts = s.words.gifts ?? 1;
+    s.nextPickupT = s.t + (a + s.rng() * (b - a)) / Math.max(0.05, gifts);
+    s.pickupDue = gifts > 0;
   }
   s.rowAcc += s.speed * dt;
   while (s.rowAcc >= T.ROW_GAP) { s.rowAcc -= T.ROW_GAP; spawnRow(s); }
@@ -642,6 +651,6 @@ export function summary(s) {
     tension: Math.round((R.n ? R.tensionSum / R.n : 0) * 100) / 100, panic: R.panic,
     dial: Math.round(s.dial * 100) / 100,
     rage: s.rage ? { attacks: s.rage.attacks, survived: s.rage.n, kind: s.rage.kind } : null,
-    winner: s.winner,
+    winner: s.winner, styleAvg: s.t ? Math.round((s.styleSum || 0) / s.t * 100) / 100 : 0, wrongShare: s.t ? Math.round((s.wrongT || 0) / s.t * 100) / 100 : 0,
   };
 }
