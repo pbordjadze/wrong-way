@@ -1,0 +1,36 @@
+# Wrong Way's Worker. Every push to main deploys it (Workers Builds); every other branch gets a Preview, and an
+# idea/ branch's Preview serves the game (README › The lab). paulbordjadze.com/wrong-way reaches it through a
+# service binding in the site's Worker, so this Worker has no route and no workers.dev address of its own.
+# Secrets (never here): WW_PASSWORD, WW_CF_TOKEN; Previews get WW_PASSWORD from the preview base config.
+name = "wrong-way"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = false
+preview_urls = true
+
+[[rules]]
+type = "Text"
+globs = ["*.html"]
+fallthrough = true
+
+# Race rooms: one Durable Object per room. Each Preview gets its own namespace.
+[[durable_objects.bindings]]
+name = "WW_ROOM"
+class_name = "WrongWayRoom"
+
+[[migrations]]
+tag = "rooms"
+new_sqlite_classes = ["WrongWayRoom"]
+
+# The run log. Previews write to a namespace of their own, apart from main's.
+[[kv_namespaces]]
+binding = "WW_KV"
+id = "3119ab7602de4ada921385253c2e741e"
+
+[[previews.durable_objects.bindings]]
+name = "WW_ROOM"
+class_name = "WrongWayRoom"
+
+[[previews.kv_namespaces]]
+binding = "WW_KV"
+id = "cf17cd547a86404f8c4c1ef0aefd353c"

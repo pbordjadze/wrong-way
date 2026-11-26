@@ -1,6 +1,5 @@
-// Wrong Way at /wrong-way/, behind one shared password (Paul, 2026-11-25). terra.js hands it every request under
-// that path. The password is the Worker secret WW_PASSWORD (never in the repo); until it is set, the path is the
-// site's 404. Signing in sets a cookie that is an HMAC of a fixed string under the password, so changing the
+// Wrong Way at /wrong-way/, behind one shared password (Paul, 2026-11-25). worker.js hands it every request under
+// that path. The password is the Worker secret WW_PASSWORD (never in the repo); until it is set, the path is a 404. Signing in sets a cookie that is an HMAC of a fixed string under the password, so changing the
 // password signs everyone out. It lasts 400 days, so a phone signs in once.
 //
 // Behind the password: the game's files (bundled into the Worker), the race rooms (one Durable Object per room,
@@ -52,10 +51,10 @@ async function version() {
   return built;
 }
 // Which copy of the game this is: '' on paulbordjadze.com, the branch's slug on an idea/ branch's preview
-// (idea/ghost-run is served at idea-ghost-run-paulbordjadze-com.<account>.workers.dev), null on any other preview,
+// (idea/ghost-run is served at idea-ghost-run-wrong-way.<account>.workers.dev), null on any other preview,
 // which serves no game. WW_TEST_HOST stands in for the address in local tests.
-const ACCOUNT = '9345a762807b6a886381e46d5788eada', WORKER = 'paulbordjadze-com';
-const PREVIEW_HOST = '-paulbordjadze-com.paul-bordjadze.workers.dev';
+const ACCOUNT = '9345a762807b6a886381e46d5788eada', WORKER = 'wrong-way';
+const PREVIEW_HOST = '-wrong-way.paul-bordjadze.workers.dev';
 function labOf(url, env) {
   const host = env.WW_TEST_HOST || url.hostname;
   if (!host.endsWith('.workers.dev')) return '';
@@ -116,7 +115,8 @@ export async function wrongWay(request, env, url, { notFound }) {
   if (rest === 'lab' && !lab && method === 'GET') return new Response(await labPage(env, await token(env)), { headers: { ...HTML, 'cache-control': 'no-store' } });
   if (method !== 'GET' && method !== 'HEAD') return new Response(null, { status: 405 });
   if (rest === '' || rest === 'index.html') {
-    const page = labelled(lab, INDEX).replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
+    // The real game's home screen links to the lab (inside a home-screen app too); a preview's doesn't.
+    const page = labelled(lab, INDEX).replace('<!--lab-link-->', lab ? '' : '<a class="btn small" href="lab" style="text-decoration:none;color:inherit">Lab</a>').replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
     return new Response(method === 'HEAD' ? null : page, { headers: HTML });
   }
   if (Object.hasOwn(FILES, rest)) {
@@ -237,12 +237,13 @@ body > ul { padding-left: 0; border: 0; } li { margin: 10px 0; } small { display
 a { color: #3d9bff; font-weight: 700; } .gone { color: #8a8f9c; text-decoration: line-through; } .gone small { text-decoration: none; }
 .note { color: #ff8a1a; } footer { margin-top: 32px; color: #8a8f9c; font-size: 12px; } footer p { margin: 6px 0; }
 </style></head><body>
+<p style="margin:0 0 14px"><a href="./">&larr; Back to the game</a></p>
 <h1>The lab</h1><small>Every idea/ branch, under the idea it belongs to.</small>
 ${problem ? `<p class="note">${problem}</p>` : ''}
 <ul>${roots}</ul>
-${unsorted ? `<h2 style="font-size:16px;margin-top:28px">Unsorted</h2><small>Live idea/ branches that wrong-way/lab/tree.js doesn't place yet.</small><ul class="branches">${unsorted}</ul>` : ''}
+${unsorted ? `<h2 style="font-size:16px;margin-top:28px">Unsorted</h2><small>Live idea/ branches that lab/tree.js doesn't place yet.</small><ul class="branches">${unsorted}</ul>` : ''}
 <footer><p>Start an idea: a branch named idea/&lt;something&gt;. Its preview shows up here a minute or two after it's pushed.</p>
-<p>Prune: delete the branch, and its preview goes with it. Arrange the tree: edit wrong-way/lab/tree.js on main.</p></footer>
+<p>Prune: delete the branch, and its preview goes with it. Arrange the tree: edit lab/tree.js on main.</p></footer>
 </body></html>`;
 }
 
