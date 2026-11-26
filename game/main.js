@@ -84,6 +84,7 @@ function startRun(m, seed = (Math.random() * 2 ** 31) | 0, side = 0) {
 
 // ---- Captions: one at a time, never cut off ----
 function say(text) {
+  return false; // idea/temper: no captions at all; the cars do the talking
   if (!text || performance.now() < cap.until) return false;
   const el = $('say'); el.textContent = text; el.classList.add('on');
   cap.until = performance.now() + (1.8 + text.length * 0.05) * 1000;
@@ -190,7 +191,7 @@ function endRun() {
     line = mode === 'cpu' ? RACE_END[won ? 'cpuLose' : 'cpuWin'] : trashLine(won ? 'win' : 'lose') || RACE_END[won ? 'win' : 'lose'];
     note = `by ${margin} m`;
   }
-  $('end-big').innerHTML = big; $('end-line').textContent = line; $('end-note').textContent = note;
+  $('end-big').innerHTML = big; $('end-line').textContent = ''; $('end-note').textContent = ''; // idea/temper: no words, just the distance
   $('end-again').textContent = mode === 'online' ? 'Back to the room' : 'Again';
   endAt = performance.now();
   show('end');
