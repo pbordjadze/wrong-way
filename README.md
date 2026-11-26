@@ -50,6 +50,12 @@ LAB tag naming its branch, its own race rooms and its own run log (KV `paulbordj
   `idea/` branches it doesn't place show as Unsorted; listed ones that are gone show struck through.
 - **Live previews** come from the Cloudflare API, read with the Worker secret `WW_CF_TOKEN` (an account token that
   can only read Workers). Without it the page still draws the tree and says why.
+- **Lab run log:** a lab build logs every run, ended or quit, whatever its Send run stats setting: the summary plus
+  `extra` (what the idea adds), `events` (close calls, crashes, new kinds, rage, pickups, forks...), `samples` (every
+  2 s: time, metres, speed, mood, x, tension, style, dial) and `trace` (seed, settings and every change of the thumb's
+  target), which `node test/replay.mjs run.json` replays in the rules. Anonymous like main's. Read it signed in at the
+  preview's `/wrong-way/runs`, or straight from the KV namespace (keys `run:idea-<name>:<time>`) with the Cloudflare
+  connector or `npx wrangler kv key list --namespace-id cf17cd547a86404f8c4c1ef0aefd353c --prefix run:idea-`.
 - **Previews' password** is the preview base config's secret `WW_PASSWORD` (`npx wrangler preview base-config secret
   put WW_PASSWORD`). It reaches new previews only; change an existing one with `npx wrangler preview secret put`.
 
