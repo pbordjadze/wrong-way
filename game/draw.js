@@ -106,6 +106,7 @@ export function draw(context, state, effects) {
     ctx.globalAlpha = 1;
   }
   SC.coins(ctx, s);
+  SC.grainTrail(ctx, s); // idea/safe-grain
   for (const p of s.pickups) if (p.kind !== 'coin') drawPickup(p);
   for (const c of s.cars) drawCar(c);
   for (const sh of s.shells) { ctx.fillStyle = C.danger; ctx.beginPath(); ctx.arc(sh.x, sh.y, 5, 0, 7); ctx.fill(); ctx.strokeStyle = C.reflector; ctx.lineWidth = 1.5; ctx.stroke(); }

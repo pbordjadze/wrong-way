@@ -294,6 +294,7 @@ function handle(s) {
       case 'act': audio.sfx(e.what); break;
       case 'feinted': audio.sfx('feinted'); break;
       case 'npcHonk': { const n = performance.now(); if (n - (fx.honkAt || 0) > 120) { fx.honkAt = n; audio.sfx('npcHonk', panX(e.x)); } break; }
+      case 'grainCaught': fx.flash = Math.max(fx.flash, 0.18); fx.shake = Math.max(fx.shake, 3); audio.sfx('mood:smug'); break; // the road saw you reading it: a blink and a smirk, then the grain goes out
       case 'learn': P.known = [...new Set([...(P.known || []), e.what])]; profile.save(P); break; // met once, on a quiet road
       case 'hushEnd': fx.shake = Math.max(fx.shake, 5); fx.honkAt = performance.now(); audio.sfx('hushEnd'); break;
       case 'bluff': fx.rings.push({ x: s.me.x, y: s.me.y, color: '#a46bff', size: 2.5, t: 0 }); break;

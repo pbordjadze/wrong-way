@@ -3,6 +3,8 @@
 // see the same road; nothing a player does feeds back into those generators.
 import { T, KINDS, POWERUP_POOL } from './config.js';
 import { MOODS } from './road-language.js';
+import { grainTick, grainSummary, inGrain } from './grain.js';
+
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -311,12 +313,14 @@ function behave(s, c, dt) {
 // Would car c at x touch another car (within `ylen` of its length, above or below)?
 function blocked(s, c, x, ylen = 1.15) {
   if (s.race) return false; // races: as on main, cars pass through each other (which cars are flung differs per phone)
+  if (inGrain(s, c, x)) return true; // idea/safe-grain: the road keeps its promise, no car steps into the grain's line
   return s.cars.some((k) => k !== c && !k.flung && k.x < x + c.w && k.x + k.w > x && Math.abs((k.y + k.h / 2) - (c.y + c.h / 2)) < (c.h + k.h) / 2 * ylen);
 }
 function laneFree(s, c, lane) {
   const L = s.r.lanes, half = Math.floor(L / 2);
   if (lane < 0 || lane >= L) return false;
   if (s.mySide && (lane < half) !== (c.lane < half)) return false; // nobody crosses the yellow line
+  if (!s.race && inGrain(s, c, s.r.x + s.r.lane * (lane + 0.5) - c.w / 2)) return false; // idea/safe-grain: not into the grain's line
   return !s.cars.some((k) => k !== c && !k.flung && Math.abs(k.x + k.w / 2 - (s.r.x + s.r.lane * (lane + 0.5))) < s.r.lane * 0.8 && Math.abs(k.y - c.y) < c.h * 2.4);
 }
 function moveOver(s, c) {
@@ -711,7 +715,8 @@ export function step(s, dt, input) {
   // you
   const me = s.me;
   let tx = input && typeof input.x === 'number' ? input.x : me.x;
-  if (input && input.bot) { me.bot ||= { skill: input.bot, aim: me.x, next: 0 }; tx = botTarget(s, me, dt); }
+  if (input && input.bot === 'grain') tx = s.grain ? s.grain.x : me.x; // a test bot that only follows the grain
+  else if (input && input.bot) { me.bot ||= { skill: input.bot, aim: me.x, next: 0 }; tx = botTarget(s, me, dt); }
   readThumb(s, tx, dt);
   drive(s, me, tx, dt);
   if (s.race) raceBook(s, me, dt);
@@ -740,6 +745,7 @@ export function step(s, dt, input) {
   }
   moodTick(s, dt);
   if (s.rage) rageTick(s, dt);
+  if (!s.race) grainTick(s, dt); // idea/safe-grain: the line in the film grain that keeps you alive
   if (!s.race) { directorTick(s, dt); } // just-fun: no moods (the road flashed its beams at every close call) // the hot lanes are off (hotTick): Paul read the red chevrons as noise
 }
 
@@ -999,6 +1005,7 @@ export function summary(s) {
     tension: Math.round((R.n ? R.tensionSum / R.n : 0) * 100) / 100, panic: R.panic,
     dial: Math.round(s.dial * 100) / 100,
     rage: s.rage ? { attacks: s.rage.attacks, survived: s.rage.n, kind: s.rage.kind } : null,
+    grain: grainSummary(s), // idea/safe-grain: share of the run spent on the grain, and how often the road caught you
     winner: s.winner, styleAvg: s.t ? Math.round((s.styleSum || 0) / s.t * 100) / 100 : 0, wrongShare: s.t ? Math.round((s.wrongT || 0) / s.t * 100) / 100 : 0,
   };
 }

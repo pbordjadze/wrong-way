@@ -197,6 +197,7 @@ export function drawScratch(context, state, effects) {
   filmHotLanes(); filmSkids();
   if (s.hush) { ctx.fillStyle = `rgba(0,0,0,${(0.45 * Math.min(1, (s.t - s.hush.at) * 3)).toFixed(3)})`; ctx.fillRect(r.x, -40, r.w, s.H + 80); } // the road holds its breath
   filmCoins();
+  SC.grainTrail(ctx, s); // idea/safe-grain
   for (const p of s.pickups) if (p.kind !== 'coin') drawPickup(p);
   for (const c of s.cars) {
     if (c.kind === 'lorry') { ctx.save(); ctx.translate(c.x + c.w / 2, c.y + c.h / 2); ctx.rotate(c.spin || 0); ctx.translate(-(c.x + c.w / 2), -(c.y + c.h / 2)); filmLorry(c); ctx.restore(); }

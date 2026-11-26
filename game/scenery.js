@@ -318,3 +318,24 @@ export function chain(context, state) {
   for (let i = 0; i < Math.min(rings, 8); i++) { const x = me.x + (i - (Math.min(rings, 8) - 1) / 2) * 9; ctx.beginPath(); ctx.arc(x, cy - R * 1.1 - 20, 4, 0, 7); ctx.fill(); }
   ctx.restore();
 }
+
+// ---- idea/safe-grain: the line through the grain. For now plainly visible (a trail of bright specks up the road);
+// hiding it comes later. Specks sit on the road where you'd be at each moment of the plan, and boil at 12 fps like
+// the rest of the grain. ----
+export function grainTrail(context, state, a = 0.7) {
+  ctx = context; s = state;
+  const g = s.grain; if (s.race || !g || g.dark > 0 || g.pts.length < 2) return;
+  const me = s.me, ff = Math.floor(performance.now() / 1000 * 12);
+  const pts = [{ x: g.x, y: me.y }, ...g.pts.map((p) => ({ x: p.x, y: me.y - s.speed * (p.t - s.t) }))].filter((p) => p.y <= me.y + 1);
+  ctx.save(); ctx.fillStyle = C.reflector;
+  for (let i = 1; i < pts.length; i++) {
+    const p0 = pts[i - 1], p1 = pts[i], len = Math.hypot(p1.x - p0.x, p1.y - p0.y), n = Math.max(1, Math.floor(len / 13));
+    for (let j = 0; j < n; j++) {
+      const t = j / n, h = hash(i * 31 + j * 7 + ff * 13), x = p0.x + (p1.x - p0.x) * t + (h - 0.5) * 3, y = p0.y + (p1.y - p0.y) * t + (hash(h * 99) - 0.5) * 4;
+      if (y < -10) continue;
+      ctx.globalAlpha = a * (0.55 + 0.45 * h) * Math.min(1, (y + 10) / 120);
+      ctx.beginPath(); ctx.arc(x, y, 1 + h * 0.9, 0, 7); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
