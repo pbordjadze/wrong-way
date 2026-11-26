@@ -22,6 +22,8 @@ import TRASH from './game/trash-talk.js' with { type: 'text' };
 import MAIN from './game/main.js' with { type: 'text' };
 import ROADLANG from './game/road-language.js' with { type: 'text' };
 import LOOKSCRATCH from './game/look-scratch.js' with { type: 'text' };
+import PALETTE from './game/palette.js' with { type: 'text' };
+import SCENERY from './game/scenery.js' with { type: 'text' };
 import MANIFEST from './manifest.webmanifest' with { type: 'text' };
 import ICON180 from './icons/icon-180.png' with { type: 'bytes' };
 import ICON192 from './icons/icon-192.png' with { type: 'bytes' };
@@ -32,6 +34,8 @@ const BASE = '/wrong-way/';
 const FILES = {
   'game/config.js': CONFIG, 'game/sim.js': SIM, 'game/draw.js': DRAW, 'game/audio.js': AUDIO, 'game/voice.js': VOICE,
   'game/profile.js': PROFILE, 'game/net.js': NET, 'game/trash-talk.js': TRASH, 'game/main.js': MAIN, 'game/road-language.js': ROADLANG, 'game/look-scratch.js': LOOKSCRATCH,
+  'game/profile.js': PROFILE, 'game/net.js': NET, 'game/trash-talk.js': TRASH, 'game/main.js': MAIN, 'game/road-language.js': ROADLANG,
+  'game/palette.js': PALETTE, 'game/scenery.js': SCENERY,
 };
 const PRIVATE = { 'cache-control': 'private, no-cache', 'x-robots-tag': 'noindex, nofollow' };
 const HTML = { 'content-type': 'text/html; charset=utf-8', ...PRIVATE };

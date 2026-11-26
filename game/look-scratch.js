@@ -6,6 +6,7 @@
 // The rules it keeps from the design language: the leader is black in every mood; only four things are dyed in
 // light (you blue, rival orange, danger red, gifts gold); traffic is scratched white with matte dye; each car keeps
 // its outline inside its hitbox; every tell (blinker, brake, lean, windup) is still there, bigger than 6 points.
+import * as SC from './scenery.js'; // one road's threats, coins and hot lanes (drawn plainly until the film look scratches them)
 import { T } from './config.js';
 import { progressOf } from './sim.js';
 import { MOODS } from './road-language.js';
@@ -186,8 +187,15 @@ export function drawScratch(context, state, effects) {
     ctx.globalAlpha = 1;
   }
 
-  for (const p of s.pickups) drawPickup(p);
-  for (const c of s.cars) drawCar(c, M);
+  SC.hotLanes(ctx, s); SC.skidMarks(ctx, s);
+  if (s.hush) { ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(r.x, -40, r.w, s.H + 80); }
+  SC.coins(ctx, s);
+  for (const p of s.pickups) if (p.kind !== 'coin') drawPickup(p);
+  for (const c of s.cars) {
+    if (c.kind === 'lorry') { ctx.save(); ctx.translate(c.x + c.w / 2, c.y + c.h / 2); ctx.rotate(c.spin || 0); ctx.translate(-(c.x + c.w / 2), -(c.y + c.h / 2)); SC.lorry(ctx, s, c); ctx.restore(); }
+    else if (!(c.special && !c.flung && SC.special(ctx, s, c))) drawCar(c, M);
+  }
+  SC.glare(ctx, s);
   for (const sh of s.shells) { seedFor(Math.round(sh.x * 3)); ctx.fillStyle = DANGER; ctx.beginPath(); ctx.arc(sh.x, sh.y, 5, 0, 7); ctx.fill(); scrRing(ctx, sh.x, sh.y, 6, 1.4); }
   for (const m of s.missiles) { seedFor(Math.round(m.x * 3)); scr(ctx, m.x, m.y - 9, m.x, m.y + 5, 3, 1, YOU); scr(ctx, m.x, m.y - 8, m.x, m.y + 4, 1.2, 1); }
 

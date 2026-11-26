@@ -65,20 +65,23 @@ export const T = {
 };
 
 export const KINDS = {
-  slate:  { color: '#5b6573' },          // drives straight
-  amber:  { color: '#e0913a' },          // goes your way slowly; brakes or drifts (tells: brake-light flicker, wheels turn)
-  teal:   { color: '#2fb59a' },          // weaves
-  yellow: { color: '#ffd23a' },          // blinks, then changes lane
+  slate:  { color: '#6b7686' },          // drives straight
+  amber:  { color: '#b7a07c' },          // goes your way slowly; brakes or drifts (tells: brake-light flicker, wheels turn)
+  teal:   { color: '#2aa58c' },          // weaves
+  yellow: { color: '#9a72ff' },          // blinks, then changes lane
   white:  { color: '#e3e8ee' },          // fast
-  hunter: { color: '#a46bff' },          // steers at you (violet: red is kept for danger)
+  hunter: { color: '#3a3f4b' },          // steers at you (violet: red is kept for danger)
   tank:   { color: '#6b7a3c' },          // late boss, fires shells
   black:  { color: '#262b36' },          // lights off
-  rage:   { color: '#c8263c' },          // rage-attack rows
+  rage:   { color: '#e8242f' },          // rage-attack rows
+  lorry:  { color: '#c9c4b8' },          // the set piece: a jack-knifed trailer
+  truck:  { color: '#c9c4b8' },          // a threat: overtakes slowly, then drifts into your lane
+  cone:   { color: '#e8242f' },          // a threat: the road narrowing
 };
 
 export const POWERUPS = {
   shield:  { color: '#e8f6ff' },
-  dozer:   { color: '#ffcc33' },
+  dozer:   { color: '#f2efe6' },
   rockets: { color: '#33f0c0' },
   oil:     { color: '#9dff5a' },
 };
