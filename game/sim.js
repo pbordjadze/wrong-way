@@ -122,7 +122,9 @@ function spawnRow(s) {
   }
   if (s.intro) {
     const k = s.intro; s.intro = null;
-    const c = makeCar(s, k, Math.floor(s.rng() * (k === 'tank' ? L - 1 : L)));
+    let ln = Math.floor(s.rng() * (k === 'tank' ? L - 1 : L));
+    if (k === 'amber' && s.mySide) { const h = Math.floor(L / 2); ln = s.mySide === 'left' ? ln % h : h + (ln % (L - h)); } // cars going your way stay on your side
+    const c = makeCar(s, k, ln);
     if (k === 'tank') { c.boss = true; s.nextBossM = s.dist + T.BOSS_EVERY_M[0] + s.rng() * (T.BOSS_EVERY_M[1] - T.BOSS_EVERY_M[0]); }
     s.cars.push(c);
     emit(s, 'newKind', { kind: k });
@@ -136,7 +138,8 @@ function spawnRow(s) {
   }
   // Designed moment (idea/moments): every ~16 rows past 250 m, three full rows whose one gap swaps sides twice
   const swap = s.words.swap || 0; // the road's word for it (game/road-language.js)
-  if (!s.race && swap > 0 && !s.moment && s.dist > 160 && s.rowN % Math.round(26 - 14 * swap) === 0) {
+  if (!s.race && !s.moment && ((swap > 0 && s.dist > 160 && s.rowN % Math.round(26 - 14 * swap) === 0) || s.forceSwap)) {
+    s.forceSwap = false;
     const cl = s.closed || 0, a = s.rng() < 0.5 ? cl : L - 1 - cl, b = L - 1 - a;
     s.moment = { i: 0, gaps: [a, b, a] };
     emit(s, 'moment');
@@ -147,35 +150,29 @@ function spawnRow(s) {
     if (s.moment.i >= s.moment.gaps.length) { s.moment = null; s.nextOpen = Math.floor(s.rng() * L); }
     return;
   }
-  // once a run, a deliberate act on each arc: the angry road has a parked car pull out on you; the friendly one parts traffic
-  if (!s.race && s.mySide && s.dist > 110 && !s.actDone && s.rng() < 0.2) {
-    const po = s.words.pullout || 0, pa = s.words.parting || 0;
-    if (po > 0 && s.rng() * (po + pa) < po) {
-      s.actDone = true;
-      const h = Math.floor(L / 2), lane = s.mySide === 'left' ? Math.max(s.closed || 0, 0) : Math.min(L - 1 - (s.closed || 0), L - 1);
-      const c = makeCar(s, 'amber', lane); c.plan = null; c.cruise = 0; c.parked = true; s.cars.push(c);
-      emit(s, 'act', { what: 'pullout' });
-    } else if (pa > 0) { s.actDone = true; s.partAt = s.t; emit(s, 'act', { what: 'parting' }); }
-  }
+  if (directorRow(s)) return;
   if (s.nextOpen === null) s.nextOpen = Math.floor(s.rng() * L);
-  const open = clamp(Math.min(L - 1, s.nextOpen), s.closed || 0, L - 1 - (s.closed || 0));
+  let open = clamp(Math.min(L - 1, s.nextOpen), s.closed || 0, L - 1 - (s.closed || 0));
   s.nextOpen = Math.floor(s.rng() * L);
+  if (s.trail) open = trailRow(s, open);
   const fill = Math.min((T.FILL_MIN + ((s.speed - T.START_SPEED) / (T.MAX_SPEED - T.START_SPEED)) * (T.FILL_MAX - T.FILL_MIN)) * s.dial, T.FILL_CAP);
   const skip = new Set([open]);
   for (let i = 0; i < (s.closed || 0); i++) { skip.add(i); skip.add(L - 1 - i); }
   if (s.words.breathing && s.rng() < s.words.breathing) { const n = open + (open > L / 2 ? -1 : 1); if (n >= 0 && n < L) skip.add(n); } // room to breathe
   const busy = 0.75 + 0.6 * s.style; // aggressive driving: crazy traffic; defensive: a quiet road
   // Endless: now and then a slow amber car going your way, never more than two at once
-  if (!s.race && s.met.has('amber') && s.rng() < 0.13 && s.cars.filter((c) => c.kind === 'amber' && c.y < s.me.y).length < 2) {
-    const cand = [...Array(L).keys()].filter((i) => i !== open);
+  if (!s.race && !s.trail && s.met.has('amber') && s.rng() < 0.13 && s.cars.filter((c) => c.kind === 'amber' && c.y < s.me.y).length < 2) {
+    const h = Math.floor(L / 2), side = (i) => !s.mySide || (s.mySide === 'left' ? i < h : i >= h); // only on your side: an amber among oncoming cars boxed Paul in
+    const cand = [...Array(L).keys()].filter((i) => i !== open && side(i) && i >= (s.closed || 0) && i < L - (s.closed || 0));
     const i = cand[Math.floor(s.rng() * cand.length)];
-    s.cars.push(makeCar(s, 'amber', i)); skip.add(i);
+    if (i !== undefined) { s.cars.push(makeCar(s, 'amber', i)); skip.add(i); }
   }
   const blackOK = !s.race && s.met.has('black');
   let placed = 0;
   const mine = (i) => s.mySide && (s.mySide === 'left' ? i < Math.floor(L / 2) : i >= Math.floor(L / 2));
   for (let i = 0; i < L; i++) {
     if (skip.has(i)) continue;
+    if (mine(i) && s.trail) continue; // the gold path keeps your side clear
     if (mine(i)) { // your side: traffic going your way, slow, that you overtake; it lingers, so fewer of them
       if (s.rng() < Math.min(T.FILL_CAP, fill * busy) * (0.35 + 0.25 * Math.min(1, s.dist / 2000)) && !s.cars.some((c) => c.lane === i && c.y < c.h * 3)) {
         const c = makeCar(s, 'amber', i); c.cruise = 0.3 + c.r() * 0.45; // some crawl, some nearly keep up
@@ -204,6 +201,7 @@ function behave(s, c, dt) {
       c.signal = Math.sign(mine - c.lane) || 1;
       if (s.t - c.signalT > 0.8) { c.pulled = true; c.lane = mine; c.targetX = r.x + r.lane * (mine + 0.5) - c.w / 2; c.cruise = 0.2; }
     }
+    if (c.cruiseTo !== undefined) { c.cruise += (c.cruiseTo - c.cruise) * Math.min(1, dt * 4); if (Math.abs(c.cruise - c.cruiseTo) < 0.01) c.cruiseTo = undefined; }
     c.own = -s.speed * c.cruise;
     const p = c.plan;
     if (p && !p.done) {
@@ -211,8 +209,15 @@ function behave(s, c, dt) {
       if (!p.tell && c.y >= p.atY - rel * 1.1 && c.y > -c.h / 2) { p.tell = true; c.tellT = s.t; } // ~1.1 s of tell first
       if (c.y >= p.atY) {
         p.done = true;
-        if (p.what === 'brake') { c.cruise = 0.12; c.braking = true; emit(s, 'brake', { x: c.x + c.w / 2 }); }
-        else { const to = clamp(c.lane + p.dir, 0, r.lanes - 1), tx = r.x + r.lane * (to + 0.5) - c.w / 2; if (!blocked(s, c, tx, 2.5)) { c.lane = to; c.targetX = tx; } }
+        // fair (Paul died to ambers 3 runs in 4): a brake eases in over half a second and is softer when you're right behind;
+        // a drift never cuts into your lane just ahead of you
+        const behind = Math.abs(me.x - (c.x + c.w / 2)) < r.lane * 0.8 && me.y - c.y < c.h * 4;
+        if (p.what === 'brake') { c.cruiseTo = behind ? 0.32 : 0.15; c.braking = true; emit(s, 'brake', { x: c.x + c.w / 2 }); }
+        else {
+          const to = clamp(c.lane + p.dir, 0, r.lanes - 1), tx = r.x + r.lane * (to + 0.5) - c.w / 2;
+          const cuts = Math.abs(me.x - (tx + c.w / 2)) < r.lane * 0.9 && me.y - c.y < c.h * 4;
+          if (!cuts && !blocked(s, c, tx, 2.5)) { c.lane = to; c.targetX = tx; }
+        }
       }
     }
     slide(c, r.lane * 1.8 * dt);
@@ -245,6 +250,10 @@ function behave(s, c, dt) {
       const hx = c.x + clamp(tx - c.w / 2 - c.x, -v, v);
       if (!blocked(s, c, hx)) c.x = hx;
     }
+  } else if (c.kind === 'lorry') { // the set piece: a jack-knifed trailer skidding across the road
+    if (!c.skid && c.y > s.H * 0.03) { c.skid = true; c.targetX = c.skidTo; emit(s, 'skid', { x: c.x + c.w / 2, dir: c.skidDir }); }
+    if (c.skid) slide(c, r.lane * 2.4 * dt);
+    c.own = T.ONCOMING * 0.3;
   } else if (c.kind === 'tank') {
     c.own = -s.speed * 0.45;
     c.fireT -= dt;
@@ -293,6 +302,7 @@ function moveOver(s, c) {
 }
 function solidTick(s, dt) {
   const cars = s.cars.filter((c) => !c.flung && c.kind !== 'tank' && !c.rage);
+  const lorry = cars.find((c) => c.kind === 'lorry');
   for (const a of cars) for (const b of cars) {
     if (a === b || a.y >= b.y) continue; // a is above b
     if (a.x + a.w * 0.95 < b.x || a.x + a.w * 0.05 > b.x + b.w) continue;
@@ -313,7 +323,8 @@ function solidTick(s, dt) {
     const d = Math.sign(c.x + c.w / 2 - s.me.x) || 1;
     if (Math.abs(c.x + c.w / 2 - s.me.x) < s.r.lane * 1.6 && laneFree(s, c, c.lane + d)) { c.parted = true; c.lane += d; c.targetX = s.r.x + s.r.lane * (c.lane + 0.5) - c.w / 2; c.baseX = c.targetX; c.signal = d; c.signalT = s.t; c.tOff = -0.5; }
   }
-  for (const c of cars) if (c.targetX !== null && !['amber', 'yellow'].includes(c.kind)) slide(c, s.r.lane * 2.2 * dt); // others slide here
+  if (lorry) for (const c of cars) if (c !== lorry && c.y < lorry.y && c.y > lorry.y - c.h * 4 && c.x < lorry.x + lorry.w && c.x + c.w > lorry.x) c.own = Math.min(c.own, lorry.own); // nobody rear-ends the lorry
+  for (const c of cars) if (c.targetX !== null && !['amber', 'yellow', 'lorry'].includes(c.kind)) slide(c, s.r.lane * 2.2 * dt); // others slide here
 }
 function slide(c, v) {
   if (c.targetX === null) return;
@@ -349,6 +360,7 @@ function drive(s, v, targetX, dt) {
   for (const p of s.pickups) {
     if (p.taken || p.x + p.rad < b.L || p.x - p.rad > b.R || p.y + p.rad < b.T || p.y - p.rad > b.B) continue;
     p.taken = true;
+    if (p.kind === 'coin') { coin(s, v, p); continue; }
     if (p.kind === 'shield') v.shield = true;
     if (p.kind === 'dozer') v.dozer = T.DOZER_S;
     if (p.kind === 'rockets') { v.rockets = T.ROCKETS_S; v.fireT = 0.2; }
@@ -367,7 +379,7 @@ function drive(s, v, targetX, dt) {
   let hit = null;
   for (const c of s.cars) {
     if (c.flung) continue;
-    const cx = c.w * 0.12, cy = c.h * 0.08, top = c.y + cy, bot = c.y + c.h - cy;
+    const cx = c.inset ?? c.w * 0.12, cy = c.h * 0.08, top = c.y + cy, bot = c.y + c.h - cy;
     if (b.L < c.x + c.w - cx && b.R > c.x + cx && b.T < bot && b.B > top) {
       if (v.dozer > 0 && c.kind !== 'tank') { fling(s, c, v.x, 1); emit(s, 'plow', { who: v.id }); continue; }
       hit = c; break;
@@ -489,7 +501,7 @@ function rageTick(s, dt) {
     R.anger += (s.words.temper ?? 1) * s.dial * (G.tick + G.heat * s.heat) * (s.t - Math.max(0, me.lastHit) > 12 ? G.cleanBoost : 1) * dt;
     if (R.anger >= 1 && s.t - R.lastEnd > G.firstS && s.t > G.firstS && s.dist > G.firstM && !(me.dozer > 0)) {
       R.phase = 'windup'; R.at = s.t; R.anger = 0; R.attacks++;
-      for (const c of s.cars) if (c.kind === 'amber') { c.cruise = 3; c.plan = null; } // the slow ones get out of the way, fast
+      for (const c of s.cars) if (c.kind === 'amber') { c.cruise = 3; c.cruiseTo = undefined; c.plan = null; } // the slow ones get out of the way, fast
       const kinds = ['zigzag', 'hunt', 'squeeze'];
       R.kind = kinds[(R.n + s.rageWon) % 3];
       if (rageLevel(s) >= 3 && s.rng() < 0.4) R.kind = kinds[Math.floor(s.rng() * 3)];
@@ -636,7 +648,10 @@ export function step(s, dt, input) {
   }
   solidTick(s, dt);
   s.cars = s.cars.filter((c) => c.y < s.H + 200 && c.y > -2000 && c.x > -300 && c.x < s.W + 300);
-  for (const p of s.pickups) p.y += s.speed * dt;
+  for (const p of s.pickups) {
+    p.y += (s.speed + (p.own || 0)) * dt;
+    if (p.kind === 'coin' && s.cars.some((c) => !c.flung && p.x > c.x - p.rad && p.x < c.x + c.w + p.rad && p.y > c.y - p.rad && p.y < c.y + c.h + p.rad)) { p.taken = true; p.trail.of--; } // a car ran over it
+  }
   s.pickups = s.pickups.filter((p) => !p.taken && p.y < s.H + 50);
   for (const sh of s.shells) { sh.x += sh.vx * dt; sh.y += (sh.vy + s.speed * 0.3) * dt; }
   s.shells = s.shells.filter((sh) => !sh.dead && sh.y < s.H + 20 && sh.y > -40 && sh.x > -20 && sh.x < s.W + 20);
@@ -681,7 +696,93 @@ export function step(s, dt, input) {
   }
   moodTick(s, dt);
   if (s.rage) rageTick(s, dt);
-  if (!s.race && s.mySide) feelTick(s, dt);
+  if (!s.race && s.mySide) { directorTick(s, dt); feelTick(s, dt); }
+}
+
+// ---- The director (one road, after Paul got bored): no dead air between rages ----
+// Paul's logs: driving kindly gave him an empty road for 15-40 s at a time. Now when nothing has asked anything of you
+// for 7-11 s, the road makes a move, picked by how it feels about you: a gold path through the traffic (kindness pays),
+// traffic parting, a parked car pulling out, the swapping gap. Once a run, between 450 and 800 m, the big moment:
+// a jack-knifed lorry skids across the road (away from you if it likes you, toward you if it doesn't).
+const BEATS = new Set(['close', 'act', 'moment', 'rageSurvived', 'newKind', 'boss', 'setpiece', 'coin']);
+function directorTick(s, dt) {
+  for (const e of s.events) if (BEATS.has(e.type) && (e.who === undefined || e.who === 'me')) s.lastBeat = s.t;
+  if (s.bigAt === undefined) s.bigAt = 450 + s.rng() * 350;
+  const lorry = s.cars.find((c) => c.kind === 'lorry' && !c.passed);
+  if (lorry && !lorry.flung && lorry.y > s.me.y + s.me.h) { lorry.passed = true; s.bonus += 30; emit(s, 'setpieceSurvived', { bonus: 30 }); }
+  if (s.rage && s.rage.phase !== 'calm') { s.lastBeat = s.t; s.trail = null; s.move = null; return; }
+  if (s.quietMax === undefined) s.quietMax = 7 + s.rng() * 4;
+  if (!s.move && !s.bigDone && s.dist > s.bigAt && !(s.rage && s.rage.anger > 0.85)) s.move = 'lorry';
+  if (!s.move && s.t > 5 && s.t - (s.lastBeat ?? 0) > s.quietMax) {
+    const f = friendliness(s), x = s.rng();
+    s.move = f > 0.25 ? (x < 0.55 ? 'trail' : x < 0.8 ? 'parting' : 'swap')
+      : f < -0.25 ? (x < 0.4 ? 'pullout' : x < 0.8 ? 'swap' : 'trail')
+      : (x < 0.4 ? 'trail' : x < 0.7 ? 'swap' : 'pullout');
+    s.quietMax = 7 + s.rng() * 4;
+    s.lastBeat = s.t; // don't pile moves up while this one arrives
+  }
+}
+// how the road feels about you right now: its beat, plus the moment's mood
+function friendliness(s) {
+  let f = (s.words.smile || 0) - (s.words.frown || 0);
+  const n = s.feel && s.feel.name;
+  if (n === 'warming') f += 0.5; else if (n === 'irritated' || n === 'smug' || n === 'gloating') f -= 0.4;
+  return f;
+}
+// Called from spawnRow: lays the pending move's row. Returns true when the row is taken.
+function directorRow(s) {
+  const mv = s.move, { r } = s, L = r.lanes;
+  if (!mv || s.race || !s.mySide) return false;
+  s.move = null;
+  const half = Math.floor(L / 2), cl = s.closed || 0, mineLo = s.mySide === 'left' ? cl : half, mineHi = s.mySide === 'left' ? half - 1 : L - 1 - cl;
+  if (mv === 'trail') { s.trail = { rows: 4, n: 0, of: 0, got: 0 }; emit(s, 'act', { what: 'trail' }); s.nextOpen = mineLo + Math.floor(s.rng() * (mineHi - mineLo + 1)); return false; }
+  if (mv === 'parting') { s.partAt = s.t; emit(s, 'act', { what: 'parting' }); return false; }
+  if (mv === 'swap') { if ((s.words.swap ?? 0) >= 0) s.forceSwap = true; return false; }
+  if (mv === 'pullout') {
+    const lane = s.mySide === 'left' ? mineLo : mineHi;
+    const c = makeCar(s, 'amber', lane); c.plan = null; c.cruise = 0; c.parked = true; s.cars.push(c);
+    emit(s, 'act', { what: 'pullout' });
+    return false;
+  }
+  if (mv === 'lorry') {
+    s.bigDone = true;
+    const lanes = L - 2 * cl - 2, w = r.lane * lanes, h = r.lane * 0.95;
+    const mid = r.x + r.w / 2 - w / 2, f = friendliness(s), meLeft = s.me.x < r.x + r.w / 2;
+    const towardMe = f < -0.2 ? true : f > 0.2 ? false : s.rng() < 0.5;
+    const dir = (meLeft === towardMe) ? -1 : 1; // -1: it skids left
+    const c = makeCar(s, 'slate', 0);
+    Object.assign(c, { kind: 'lorry', w, h, x: mid, baseX: mid, y: -h - 40, own: T.ONCOMING * 0.3, inset: 4, skidDir: dir, skidTo: mid + dir * r.lane, targetX: null, g: 0 });
+    s.cars.push(c);
+    emit(s, 'setpiece', { what: 'lorry', dir });
+    s.rowAcc -= T.ROW_GAP * 0.6; // a little room after it
+    return true;
+  }
+  return false;
+}
+// the gold path: coins down the gap of the next rows, joined by a line between them, moving with the traffic
+function trailRow(s, open) {
+  const t = s.trail, { r } = s, L = r.lanes, half = Math.floor(L / 2), cl = s.closed || 0;
+  const lo = s.mySide === 'left' ? cl : half, hi = s.mySide === 'left' ? half - 1 : L - 1 - cl;
+  if (open < lo || open > hi) open = clamp(t.lastLane ?? lo, lo, hi);
+  const step = s.rng() < 0.5 ? -1 : 1, next = clamp(open + step, lo, hi);
+  s.nextOpen = next === open ? clamp(open - step, lo, hi) : next; // it weaves a lane at a time
+  const x = r.x + r.lane * (open + 0.5), y = -r.lane * 1.2, rad = r.lane * 0.2;
+  const add = (cx, cy) => { s.pickups.push({ kind: 'coin', x: cx, y: cy, rad, own: T.ONCOMING, trail: t }); t.of++; };
+  add(x, y);
+  if (t.n + 1 < t.rows) { // two more coins lead up to the next row's gap (still off screen), so it reads as a path
+    const nx = r.x + r.lane * (s.nextOpen + 0.5), D = T.ROW_GAP * (s.speed + T.ONCOMING) / s.speed;
+    for (let k = 1; k <= 2; k++) add(x + (nx - x) * k / 3, y - D * k / 3);
+  }
+  t.lastLane = open;
+  if (++t.n >= t.rows) { t.done = true; s.trailEnd = s.t; s.trail = null; }
+  return open;
+}
+function coin(s, v, p) {
+  if (v.id !== 'me') return;
+  s.coinN = (s.coinN || 0) + 1; s.bonus += 2;
+  const t = p.trail; t.got++;
+  emit(s, 'coin', { x: p.x, y: p.y, n: t.got, of: t.of });
+  if (t.done && t.got === t.of) { s.bonus += 12; emit(s, 'trailAll', { n: t.of }); }
 }
 
 // ---- The road's mood inside a run (one road): quick, visible reactions to what you just did ----
@@ -703,7 +804,9 @@ function feelTick(s, dt) {
     if (e.type === 'shieldPop' && e.who === 'me') feel(s, 'gloating', 2.5);
     if (e.type === 'rageSurvived') { feel(s, 'surprised', 1.2); s.feelNext = ['sulking', 4]; }
     if (e.type === 'passBest') feel(s, 'surprised', 1.5);
-    if (e.type === 'act') { if (e.what === 'parting') feel(s, 'warming', 3); else s.smugAt = s.t; }
+    if (e.type === 'act') { if (e.what === 'parting') feel(s, 'warming', 3); else if (e.what === 'pullout') s.smugAt = s.t; }
+    if (e.type === 'trailAll') feel(s, 'warming', 3);
+    if (e.type === 'setpieceSurvived') feel(s, 'surprised', 1.4);
   }
   if (s.read.panic > (s.panicSeen || 0)) { s.panicSeen = s.read.panic; if (angry || s.t - (s.smugAt ?? -99) < 6) feel(s, 'smug', 2.5); }
   if (wrong && !s.wasWrong && s.t > 2) feel(s, 'irritated', 2);

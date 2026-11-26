@@ -26,8 +26,10 @@ export const WORDS = {
   silence:   { built: true,  means: 'The music holds back for the first seconds of a run. A cold shoulder.' },
   threats:   { built: true,  means: 'Its worst cars (speeders, hunters, the tank) arrive sooner. 1 = four times sooner.' },
   swap:      { built: true,  means: 'Three full rows whose one gap swaps sides twice. A test. Strength = how often.' },
-  pullout:   { built: true,  means: 'Once a run, a parked car waits at the kerb, blinks, and pulls out into your lane.' },
-  parting:   { built: true,  means: 'Once a run, oncoming traffic ahead of you moves over to let you through.' },
+  pullout:   { built: true,  means: 'A parked car waits at the kerb, blinks, and pulls out into your lane. The director (sim.js) uses it on a cold road.' },
+  parting:   { built: true,  means: 'Oncoming traffic ahead of you moves over to let you through. The director uses it on a warm road.' },
+  path:      { built: true,  means: 'A gold path of coins down the gaps of four rows, on your side. Kindness pays: the director uses it most on a warm road.' },
+  lorry:     { built: true,  means: 'Once a run, 450-800 m: a jack-knifed lorry skids across the road, away from you if it likes you, toward you if not.' },
   // ---- not built yet (ideas for the vocabulary) ----
   escort:    { built: false, means: 'A car going your way drives beside you for a while, then peels off.' },
   tailgater: { built: false, means: 'Headlights appear behind you and stay too close.' },

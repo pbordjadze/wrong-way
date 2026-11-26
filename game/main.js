@@ -50,7 +50,7 @@ const toWorld = (clientX) => (clientX - view.ox) / view.scale;
 // ---- State ----
 let screen = 'home', mode = 'endless', run = null, demo = null, voice = null, countdown = 0, endAt = 0, lastDeath = 0;
 let target = null, keys = 0, paused = false;
-const fx = { parts: [], rings: [], shake: 0, flash: 0, kick: 0, dash: 0, beat: 0, dt: 0, slow: 0 };
+const fx = { parts: [], rings: [], shake: 0, flash: 0, kick: 0, dash: 0, beat: 0, dt: 0, slow: 0, hitstop: 0, shudder: 0, edgeBlue: 0, whoosh: [], shockT: 0 };
 const cap = { until: 0 };
 
 function show(id) {
@@ -59,7 +59,7 @@ function show(id) {
   $('quit').hidden = id !== 'play';
   keepAwake(id === 'play');
   if (id === 'home' || id === 'end') setTimeout(checkVersion, 1500);
-  if (id === 'home') { $('home-best').textContent = P.best > 0 ? `best ${P.best} m` : ''; startDemo(); }
+  if (id === 'home') { signFace('home-sign', (P.road || { rel: 0 }).rel); $('home-best').textContent = P.best > 0 ? `best ${P.best} m` : ''; startDemo(); }
 }
 
 function startDemo() {
@@ -73,7 +73,7 @@ function startDemo() {
 // Every 2 s of Endless scores how intense the moment was: hard, fast steering, close calls, crashes you come straight
 // back from score high; a still thumb with nothing near you scores low. A run you quit (not one you crashed out of)
 // and leaving the app mark the last moments as boredom. A new run starts at the speed where you've been most intense.
-const eng = { vel: 0, n: 0, endedAt: 0, ended: null };
+const eng = { vel: 0, n: 0, endedAt: 0, ended: null, flat: 0 };
 function engSample(s) {
   const v = eng.n ? eng.vel / eng.n : 0, since = s.t - Math.max(s.me.lastNm, 0);
   eng.vel = eng.n = 0;
@@ -81,6 +81,10 @@ function engSample(s) {
   eng.panic = s.read.panic;
   (P.engage ||= []).push([Math.round(s.speed), Math.round(score * 100) / 100]);
   if (P.engage.length > 240) P.engage.splice(0, P.engage.length - 240);
+  // a flat spell is boredom too (Paul got bored and every run still ended in a crash, so quitting never fired):
+  // 12 s of low intensity marks those moments bored and logs it
+  eng.flat = score < 0.15 ? (eng.flat || 0) + 1 : 0;
+  if (eng.flat >= 6) { markBored(6); eng.flat = 0; if (book) bookEvent(s, { type: 'flat' }); }
   return { v, since, score };
 }
 function markBored(n) { const e = P.engage || []; for (let i = Math.max(0, e.length - n); i < e.length; i++) e[i][1] = 0; }
@@ -157,7 +161,7 @@ function ghostTick(real) {
   for (const c of s.cars) {
     if (c.flung) continue;
     if (g.x + g.w * 0.36 > c.x + c.w * 0.12 && g.x - g.w * 0.36 < c.x + c.w * 0.88 && g.y - g.h * 0.4 < c.y + c.h * 0.92 && g.y + g.h * 0.4 > c.y + c.h * 0.08) {
-      g.dead = true; cur.ghostDied = true; sparks(g.x, g.y, '#bfe0ff', 18, 240);
+      g.dead = true; cur.ghostDied = true; sparks(g.x, g.y, '#3d8bff', 18, 240);
       bookEvent(s, { type: 'ghostCrash', k, mode: g.mode, kind: c.kind });
       break;
     }
@@ -175,7 +179,7 @@ function startRun(m, seed = (Math.random() * 2 ** 31) | 0, side = 0) {
   mode = m;
   const retry = eng.endedAt ? (Date.now() - eng.endedAt) / 1000 : null, how = eng.ended;
   if (retry !== null && how === 'crash' && retry < 5 && P.engage?.length) P.engage[P.engage.length - 1][1] = 1; // straight back: it got to you
-  eng.endedAt = 0; engNext = 0;
+  eng.endedAt = 0; engNext = 0; eng.flat = 0;
   G = m === 'endless' ? loadG() : null; runSec = {}; cur = null;
   const race = m !== 'endless';
   fit(race ? T.RACE_W : soloW());
@@ -251,14 +255,19 @@ function handle(s) {
         fx.rings.push({ x: s.me.x, y: s.me.y, color: e.streak > 2 ? '#fff' : '#7fc4ff', size: 0.6 + Math.min(1, e.streak * 0.2), t: 0 });
         sparks(s.me.x + e.side * s.me.w * 0.5, s.me.y, '#7fc4ff', 6 + e.streak * 2);
         fx.kick = Math.max(fx.kick, 0.6);
-        if (mode === 'endless' && e.streak >= 2) fx.slow = 0.18; // a breath of slow motion on a streak
+        // the payoff (design spec): time catches for 120 ms, your car shudders, air lines whip off the side you threaded;
+        // a third in a row turns the road's edges your colour, a fifth lands a full beat of slow motion
+        fx.slow = Math.max(fx.slow, e.streak >= 5 ? 0.7 : e.streak >= 2 ? 0.2 : 0.12); fx.shudder = 0.15;
+        fx.whoosh.push({ side: e.side, streak: e.streak, t: 0 });
+        if (e.streak >= 3) fx.edgeBlue = 1;
+        if (e.streak >= 5) { fx.flash = Math.max(fx.flash, 0.15); fx.rings.push({ x: s.me.x, y: s.me.y, color: '#fff', size: 3, t: 0 }); }
         audio.sfx('horn', panX(e.x)); audio.sfx('close', 0, e.streak);
         break;
       case 'crash':
-        sparks(e.x, e.y, mine ? '#4aa8ff' : '#ff8a1a', 26, 300); sparks(e.x, e.y, '#ffe27a', 10, 300);
+        sparks(e.x, e.y, mine ? '#4aa8ff' : '#ff8a2a', 26, 300); sparks(e.x, e.y, '#ffe27a', 10, 300);
         fx.shake = Math.max(fx.shake, mine ? (s.race ? 8 : 14) : 4);
         audio.sfx(s.race ? 'bump' : 'crunch', panX(e.x));
-        if (mine) { fx.flash = s.race ? 0.2 : 0.5; if (navigator.vibrate) navigator.vibrate(s.race ? 60 : 160); }
+        if (mine) { fx.flash = s.race ? 0.2 : 0.5; if (!s.race) fx.hitstop = 0.075; if (navigator.vibrate) navigator.vibrate(s.race ? 60 : 160); }
         if (mine && mode === 'online') talk('crash');
         break;
       case 'fling': sparks(e.x, e.y, e.color, 10); audio.sfx('bump', panX(e.x)); fx.shake = Math.max(fx.shake, 3); break;
@@ -266,14 +275,19 @@ function handle(s) {
       case 'shieldPop': if (mine) { audio.sfx('shield'); fx.rings.push({ x: s.me.x, y: s.me.y, color: '#c8ecff', size: 1.5, t: 0 }); } break;
       case 'launch': if (mine) audio.sfx('launch'); break;
       case 'fire': audio.sfx('boom', panX(e.x)); break;
-      case 'pileup': sparks(e.x, e.y, '#ffe27a', 24, 280); sparks(e.x, e.y, '#e0913a', 14, 200); fx.shake = Math.max(fx.shake, 6); audio.sfx('crunch', panX(e.x)); break;
+      case 'pileup': sparks(e.x, e.y, '#ffe27a', 24, 280); sparks(e.x, e.y, '#b7a07c', 14, 200); fx.shake = Math.max(fx.shake, 6); audio.sfx('crunch', panX(e.x)); break;
       case 'moment': audio.sfx('windup'); fx.shake = Math.max(fx.shake, 2); fx.flash = Math.max(fx.flash, 0.12); break;
       case 'feel': { const c = MOODS[e.mood]?.tint || '#ffffff'; fx.rings.push({ x: s.me.x, y: s.me.y, color: c, size: 2.2, t: 0 }); break; }
       case 'brake': audio.sfx('horn', panX(e.x)); break;
       case 'oil': if (mine && mode === 'online') room?.send({ oil: { x: (e.slick.x - s.r.x) / s.r.w, P: e.slick.P } }); break;
       case 'oilHit': sparks(e.x, e.y, '#9dff5a', 14); audio.sfx('bump', panX(e.x)); break;
       case 'rageWindup': audio.sfx('windup'); fx.shake = Math.max(fx.shake, 3); break;
-      case 'rageSurvived': fx.flash = 0.5; sparks(s.me.x, s.me.y, '#ffd23a', 50, 320); audio.sfx('survived'); break;
+      case 'coin': sparks(e.x, e.y, '#ffc83c', 8, 160); fx.rings.push({ x: e.x, y: e.y, color: '#ffc83c', size: 0.4, t: 0 }); audio.sfx('close', 0, Math.min(6, e.n)); break;
+      case 'trailAll': fx.rings.push({ x: s.me.x, y: s.me.y, color: '#ffc83c', size: 3, t: 0 }); sparks(s.me.x, s.me.y, '#ffc83c', 30, 300); fx.flash = Math.max(fx.flash, 0.12); audio.sfx('pickup'); break;
+      case 'setpiece': audio.sfx('windup'); fx.shake = Math.max(fx.shake, 3); break;
+      case 'skid': audio.sfx('crunch', panX(e.x)); fx.shake = Math.max(fx.shake, 4); break;
+      case 'setpieceSurvived': fx.rings.push({ x: s.me.x, y: s.me.y, color: '#ffc83c', size: 2.5, t: 0 }); sparks(s.me.x, s.me.y, '#ffc83c', 24, 260); break;
+      case 'rageSurvived': fx.shockT = 0.9; fx.flash = 0.5; sparks(s.me.x, s.me.y, '#ffd23a', 50, 320); audio.sfx('survived'); break;
       case 'passBest': fx.rings.push({ x: s.me.x, y: s.me.y, color: '#ffc83c', size: 3, t: 0 }); break;
       case 'finish': if (mine && mode === 'online') finishOnline(); break;
     }
@@ -297,7 +311,7 @@ let roadLine = '', relBefore = 0;
 function meters() {
   const sum = summary(run), best = Math.max(P.best, 1), k = Math.min(1, sum.metres / best);
   const bar = (inner) => `<div style="position:relative;width:min(70vw,280px);height:10px;margin:14px auto;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden">${inner}</div>`;
-  const dist = bar(`<div style="width:${(k * 100).toFixed(1)}%;height:100%;background:${k >= 1 ? '#ffc83c' : k > 0.85 ? '#ff8a1a' : '#7fc4ff'}"></div>`);
+  const dist = bar(`<div style="width:${(k * 100).toFixed(1)}%;height:100%;background:${k >= 1 ? '#ffc83c' : '#3d8bff'}"></div>`);
   const pos = (v) => ((v + 1) / 2 * 100).toFixed(1);
   const rel = (P.road || { rel: 0 }).rel;
   const road = bar(`<div style="position:absolute;inset:0;background:linear-gradient(90deg,#c8263c,#3a3f4a 45%,#3a3f4a 55%,#ffc83c)"></div>`
@@ -317,6 +331,10 @@ function roastLine(sum) {
   if (sum.rage && sum.rage.attacks > sum.rage.survived) out.push('you made me do that.');
   return out.length ? out[Math.floor(Math.random() * out.length)] : null;
 }
+
+// The Sign's face follows the relationship: snarl, frown, smirk (a stranger), smile, grin
+const FACES = [[-0.65, 'M27 60 Q42 44 52 50 Q62 44 73 56'], [-0.15, 'M27 57 Q50 43 73 57'], [0.15, 'M27 50 H58 Q68 50 72 40'], [0.65, 'M27 46 Q50 60 73 46'], [9, 'M25 42 Q50 68 75 42']];
+function signFace(id, rel) { const el = document.querySelector('#' + id + ' .bar'); if (el) el.setAttribute('d', FACES.find(([at]) => rel < at)[1]); }
 function endRun() {
   if (mode === 'endless') {
     const sm = summary(run), before = (P.road ||= { rel: 0 }).rel, beatBefore = roadBeat();
@@ -347,6 +365,7 @@ function endRun() {
   $('end-big').innerHTML = big; $('end-line').textContent = mode === 'endless' ? roadLine : line; if (mode === 'endless') $('end-note').innerHTML = meters(); else $('end-note').textContent = note; // one road: the road's one line, end screen only
   $('end-again').textContent = mode === 'online' ? 'Back to the room' : 'Again';
   endAt = performance.now();
+  signFace('end-sign', mode === 'endless' ? roadBeat().at : 0);
   show('end');
 }
 function again() { if (mode === 'online') { show('lobby'); lobbyUI(); } else startRun(mode); }
@@ -450,7 +469,8 @@ function frame(now) {
       if (Math.ceil(countdown) !== before) audio.sfx(countdown <= 0 ? 'go' : 'beep');
     } else if (!(run && screen !== 'play')) {
       if (keys && run) target = clamp((target ?? run.me.x) + keys * (run.r.w / run.cross) * real, 0, run.W);
-      acc += fx.slow > 0 ? real * 0.35 : real; fx.slow = Math.max(0, fx.slow - real);
+      if (fx.hitstop > 0) fx.hitstop -= real; else acc += fx.slow > 0 ? real * 0.35 : real; // a crash freezes the frame for a beat
+      fx.slow = Math.max(0, fx.slow - real);
       while (acc >= DT && !s.over) {
         if (book && target != null) target = Math.round(target * 2) / 2; // half pixels, so the trace replays exactly
         step(s, DT, run ? { x: target } : { bot: 'cracked' });
@@ -476,6 +496,8 @@ function frame(now) {
   for (const g of fx.rings) g.t += real;
   fx.rings = fx.rings.filter((g) => g.t < 0.5);
   fx.shake = Math.max(0, fx.shake - real * 30); fx.flash = Math.max(0, fx.flash - real * 2); fx.kick = Math.max(0, fx.kick - real * 2);
+  fx.shudder = Math.max(0, fx.shudder - real); fx.edgeBlue = Math.max(0, fx.edgeBlue - real);
+  for (const w of fx.whoosh) w.t += real; fx.whoosh = fx.whoosh.filter((w) => w.t < 0.45);
   if (s) fx.beat = 0.5 + 0.5 * Math.sin(s.t * Math.PI * 2 * (1.1 + s.heat * 0.9));
   // sound
   const live = !!run && screen === 'play' && !run.over && countdown <= 0 && !paused;
@@ -493,7 +515,7 @@ function frame(now) {
     draw(ctx, s, fx);
     if (run && countdown > 0 && screen === 'play') {
       ctx.fillStyle = '#f2efe6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = '900 italic 120px ui-monospace, Menlo, monospace'; ctx.fillText(String(Math.ceil(countdown)), s.W / 2, s.H * 0.42);
+      ctx.font = '900 120px Overpass, system-ui, sans-serif'; ctx.fillText(String(Math.ceil(countdown)), s.W / 2, s.H * 0.42);
     }
     ctx.restore();
   }
