@@ -1,6 +1,6 @@
 // Plays the real page in headless Chromium against `wrangler dev` (or any URL): the password gate, an Endless run,
 // a race against the voice, and an online race between two phones in one room.
-//   npx wrangler dev   (with WW_PASSWORD in .dev.vars)   then   node wrong-way/test/page.mjs [base-url] [screenshot-dir]
+//   npx wrangler dev   (with WW_PASSWORD in .dev.vars)   then   node test/page.mjs [base-url] [screenshot-dir]
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright'); // the preinstalled one, found through NODE_PATH
 

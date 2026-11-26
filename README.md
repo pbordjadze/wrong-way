@@ -12,16 +12,19 @@ JavaScript modules, no build step and no dependencies. The design brief is kept 
 - `game/profile.js`: what the phone remembers (localStorage only). `game/net.js`: race room and run log.
 - `game/main.js`: screens, input and the loop. `index.html`, `login.html`: the pages.
 - `lab/tree.js`: the idea tree drawn at `/wrong-way/lab` (see The lab).
-- `server.js`: what the Worker (`terra.js`) runs for `/wrong-way/`: the password, the files, race rooms, run log.
+- `server.js`: everything served under `/wrong-way/`: the password, the files, race rooms, run log, the lab page.
+- `worker.js`: the Worker's entry; `wrangler.toml`: its bindings.
 
 ## Serving
 
-`terra.js` hands every `/wrong-way/` request to `server.js`, which bundles the files above into the Worker
+This repo is its own Cloudflare Worker, `wrong-way`. Every push to main deploys it (Workers Builds) and every
+other branch gets a Preview. paulbordjadze.com has no copy of the game: its Worker hands every `/wrong-way/`
+request to this one through a service binding (`WRONG_WAY`). `server.js` bundles the files above into the Worker
 (`with { type: 'text' }` imports). A new file under `game/` needs a line in `server.js`'s `FILES`.
 
-- **Password:** the Worker secret `WW_PASSWORD` (Cloudflare dashboard: Workers > paulbordjadze-com > Settings >
+- **Password:** the Worker secret `WW_PASSWORD` (Cloudflare dashboard: Workers > wrong-way > Settings >
   Variables and Secrets). Case doesn't matter. Signing in sets a 400-day cookie (a home-screen app keeps its own, so it
-  signs in once); changing the password signs everyone out. With no secret set, `/wrong-way/` is the site's 404.
+  signs in once); changing the password signs everyone out. With no secret set, `/wrong-way/` is a 404.
 - **Race a friend:** a Durable Object per room (`WrongWayRoom`, binding `WW_ROOM`) relays each phone's car to the
   other. Both phones run the same traffic from a shared seed, so only positions travel. The room is `main`;
   `#room=<name>` on the link picks another.
@@ -38,7 +41,7 @@ JavaScript modules, no build step and no dependencies. The design brief is kept 
 ## The lab
 
 Experiments live on branches named `idea/<something>`. Each gets a Worker Preview, a full copy of the game at
-`https://idea-<something>-paulbordjadze-com.paul-bordjadze.workers.dev/wrong-way/`, behind the same password, with a
+`https://idea-<something>-wrong-way.paul-bordjadze.workers.dev/wrong-way/`, behind the same password, with a
 LAB tag naming its branch, its own race rooms and its own run log (KV `paulbordjadze-com-wrong-way-lab`, keys
 `run:<branch slug>:<time>`). Previews of any other branch serve no game. Deleting the branch deletes its preview.
 
@@ -53,10 +56,10 @@ LAB tag naming its branch, its own race rooms and its own run log (KV `paulbordj
 ## Testing
 
 ```bash
-node wrong-way/test/bots.mjs        # bots play the rules in Node: distances, causes of death, rage, CPU races, online determinism
-npx wrangler dev                    # needs WW_PASSWORD=... in .dev.vars (git-ignored)
-node wrong-way/test/page.mjs        # the real page in headless Chromium: password, Endless, Race the voice, two phones racing
-node wrong-way/test/lab.mjs         # the lab page and a pretend idea/ preview (its header says how to start the servers)
+node test/bots.mjs        # bots play the rules in Node: distances, causes of death, rage, CPU races, online determinism
+npx wrangler dev          # needs WW_PASSWORD=... in .dev.vars (git-ignored)
+node test/page.mjs        # the real page in headless Chromium: password, Endless, Race the voice, two phones racing
+node test/lab.mjs         # the lab page and a pretend idea/ preview (its header says how to start the servers)
 ```
 
 The oracle bot reads the road and steers perfectly under the steering cap; if it dies in a rage attack, that attack
