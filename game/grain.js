@@ -25,7 +25,7 @@ export const GRAIN = {
   EVERY: 0.1, // replan this often (seconds)
   MOVE_S: 0.45, // seconds the line takes to cross one lane (gentle)
   WEAVE_S: 0.25, // ...and when it weaves out of a car's way (about Paul's thumb)
-  NEED: 18, // tenths of clear road the line wants ahead in its lane before it weaves
+  NEED: 12, // tenths of clear road the line wants ahead in its lane before it weaves
   HOLD: 1.2, // it stays in a lane at least this long
   PROBE_AFTER: 3.5, // seconds without a step, while you're on it, before an attention check
   ON: 0.5, // you're on the line within this many lanes of it
@@ -34,6 +34,7 @@ export const GRAIN = {
   SING: 0.5, // the bell sings the line's next lane this long before the line moves there (the ear's head start)
   OPEN: 8, // the first seconds: anyone near the line gets the benefit of the doubt (nobody's been tested yet)
   LOST_S: 3, // seconds off the line before the trust goes
+  DODGE: 99, // lanes a second, the fastest a car changes lane for you (capping it at 4-7 reads less like a teleport but halves followers' survival)
   WARN: 0.8, // a car this many seconds from hitting a trusted player changes lane (or brakes) as a last resort
   passive: false, // tests: watch and log, but change nothing in the run (to replay logged runs exactly)
 };
@@ -107,7 +108,7 @@ function escape(s, g, live, lo, hi) {
     if (ok && v > bv) { bv = v; best = j; }
   }
   if (best === null) return null;
-  g.pend = { to: best, at: s.t + Math.min(GRAIN.SING, Math.max(0, (live[cur] - 8) * GRAIN.STEP)), weave: live[cur] < 11 ? 'fast' : 'calm' };
+  g.pend = { to: best, at: s.t + Math.min(GRAIN.SING, Math.max(0, (live[cur] - 8) * GRAIN.STEP)), weave: 'fast' };
   return best;
 }
 function step(s, g, to, weave = false) {
@@ -168,7 +169,7 @@ function protect(s, g, dt) {
     const gapY = top - (c.y + c.h);
     if (c.y > bot || gapY > Math.max(60, vy) * GRAIN.WARN) continue;
     const tLeft = Math.max(0.05, gapY / Math.max(60, vy));
-    if (c.targetX !== null && c.targetX !== undefined && !hits(c.targetX) && c.dodgeV) { c.dodgeV = Math.max(c.dodgeV, Math.abs(c.targetX - c.x) / tLeft * 1.2); continue; } // already on its way clear
+    if (c.targetX !== null && c.targetX !== undefined && !hits(c.targetX) && c.dodgeV) { c.dodgeV = Math.min(r.lane * GRAIN.DODGE, Math.max(c.dodgeV, Math.abs(c.targetX - c.x) / tLeft * 1.2)); continue; } // already on its way clear
     if (c.braked && c.own <= -s.speed * 0.75) continue; // braked as far as it will
     // a lane it can take that clears you and sits on no other car
     let goal = null;
@@ -180,8 +181,11 @@ function protect(s, g, dt) {
       if (free && (goal === null || Math.abs(x - c.x) < Math.abs(goal - c.x))) goal = x;
     }
     if (!c.saved) { c.saved = true; g.log.saves++; s.events.push({ type: 'grainSave', x: c.x + c.w / 2 }); }
-    if (goal !== null) { c.targetX = goal; c.baseX = goal; c.lane = Math.round((goal + c.w / 2 - r.x) / r.lane - 0.5); c.signal = Math.sign(goal - c.x); c.signalT = s.t; c.swerve = c.signal; c.dodgeV = Math.max(r.lane * 3, Math.abs(goal - c.x) / tLeft * 1.2); }
-    else { c.braked ??= c.own || 1e-6; c.own = Math.max(-s.speed * 0.75, Math.min(c.own, 0) - s.speed * 0.25); } // nowhere to go: it brakes hard (never to a stop), buying the line time to weave round it
+    if (goal !== null && Math.abs(goal - c.x) / tLeft > r.lane * GRAIN.DODGE) goal = null; // too late to change lane like a real driver: brake instead
+    if (goal !== null) { c.targetX = goal; c.baseX = goal; c.lane = Math.round((goal + c.w / 2 - r.x) / r.lane - 0.5); c.signal = Math.sign(goal - c.x); c.signalT = s.t; c.swerve = c.signal; c.dodgeV = Math.min(r.lane * GRAIN.DODGE, Math.max(r.lane * 2.5, Math.abs(goal - c.x) / tLeft * 1.2)); }
+    else {
+      c.braked ??= c.own || 1e-6; c.own = Math.max(-s.speed * 0.75, Math.min(c.own, 0) - s.speed * 0.25);
+    } // nowhere to go: it brakes hard (never to a stop), buying the line time to weave round it
   }
   for (const c of s.cars) if (c.dodgeV && c.targetX !== null && !c.flung) { const d = c.targetX - c.x, v = c.dodgeV * dt; if (Math.abs(d) <= v) { c.x = c.targetX; c.targetX = null; c.dodgeV = 0; } else c.x += Math.sign(d) * v; c.baseX = c.targetX ?? c.x; }
 }
