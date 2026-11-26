@@ -48,11 +48,20 @@ function startDemo() {
   run = null;
 }
 
+// ---- Your best run as a ghost (idea/best-ghost): Endless replays your best run's road with its line ----
+const GKEY = 'wrongway.ghost';
+let bestGhost = null, rec = null;
+function loadGhost() { try { return JSON.parse(localStorage.getItem(GKEY) || 'null'); } catch { return null; } }
+
 function startRun(m, seed = (Math.random() * 2 ** 31) | 0, side = 0) {
   mode = m;
+  bestGhost = m === 'endless' ? loadGhost() : null;
+  if (bestGhost) seed = bestGhost.seed;
+  rec = m === 'endless' ? { seed, xs: [] } : null;
   const race = m !== 'endless';
   fit(race ? T.RACE_W : soloW());
   run = newRun({ mode: m, W: view.W, seed, side, dial: P.dial, cross: P.settings.cross, rageWon: P.rageWon, best: P.best });
+  if (bestGhost) run.ghost = { x: null, y: run.me.y, w: run.me.w, h: run.me.h, prog: 0, stall: 0, tilt: 0 };
   if (m === 'online') run.ghost = { x: null, y: run.me.y + run.me.h, w: run.me.w, h: run.me.h, prog: 0, stall: 0, tilt: 0 };
   demo = null; target = run.me.x; fx.parts.length = fx.rings.length = 0;
   voice = makeVoice(P, m, Date.now() - lastDeath < 10e3);
@@ -148,6 +157,7 @@ function endRun() {
   const s = run, sum = summary(s);
   lastDeath = Date.now();
   if (mode !== 'online') profile.record(P, sum);
+  if (rec && sum.metres > 0 && sum.metres >= P.best) try { localStorage.setItem(GKEY, JSON.stringify(rec)); } catch {}
   profile.save(P);
   if (P.settings.share) logRun(sum);
   let big, line, note = '';
@@ -271,6 +281,11 @@ function frame(now) {
       }
       acc = Math.min(acc, DT);
       if (run && mode === 'online' && !run.over) onlineTick();
+      if (run && rec && !run.over) {
+        const k = Math.floor(run.t * 10), r = run.r;
+        while (rec.xs.length <= k) rec.xs.push(Math.round(((run.me.x - r.x) / r.w) * 1000) / 1000);
+        if (bestGhost) { const gx = bestGhost.xs[k]; run.ghost.x = gx === undefined ? null : r.x + gx * r.w; }
+      }
       if (run && run.over && screen === 'play') { if (!run.overAt) run.overAt = now; if (now - run.overAt > (mode === 'endless' ? 700 : 400)) endRun(); }
       if (!run && demo.over) startDemo();
     }

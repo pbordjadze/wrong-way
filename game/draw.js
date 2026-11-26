@@ -51,7 +51,7 @@ export function draw(context, state, effects) {
   for (const m of s.missiles) { ctx.fillStyle = POWERUPS.rockets.color; ctx.fillRect(m.x - 2, m.y - 8, 4, 12); }
 
   for (const v of s.rivals) drawRacer(v, '#ff8a1a');
-  if (s.ghost && s.ghost.x !== null) { ctx.save(); ctx.globalAlpha = 0.85; drawRacer(s.ghost, '#ff8a1a'); ctx.restore(); }
+  if (s.ghost && s.ghost.x !== null) { ctx.save(); ctx.globalAlpha = s.race ? 0.85 : 0.35; drawRacer(s.ghost, s.race ? '#ff8a1a' : '#bfe0ff'); ctx.restore(); }
   drawRacer(me, s.dead ? '#24344f' : '#2f8bff', true);
 
   for (const p of fx.parts) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 3)); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }
