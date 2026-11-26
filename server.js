@@ -1,7 +1,7 @@
 // Wrong Way at /wrong-way/, behind one shared password (Paul, 2026-11-25). terra.js hands it every request under
 // that path. The password is the Worker secret WW_PASSWORD (never in the repo); until it is set, the path is the
 // site's 404. Signing in sets a cookie that is an HMAC of a fixed string under the password, so changing the
-// password signs everyone out.
+// password signs everyone out. It lasts 400 days, so a phone signs in once.
 //
 // Behind the password: the game's files (bundled into the Worker), the race rooms (one Durable Object per room,
 // a WebSocket relay; each phone sends only its own car) and the run log (opt-in in the game, anonymous: a
@@ -17,6 +17,10 @@ import PROFILE from './game/profile.js' with { type: 'text' };
 import NET from './game/net.js' with { type: 'text' };
 import TRASH from './game/trash-talk.js' with { type: 'text' };
 import MAIN from './game/main.js' with { type: 'text' };
+import MANIFEST from './manifest.webmanifest' with { type: 'text' };
+import ICON180 from './icons/icon-180.png' with { type: 'bytes' };
+import ICON192 from './icons/icon-192.png' with { type: 'bytes' };
+import ICON512 from './icons/icon-512.png' with { type: 'bytes' };
 
 const BASE = '/wrong-way/';
 const FILES = {
@@ -25,13 +29,37 @@ const FILES = {
 };
 const PRIVATE = { 'cache-control': 'private, no-cache', 'x-robots-tag': 'noindex, nofollow' };
 const HTML = { 'content-type': 'text/html; charset=utf-8', ...PRIVATE };
+// For Add to Home Screen. Served without the password: a home-screen app fetches them without its cookie,
+// and they say nothing but the game's name and icon.
+const OPEN = {
+  'manifest.webmanifest': [MANIFEST, 'application/manifest+json'],
+  'icons/icon-180.png': [ICON180, 'image/png'], 'icons/icon-192.png': [ICON192, 'image/png'], 'icons/icon-512.png': [ICON512, 'image/png'],
+};
+// The build's version: a short hash of every file the game is made of. The page carries it; between runs the game
+// asks /wrong-way/version and reloads itself when it changed, so a deploy reaches phones without any fuss.
+let built = null;
+async function version() {
+  if (!built) {
+    const all = [INDEX, ...Object.values(FILES)].join('\0');
+    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(all)));
+    built = [...d.slice(0, 4)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return built;
+}
 const COOKIE = 'ww';
-const MONTH = 30 * 24 * 3600;
+const LONG = 400 * 24 * 3600; // browsers cap cookies at 400 days; a home-screen app keeps its own, so it signs in once
 
 export async function wrongWay(request, env, url, { notFound }) {
   if (url.pathname === '/wrong-way') return Response.redirect(new URL(BASE, url), 301);
   if (!env.WW_PASSWORD) return notFound(env, url);
   const rest = url.pathname.slice(BASE.length), method = request.method;
+  if (rest === 'version' && method === 'GET') {
+    return new Response(await version(), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  if (Object.hasOwn(OPEN, rest) && (method === 'GET' || method === 'HEAD')) {
+    const [body, type] = OPEN[rest];
+    return new Response(method === 'HEAD' ? null : body, { headers: { 'content-type': type, 'cache-control': 'public, max-age=3600', 'x-robots-tag': 'noindex, nofollow' } });
+  }
 
   if (rest === 'login' && method === 'POST') {
     const origin = request.headers.get('origin');
@@ -43,7 +71,7 @@ export async function wrongWay(request, env, url, { notFound }) {
       return Response.redirect(new URL(BASE + '?wrong', url), 303);
     }
     return new Response(null, { status: 303, headers: {
-      location: BASE, 'set-cookie': `${COOKIE}=${await token(env)}; Path=${BASE}; Max-Age=${MONTH}; HttpOnly; Secure; SameSite=Lax`,
+      location: BASE, 'set-cookie': `${COOKIE}=${await token(env)}; Path=${BASE}; Max-Age=${LONG}; HttpOnly; Secure; SameSite=Lax`,
     } });
   }
 
@@ -63,7 +91,10 @@ export async function wrongWay(request, env, url, { notFound }) {
   }
   if (rest === 'runs') return runs(request, env);
   if (method !== 'GET' && method !== 'HEAD') return new Response(null, { status: 405 });
-  if (rest === '' || rest === 'index.html') return new Response(method === 'HEAD' ? null : INDEX, { headers: HTML });
+  if (rest === '' || rest === 'index.html') {
+    const page = INDEX.replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
+    return new Response(method === 'HEAD' ? null : page, { headers: HTML });
+  }
   if (Object.hasOwn(FILES, rest)) {
     return new Response(method === 'HEAD' ? null : FILES[rest], { headers: { 'content-type': 'text/javascript; charset=utf-8', ...PRIVATE } });
   }

@@ -19,14 +19,20 @@ JavaScript modules, no build step and no dependencies. The design brief is kept 
 (`with { type: 'text' }` imports). A new file under `game/` needs a line in `server.js`'s `FILES`.
 
 - **Password:** the Worker secret `WW_PASSWORD` (Cloudflare dashboard: Workers > paulbordjadze-com > Settings >
-  Variables and Secrets). Case doesn't matter. Signing in sets a 30-day cookie; changing the password signs everyone
-  out. With no secret set, `/wrong-way/` is the site's 404.
+  Variables and Secrets). Case doesn't matter. Signing in sets a 400-day cookie (a home-screen app keeps its own, so it
+  signs in once); changing the password signs everyone out. With no secret set, `/wrong-way/` is the site's 404.
 - **Race a friend:** a Durable Object per room (`WrongWayRoom`, binding `WW_ROOM`) relays each phone's car to the
   other. Both phones run the same traffic from a shared seed, so only positions travel. The room is `main`;
   `#room=<name>` on the link picks another.
 - **Run log:** off by default; Settings > Send run stats turns it on per phone. Each run's summary (no name, no
   device id) goes to Workers KV `paulbordjadze-com-wrong-way` (binding `WW_KV`) as `run:<time>`, kept 400 days.
   Read it signed in at `/wrong-way/runs` (latest 300, JSON).
+- **Home screen:** `manifest.webmanifest` and `icons/` (The Sign, drawn in `icons/sign.svg`) are served without the
+  password, so Add to Home Screen gives a full-screen app. In a browser tab, the first tap on a mode goes full screen
+  where the browser allows it.
+- **Versions:** the home screen shows `version <RELEASE> · <build>`. RELEASE is in `game/config.js` (bump it when you
+  ship); the build is a hash of the game's files, also at `/wrong-way/version`. Between runs the page checks that
+  address and reloads itself into a new deploy, so nobody clears caches or reinstalls.
 
 ## Testing
 

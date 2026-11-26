@@ -1,6 +1,9 @@
 // Every tuning number in one place. Distances are world pixels unless named in metres; 20 px = 1 m.
 // The world is H tall and W wide (main.js picks W from the screen; races use RACE_W so both phones match).
 
+// Bump RELEASE with each change you ship; the home screen shows it next to the build's hash.
+export const RELEASE = 2;
+
 export const T = {
   H: 860,
   RACE_W: 430,

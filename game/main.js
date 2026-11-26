@@ -1,5 +1,5 @@
 // The page: screens, input, the fixed-step loop, sound and the voice, and the race room.
-import { T } from './config.js';
+import { T, RELEASE } from './config.js';
 import { newRun, step, summary, progressOf, clamp } from './sim.js';
 import { draw } from './draw.js';
 import { audio } from './audio.js';
@@ -36,6 +36,8 @@ function show(id) {
   screen = id;
   for (const k of ['home', 'settings', 'lobby', 'pick', 'end']) $(k).hidden = k !== id;
   $('quit').hidden = id !== 'play';
+  keepAwake(id === 'play');
+  if (id === 'home' || id === 'end') setTimeout(checkVersion, 1500);
   if (id === 'home') { $('home-best').textContent = P.best > 0 ? `best ${P.best} m` : ''; startDemo(); }
 }
 
@@ -302,5 +304,34 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+// ---- Feeling like an app: full screen, portrait, screen kept awake, and new versions without fuss ----
+const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
+function goFullscreen() {
+  const el = document.documentElement;
+  if (!standalone && !document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => window.screen.orientation?.lock?.('portrait')).catch(() => {});
+}
+for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', goFullscreen);
+let wake = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
+    else if (!on && wake) { await wake.release(); wake = null; }
+  } catch { wake = null; }
+}
+const BUILD = document.querySelector('meta[name=ww-version]')?.content || 'dev';
+$('version').textContent = `version ${RELEASE} · ${BUILD}`;
+// Between runs (home, settings, end screen, never mid-race), check for a new deploy and quietly reload into it.
+async function checkVersion() {
+  if (BUILD === 'dev' || document.hidden || ['play', 'lobby', 'pick'].includes(screen) || (screen === 'end' && mode === 'online')) return;
+  try {
+    const v = (await (await fetch('version', { cache: 'no-store' })).text()).trim();
+    if (!/^[0-9a-f]{8}$/.test(v) || v === BUILD || screen === 'play') return;
+    try { if (sessionStorage.getItem('ww-reloaded-for') === v) return; sessionStorage.setItem('ww-reloaded-for', v); } catch {} // once per version, never a loop
+    location.reload();
+  } catch {}
+}
+setInterval(checkVersion, 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); keepAwake(!document.hidden && screen === 'play'); });
+
 show('home');
 requestAnimationFrame(frame);

@@ -75,6 +75,25 @@ async function wiggle(page, ms) {
   check(errors.length === 0, 'endless: no page errors ' + errors.join(' | '));
 }
 
+// an app on the phone: manifest and icons load signed out, the version shows, a new deploy reloads the page between runs
+{
+  const { page, ctx } = await phonePage('paul');
+  const m = await page.evaluate(() => fetch(document.querySelector('link[rel=manifest]').href).then((r) => r.json()));
+  check(m.display === 'fullscreen' && m.start_url === '/wrong-way/' && m.icons.length >= 2, 'home screen: manifest says full screen, starts at /wrong-way/');
+  const signedOut = await browser.newContext();
+  const icon = await signedOut.request.get(BASE + 'icons/icon-180.png');
+  check(icon.status() === 200 && icon.headers()['content-type'] === 'image/png', 'home screen: icon loads without the password');
+  await signedOut.close();
+  const shown = await page.locator('#version').textContent();
+  check(/^version \d+ · [0-9a-f]{8}$/.test(shown), `version on the home screen: "${shown}"`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/home.png` });
+  await page.route('**/wrong-way/version', (r) => r.fulfill({ body: 'deadbeef', contentType: 'text/plain' }));
+  const reloaded = page.waitForEvent('load', { timeout: 10000 }).then(() => true).catch(() => false);
+  await page.click('#open-settings'); await page.click('#close-settings'); // back on home: it checks for a new version
+  check(await reloaded, 'a new deploy: the home screen reloads into it');
+  await ctx.close();
+}
+
 // race the voice
 {
   const { page, errors } = await phonePage('paul');
