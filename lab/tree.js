@@ -17,4 +17,7 @@ export const TREE = [
   // Idea jam, the night of 2026-11-25 ET. Each leaf is one idea/ branch: your words, then what got built.
   { id: 'jam-1125', name: 'Jam 2026-11-25', line: 'One night of quick ideas. Prune freely: deleting a branch deletes its preview.', parent: 'main', branches: [] },
   { id: 'mused', name: 'Mused', line: 'Things you mused about earlier, built as thin slices during the jam.', parent: 'jam-1125', branches: [] },
+  { id: 'roast', name: 'End-screen roast', line: 'Mused: an end-screen roast. Built: Endless end screen roasts how you drove (panic swerves, grip, close calls, what hit you). Local rules, no LLM.', parent: 'mused', branches: ['idea/roast'] },
+  { id: 'moments', name: 'Designed road moments', line: 'Mused: "a gap that swaps sides twice". Built: every ~16 rows past 250 m, three full rows whose one gap goes far side, other side, back. Left: the pileup reward and the amber wall.', parent: 'mused', branches: ['idea/moments'] },
+  { id: 'best-ghost', name: 'Ghost of your best', line: 'Mused: a local ghost of your best run to race. Built: Endless replays your best run\'s road (same seed) with a faint car on your old line. Drifts if your dial moved or a rage went differently.', parent: 'mused', branches: ['idea/best-ghost'] },
 ];
