@@ -98,13 +98,14 @@ function makeCar(s, kind, lane) {
     g: kind === 'rage' ? 0 : grow(s, kind), phase: cr() * Math.PI * 2, r: cr, blink: 0, moves: 0, targetX: null, near: {} };
   // body language (Paul: "tinier, much simpler, car personality... car body language, both IRL and in rocket league"):
   // a few drivers per road; how they sit and wobble tells you what they'll do (PERSONAS in road-language.js)
-  if (['slate', 'white', 'amber'].includes(kind) && !s.race) { const x = cr(); c.persona = x < 0.45 ? 'calm' : x < 0.65 ? 'timid' : x < 0.85 ? 'bold' : 'jumpy'; }
+  // just-fun: no personas, a car does what it looks like
+  if (false && ['slate', 'white', 'amber'].includes(kind) && !s.race) { const x = cr(); c.persona = x < 0.45 ? 'calm' : x < 0.65 ? 'timid' : x < 0.85 ? 'bold' : 'jumpy'; }
   if (c.persona === 'bold') c.own *= 1.15;
   if (kind === 'white') { c.own = T.ONCOMING * (2.4 + c.g * 1.2); c.y -= 260; }
   if (kind === 'tank') { c.own = -s.speed * 0.45; c.fireT = 1; }
   if (kind === 'amber') {
     c.cruise = 0.5 + cr() * 0.15; c.own = -s.speed * c.cruise; c.y = -h - 10;
-    const roll = cr();
+    const roll = s.race ? cr() : (cr(), 1); // just-fun: slow ones just cruise, no brake-checks or drifts
     if (roll < 0.45) c.plan = { what: 'brake', atY: s.H * (0.2 + cr() * 0.2) };
     else if (roll < 0.8) c.plan = { what: 'drift', atY: s.H * (0.18 + cr() * 0.22), dir: lane === 0 ? 1 : lane === r.lanes - 1 ? -1 : cr() < 0.5 ? -1 : 1 };
   }
@@ -433,6 +434,7 @@ function closeCall(s, v, c) {
   const pay = Math.round(Math.min(8, 2 + v.streak) * (1 + s.heat) * (wrong ? 2 : 1)); // baited: up to double; the wrong side doubles it again
   if (v.id === 'me') {
     s.closeN++; s.bestStreak = Math.max(s.bestStreak, v.streak);
+    if (!s.race) s.boost = Math.min(320, (s.boost || 0) + 8 + Math.min(10, v.streak) * 2); // just-fun: every shave kicks you faster; the chain is the throttle
     if (s.rage && s.rage.phase === 'calm') s.rage.anger += T.RAGE.close * s.dial;
   }
   if (v.id === 'me') { s.style = Math.min(1, s.style + 0.12); c.honk = 0.7; c.tOff = Math.min(0.6, c.tOff + 0.4); }
@@ -658,7 +660,12 @@ export function step(s, dt, input) {
   const { r } = s;
   s.t += dt;
   if (s.race) s.speed = Math.min(T.MAX_SPEED, s.speed + T.RACE_RAMP * dt);
-  else s.speed = Math.min(T.MAX_SPEED, s.speed + T.ENDLESS_RAMP * s.dial * Math.max(0.3, 1 - (s.speed - T.START_SPEED) / 700) * dt);
+  else { // just-fun: the road's own pace ramps slowly; your chain rides on top of it and drains when the chain breaks
+    s.base = s.base ?? s.speed; s.boost = s.boost || 0;
+    s.base = Math.min(T.MAX_SPEED, s.base + T.ENDLESS_RAMP * s.dial * Math.max(0.3, 1 - (s.base - T.START_SPEED) / 700) * dt);
+    if (s.t - s.me.lastNm > T.CLOSE_STREAK_S) s.boost = Math.max(0, s.boost - 160 * dt);
+    s.speed = Math.min(T.MAX_SPEED, s.base + s.boost);
+  }
   s.dist += (s.speed * dt) / T.PX_PER_M;
   // idea/best-ghost: the road comes in sections, each from its own seed, so one section can repeat while another varies
   if (s.sectionSeed) {
@@ -732,7 +739,7 @@ export function step(s, dt, input) {
   }
   moodTick(s, dt);
   if (s.rage) rageTick(s, dt);
-  if (!s.race) { directorTick(s, dt); feelTick(s, dt); } // the hot lanes are off (hotTick): Paul read the red chevrons as noise
+  if (!s.race) { directorTick(s, dt); } // just-fun: no moods (the road flashed its beams at every close call) // the hot lanes are off (hotTick): Paul read the red chevrons as noise
 }
 
 // ---- The director (one road, after Paul got bored): no dead air between rages ----
@@ -750,7 +757,7 @@ function directorTick(s, dt) {
   if (s.quietMax === undefined) s.quietMax = 7 + s.rng() * 4;
   // the lorry gets a setup so it reads as THE moment: everything puts its hazards on, skid marks streak down the road,
   // the picture tilts, and 1.6 s later it comes in sideways with a pileup behind it
-  if (!s.bigWarn && !s.bigDone && s.dist > s.bigAt && !s.threat && !(s.rage && s.rage.anger > 0.85)) { s.bigWarn = s.t; emit(s, 'lorryWarn'); }
+  if (!s.bigWarn && !s.bigDone && s.dist > s.bigAt && !s.threat && !(s.rage && s.rage.anger > 0.85)) { s.bigWarn = s.t; s.boost = 0; emit(s, 'lorryWarn'); } // just-fun: the lorry slams your speed back to the road's, so it's fair
   if (s.bigWarn && !s.bigDone && !s.move && s.t - s.bigWarn > 1.6) s.move = 'lorry';
   threatTick(s, dt);
   if (!s.move && s.t > 5 && s.t - (s.lastBeat ?? 0) > s.quietMax && !s.threat) {
@@ -764,11 +771,13 @@ function directorTick(s, dt) {
 // me with a row of obstacles over and over, feels like there needs to be more stuff that can happen") ----
 // Each has its own shape and its own tell, and they unlock as the run goes on (tierOf): rows are now the minority.
 const tierOf = (s) => (s.dist > 1300 ? 2 : s.dist > 450 ? 1 : 0);
-const MOVES = [ // [move, tier it unlocks at, weight when the road is cold, weight when warm]
+const MOVES_ALL = [ // [move, tier it unlocks at, weight when the road is cold, weight when warm]
   ['trail', 0, 1, 5], ['parting', 0, 0, 2], ['swap', 0, 1, 0.5], ['pullout', 0, 2, 0.5], ['feint', 0, 2, 1],
   ['tailgater', 1, 3, 1], ['narrowing', 1, 2, 0.5], ['hush', 1, 2, 1], ['highbeams', 1, 2, 1],
   ['convoy', 2, 3, 1], ['truck', 2, 3, 1],
 ];
+const MOVES = [['trail', 0, 1, 1]]; // just-fun: one road move only, the gold path (the lorry and the rages stay)
+
 function pickMove(s) {
   const f = friendliness(s), warm = f > 0.25, tier = tierOf(s);
   const fresh = (m) => s.known && !s.known.has(m) && s.lesson && s.t - s.lesson.until < 25; // new moves at least 25 s apart, so each one sinks in

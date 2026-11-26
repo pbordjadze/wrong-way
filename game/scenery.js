@@ -297,3 +297,24 @@ export function skidMarks(context, state) {
     ctx.bezierCurveTo(x + 30 * Math.sin(i), s.H * 0.3 * k, x - 40, s.H * 0.5 * k, x + 20 * (i - 1.5), s.H * 0.75 * k); ctx.stroke();
   }
 }
+
+// ---- just-fun: your chain, worn on the car. A blue tick round your nose for each shave (ten to a ring), a gold
+// bead for each full ring; the arc fades as the chain's three seconds run out, and it falls away when it breaks.
+export function chain(context, state) {
+  ctx = context; s = state;
+  const me = s.me, n = me.streak || 0, left = 1 - (s.t - me.lastNm) / T.CLOSE_STREAK_S;
+  if (s.race || n < 1 || left <= 0 || s.dead) return;
+  const ticks = n % 10 || 10, rings = Math.floor((n - 1) / 10), R = me.w * 1.45, cy = me.y + me.h * 0.05;
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.globalAlpha = 0.35 + 0.65 * Math.min(1, left * 1.6);
+  ctx.strokeStyle = left < 0.3 && Math.floor(s.t * 10) % 2 ? C.reflector : C.you; ctx.lineWidth = 4.5;
+  for (let i = 0; i < ticks; i++) { // from the left of the nose round to the right, over the top
+    const a = Math.PI + (i + 0.5) / 10 * Math.PI, x = me.x + Math.cos(a) * R, y = cy + Math.sin(a) * R * 1.1;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(me.x + Math.cos(a) * (R + 11), cy + Math.sin(a) * (R + 11) * 1.1); ctx.stroke();
+  }
+  ctx.strokeStyle = C.you; ctx.lineWidth = 1.5; ctx.globalAlpha *= 0.6; // the time left: a thin arc that shrinks
+  ctx.beginPath(); ctx.ellipse(me.x, cy, R - 4, (R - 4) * 1.1, 0, Math.PI * 1.5 - left * Math.PI * 0.5, Math.PI * 1.5 + left * Math.PI * 0.5); ctx.stroke();
+  ctx.globalAlpha = 1; ctx.fillStyle = C.gift;
+  for (let i = 0; i < Math.min(rings, 8); i++) { const x = me.x + (i - (Math.min(rings, 8) - 1) / 2) * 9; ctx.beginPath(); ctx.arc(x, cy - R * 1.1 - 20, 4, 0, 7); ctx.fill(); }
+  ctx.restore();
+}

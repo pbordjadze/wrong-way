@@ -116,6 +116,7 @@ export function draw(context, state, effects) {
   SC.glare(ctx, s);
   SC.gantry(ctx, s);
   SC.payoff(ctx, s, fx);
+  SC.chain(ctx, s);
   drawRacer(me, s.dead ? '#24344f' : C.you, true);
 
   for (const p of fx.parts) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 3)); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }

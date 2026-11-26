@@ -212,6 +212,7 @@ export function drawScratch(context, state, effects) {
   if (fx.shudder > 0) { ctx.save(); ctx.translate((Math.random() - 0.5) * 4, 0); }
   drawRacer(me, s.dead ? '#24344f' : YOU, true);
   if (fx.shudder > 0) ctx.restore();
+  SC.chain(ctx, s);
 
   // sparks: scratches flicked off in their colour
   for (const p of fx.parts) {
@@ -411,7 +412,7 @@ function fCity() { // storefronts scratched into the margins, lamp pools brushed
   } });
   for (let y = -160 + roll(160), i = 0; y < s.H + 160; y += 160, i++) for (const [x, sd] of [[r.x, 0], [r.x + r.w, 1]]) {
     seedFor(860 + i * 2 + sd);
-    ctx.save(); ctx.translate(x, y); ctx.scale(1, 1 + gear * 0.35); dye(ctx, -r.lane * 1.6, -r.lane * 1.1, r.lane * 3.2, r.lane * 2.2, P.lamp, 0.09, 0); ctx.restore();
+    ctx.save(); ctx.translate(x, y); ctx.scale(1, 1 + gear * 0.35); dye(ctx, -r.lane * 1.6, -r.lane * 1.1, r.lane * 3.2, r.lane * 2.2, P.lamp, 0.05, 0); ctx.restore();
     ctx.fillStyle = s.rage && s.rage.phase !== 'calm' ? DANGER : P.lamp; ctx.fillRect(x - 4, y - 3, 8, 6);
   }
   const oy = -300 + roll(900); // the overpass: a band of cross-hatching with its lit edge scratched hard

@@ -184,7 +184,8 @@ function startRun(m, seed = (Math.random() * 2 ** 31) | 0, side = 0) {
   G = m === 'endless' ? loadG() : null; runSec = {}; cur = null;
   const race = m !== 'endless';
   fit(race ? T.RACE_W : soloW());
-  run = newRun({ mode: m, W: view.W, seed, road: m === 'endless' ? roadBeat().road : null, startSpeed: m === 'endless' ? engagingSpeed() : null, sectionSeed: G ? sectionSeed : null, side, dial: P.dial, cross: P.settings.cross, rageWon: P.rageWon, best: P.best, known: m === 'endless' ? (P.known || []) : null });
+  run = newRun({ mode: m, W: view.W, seed, road: null, // just-fun: no relationship beats (they closed lanes and changed rules under you)
+     startSpeed: m === 'endless' ? engagingSpeed() : null, sectionSeed: G ? sectionSeed : null, side, dial: P.dial, cross: P.settings.cross, rageWon: P.rageWon, best: P.best, known: m === 'endless' ? (P.known || []) : null });
   if (G) run.ghost = { x: null, y: run.me.y, w: run.me.w, h: run.me.h, prog: 0, stall: 0, tilt: 0, mode: null };
   if (m === 'online') run.ghost = { x: null, y: run.me.y + run.me.h, w: run.me.w, h: run.me.h, prog: 0, stall: 0, tilt: 0 };
   demo = null; target = run.me.x; fx.parts.length = fx.rings.length = 0;
@@ -262,6 +263,7 @@ function handle(s) {
         fx.whoosh.push({ side: e.side, streak: e.streak, t: 0 });
         if (e.streak >= 3) fx.edgeBlue = 1;
         if (e.streak >= 5) { fx.flash = Math.max(fx.flash, 0.15); fx.rings.push({ x: s.me.x, y: s.me.y, color: '#fff', size: 3, t: 0 }); }
+        if (e.streak % 10 === 0) { fx.shockT = 0.9; fx.flash = Math.max(fx.flash, 0.3); sparks(s.me.x, s.me.y, '#ffc83c', 40, 320); audio.sfx('survived'); } // every tenth link: a gold shockwave
         audio.sfx('close', panX(e.x) * 0.5, e.streak);
         break;
       case 'crash':
@@ -372,7 +374,12 @@ function endRun() {
     line = mode === 'cpu' ? RACE_END[won ? 'cpuLose' : 'cpuWin'] : trashLine(won ? 'win' : 'lose') || RACE_END[won ? 'win' : 'lose'];
     note = `by ${margin} m`;
   }
-  $('end-big').innerHTML = big; $('end-line').textContent = mode === 'endless' ? roadLine : line; if (mode === 'endless') $('end-note').innerHTML = meters(); else $('end-note').textContent = note; // one road: the road's one line, end screen only
+  if (mode === 'endless') { // just-fun: two goals, your distance and your longest chain of shaves
+    const ch = s.bestStreak || 0, newChain = ch > (P.bestChain || 0); P.bestChain = Math.max(P.bestChain || 0, ch); profile.save(P);
+    line = ch >= 2 ? `longest chain ${ch}${newChain ? ', a new best' : ''}` : 'shave them to chain';
+    note = `${sum.metres >= P.best && sum.metres > 0 ? 'new best distance' : `best ${P.best} m`} · best chain ${P.bestChain}`;
+  }
+  $('end-big').innerHTML = big; $('end-line').textContent = line; $('end-note').textContent = note; // one road: the road's one line, end screen only
   $('end-again').textContent = mode === 'online' ? 'Back to the room' : 'Again';
   endAt = performance.now();
   signFace('end-sign', mode === 'endless' ? roadBeat().at : 0);

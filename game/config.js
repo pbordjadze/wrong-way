@@ -19,16 +19,17 @@ export const T = {
   RACE_M: 1500,
   ONCOMING: 140, // oncoming cars' own speed toward you
   ROW_GAP: 420, // road scrolled between rows
-  FILL_MIN: 0.15, // share of lanes filled per row, at start speed ...
-  FILL_MAX: 0.40, // ... and at max speed, both x dial
-  FILL_CAP: 0.45,
+  FILL_MIN: 0.3, // just-fun: dense from the start // share of lanes filled per row, at start speed ...
+  FILL_MAX: 0.5, // ... and at max speed, both x dial
+  FILL_CAP: 0.55,
 
   CAR_W: 0.56, // lanes
   CAR_LEN: 1.85, // x width
   PLAYER_W: 0.54,
 
   // Endless unlocks, metres / dial. Races use RACE_AT.
-  ENDLESS_AT: { slate: 0, amber: 350, teal: 700, yellow: 1700, white: 3400, hunter: 5500, tank: 9400, black: 13000 },
+  // just-fun: four kinds whose moves you can read at a glance (lane-changers, weavers, lights-off and the tank are out)
+  ENDLESS_AT: { slate: 0, white: 500, amber: 1100, hunter: 2600, teal: 1e9, yellow: 1e9, tank: 1e9, black: 1e9 },
   RACE_AT: { slate: 0, teal: 120, yellow: 300, white: 520, hunter: 780 },
   GROW_M: { endless: 1800, race: 600 }, // a kind's behaviour grows over this many metres after it unlocks
   BOSS_EVERY_M: [1500, 2200],
@@ -47,8 +48,8 @@ export const T = {
   OIL_STALL: 1.2,
 
   // Close calls
-  CLOSE_GAP: 0.5, // x player width
-  CLOSE_STREAK_S: 2.5,
+  CLOSE_GAP: 0.85, // just-fun: shaving a car is the verb, so it counts from further out // x player width
+  CLOSE_STREAK_S: 3,
 
   // Rage (Endless)
   RAGE: {
