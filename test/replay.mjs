@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { newRun, step, summary } from '../game/sim.js';
 
 export function replay(trace) {
-  const s = newRun({ mode: trace.mode || 'endless', W: trace.W, seed: trace.seed, dial: trace.dial, cross: trace.cross, rageWon: trace.rageWon, best: trace.best });
+  const s = newRun({ mode: trace.mode || "endless", W: trace.W, seed: trace.seed, startSpeed: trace.startSpeed, dial: trace.dial, cross: trace.cross, rageWon: trace.rageWon, best: trace.best });
   const input = trace.input ? trace.input.split(',').map((p) => p.split(':').map((v) => parseInt(v, 36))) : [];
   let i = 0, next = input.length ? input[0][0] : Infinity, x = s.me.x;
   for (let n = 0; n < trace.steps && !s.over; n++) {

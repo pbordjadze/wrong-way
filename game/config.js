@@ -2,7 +2,7 @@
 // The world is H tall and W wide (main.js picks W from the screen; races use RACE_W so both phones match).
 
 // Bump RELEASE with each change you ship; the home screen shows it next to the build's hash.
-export const RELEASE = 2;
+export const RELEASE = 3;
 
 export const T = {
   H: 860,
@@ -19,16 +19,17 @@ export const T = {
   RACE_M: 1500,
   ONCOMING: 140, // oncoming cars' own speed toward you
   ROW_GAP: 420, // road scrolled between rows
-  FILL_MIN: 0.15, // share of lanes filled per row, at start speed ...
-  FILL_MAX: 0.40, // ... and at max speed, both x dial
-  FILL_CAP: 0.45,
+  FILL_MIN: 0.3, // just-fun: dense from the start // share of lanes filled per row, at start speed ...
+  FILL_MAX: 0.5, // ... and at max speed, both x dial
+  FILL_CAP: 0.55,
 
   CAR_W: 0.56, // lanes
   CAR_LEN: 1.85, // x width
   PLAYER_W: 0.54,
 
   // Endless unlocks, metres / dial. Races use RACE_AT.
-  ENDLESS_AT: { slate: 0, amber: 350, teal: 700, yellow: 1700, white: 3400, hunter: 5500, tank: 9400, black: 13000 },
+  // just-fun: four kinds whose moves you can read at a glance (lane-changers, weavers, lights-off and the tank are out)
+  ENDLESS_AT: { slate: 0, white: 500, amber: 1100, hunter: 2600, teal: 1e9, yellow: 1e9, tank: 1e9, black: 1e9 },
   RACE_AT: { slate: 0, teal: 120, yellow: 300, white: 520, hunter: 780 },
   GROW_M: { endless: 1800, race: 600 }, // a kind's behaviour grows over this many metres after it unlocks
   BOSS_EVERY_M: [1500, 2200],
@@ -47,8 +48,8 @@ export const T = {
   OIL_STALL: 1.2,
 
   // Close calls
-  CLOSE_GAP: 0.5, // x player width
-  CLOSE_STREAK_S: 2.5,
+  CLOSE_GAP: 0.85, // just-fun: shaving a car is the verb, so it counts from further out // x player width
+  CLOSE_STREAK_S: 3,
 
   // Rage (Endless)
   RAGE: {
@@ -65,20 +66,23 @@ export const T = {
 };
 
 export const KINDS = {
-  slate:  { color: '#5b6573' },          // drives straight
-  amber:  { color: '#e0913a' },          // goes your way slowly; brakes or drifts (tells: brake-light flicker, wheels turn)
-  teal:   { color: '#2fb59a' },          // weaves
-  yellow: { color: '#ffd23a' },          // blinks, then changes lane
+  slate:  { color: '#6b7686' },          // drives straight
+  amber:  { color: '#b7a07c' },          // goes your way slowly; brakes or drifts (tells: brake-light flicker, wheels turn)
+  teal:   { color: '#2aa58c' },          // weaves
+  yellow: { color: '#9a72ff' },          // blinks, then changes lane
   white:  { color: '#e3e8ee' },          // fast
-  hunter: { color: '#a46bff' },          // steers at you (violet: red is kept for danger)
+  hunter: { color: '#3a3f4b' },          // steers at you (violet: red is kept for danger)
   tank:   { color: '#6b7a3c' },          // late boss, fires shells
   black:  { color: '#262b36' },          // lights off
-  rage:   { color: '#c8263c' },          // rage-attack rows
+  rage:   { color: '#e8242f' },          // rage-attack rows
+  lorry:  { color: '#c9c4b8' },          // the set piece: a jack-knifed trailer
+  truck:  { color: '#c9c4b8' },          // a threat: overtakes slowly, then drifts into your lane
+  cone:   { color: '#e8242f' },          // a threat: the road narrowing
 };
 
 export const POWERUPS = {
   shield:  { color: '#e8f6ff' },
-  dozer:   { color: '#ffcc33' },
+  dozer:   { color: '#f2efe6' },
   rockets: { color: '#33f0c0' },
   oil:     { color: '#9dff5a' },
 };
