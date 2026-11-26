@@ -40,7 +40,7 @@ export function newRun({ mode, W, seed, dial = 1, cross = T.CROSS, rageWon = 0, 
     met: new Set(['slate']), intro: null, pickupDue: false,
     nextPickupT: T.PICKUP_FIRST_S[race ? 'race' : 'endless'], nextBossM: null,
     bonus: 0, closeN: 0, bestStreak: 0, passedBest: false, dead: false, cause: null, over: false, winner: null,
-    mood: 0, heat: 0, calm: 0,
+    mood: 0, heat: 0, calm: 0, style: 0.3, // style (idea/temper): 0 driving defensively .. 1 driving aggressively
     read: { prevX: null, vel: 0, revRate: 0, tension: 0, panic: 0, tensionSum: 0, n: 0, lastDir: 0 },
     rage: race ? null : { anger: 0, phase: 'calm', lastEnd: 0, n: 0, attacks: 0, kind: null, fx: 0 },
     me: null, rivals: [], ghost: null,
@@ -83,6 +83,7 @@ function makeCar(s, kind, lane) {
   const cx = r.x + r.lane * (lane + (tank ? 1 : 0.5));
   const cr = seeded(Math.floor(s.rng() * 2 ** 32));
   const c = { id: s.carN = (s.carN || 0) + 1, kind, lane, w, h, x: cx - w / 2, baseX: cx - w / 2, y: -h - cr() * 30, own: T.ONCOMING * (0.8 + cr() * 0.4),
+    tOff: (cr() - 0.5) * 0.5, temper: s.style, honk: 0,
     g: kind === 'rage' ? 0 : grow(s, kind), phase: cr() * Math.PI * 2, r: cr, blink: 0, moves: 0, targetX: null, near: {} };
   if (kind === 'white') { c.own = T.ONCOMING * (2.4 + c.g * 1.2); c.y -= 260; }
   if (kind === 'tank') { c.own = -s.speed * 0.45; c.fireT = 1; }
@@ -131,6 +132,7 @@ function spawnRow(s) {
   s.nextOpen = Math.floor(s.rng() * L);
   const fill = Math.min((T.FILL_MIN + ((s.speed - T.START_SPEED) / (T.MAX_SPEED - T.START_SPEED)) * (T.FILL_MAX - T.FILL_MIN)) * s.dial, T.FILL_CAP);
   const skip = new Set([open]);
+  const busy = 0.75 + 0.6 * s.style; // aggressive driving: crazy traffic; defensive: a quiet road
   // Endless: now and then a slow amber car going your way, never more than two at once
   if (!s.race && s.met.has('amber') && s.rng() < 0.13 && s.cars.filter((c) => c.kind === 'amber' && c.y < s.me.y).length < 2) {
     const cand = [...Array(L).keys()].filter((i) => i !== open);
@@ -141,7 +143,7 @@ function spawnRow(s) {
   let placed = 0;
   for (let i = 0; i < L; i++) {
     if (skip.has(i)) continue;
-    if (s.rng() < fill || (placed === 0 && i === L - 1)) {
+    if (s.rng() < Math.min(T.FILL_CAP, fill * busy) || (placed === 0 && i === L - 1)) {
       const k = blackOK && s.rng() < 0.12 ? 'black' : pickKind(s);
       s.cars.push(makeCar(s, k, i)); placed++;
     }
@@ -207,6 +209,14 @@ function behave(s, c, dt) {
       emit(s, 'fire', { x: ox });
     }
   }
+  // temper: an angry car leans toward you as it comes; a calm one eases away and gives you room
+  if (!s.race && !c.rage && ['slate', 'teal', 'white'].includes(c.kind) && ahead && c.y > 0) {
+    const toward = Math.sign(me.x - (c.x + c.w / 2)), lean = (c.temper - 0.5) * 2;
+    if (Math.abs(lean) > 0.3) c.x += toward * lean * r.lane * 0.35 * dt;
+  }
+  c.honk = Math.max(0, c.honk - dt);
+  c.tOff = Math.max(-0.5, c.tOff - dt * 0.05); // a honk's grudge fades
+  c.temper = clamp(s.style + c.tOff, 0, 1);
   c.x = clamp(c.x, r.x + 2, r.x + r.w - c.w - 2);
 }
 function slide(c, v) {
@@ -289,6 +299,7 @@ function closeCall(s, v, c) {
     s.closeN++; s.bestStreak = Math.max(s.bestStreak, v.streak);
     if (s.rage && s.rage.phase === 'calm') s.rage.anger += T.RAGE.close * s.dial;
   }
+  if (v.id === 'me') { s.style = Math.min(1, s.style + 0.12); c.honk = 0.7; c.tOff = Math.min(0.6, c.tOff + 0.4); }
   if (s.race) v.lost -= pay; else s.bonus += pay;
   emit(s, 'close', { who: v.id, streak: v.streak, x: c.x + c.w / 2, side: c.x + c.w / 2 > v.x ? 1 : -1 });
 }
@@ -347,6 +358,9 @@ function readThumb(s, x, dt) {
   const t = clamp(0.55 * Math.min(1, R.revRate / 5) + 0.45 * Math.min(1, Math.abs(R.vel) / 3), 0, 1);
   R.tension += (t - R.tension) * (1 - Math.exp(-dt / 1.5));
   R.tensionSum += R.tension * dt; R.n += dt;
+  // style drifts toward how you're steering: fast, twitchy thumbs read aggressive; smooth ones defensive
+  const want = clamp(0.1 + Math.abs(R.vel) * 0.35 + R.revRate * 0.08, 0, 1);
+  s.style += (want - s.style) * (1 - Math.exp(-dt / 3));
 }
 
 // ---- Mood: one value from calm (-1) to bait (+1), from how well you're doing ----

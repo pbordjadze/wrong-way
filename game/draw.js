@@ -10,7 +10,8 @@ export function draw(context, state, effects) {
   ctx.save();
   if (fx.shake > 0) ctx.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake);
   ctx.fillStyle = '#07080c'; ctx.fillRect(-40, -40, s.W + 80, s.H + 80);
-  ctx.fillStyle = '#161922'; ctx.fillRect(r.x, -40, r.w, s.H + 80);
+  const st = s.style ?? 0.3; // the road warms when you drive mean and cools when you drive kind
+  ctx.fillStyle = `rgb(${Math.round(14 + 34 * st)},${Math.round(26 - 10 * st)},${Math.round(42 - 24 * st)})`; ctx.fillRect(r.x, -40, r.w, s.H + 80);
 
   // lane dashes scroll with the road
   fx.dash = (fx.dash + s.speed * fx.dt) % 60;
@@ -115,11 +116,44 @@ function drawCar(c) {
   body(c);
   if (c.kind === 'white') { ctx.fillStyle = 'rgba(10,14,22,.4)'; ctx.fillRect(c.x + c.w * 0.44, c.y + 2, c.w * 0.12, c.h - 4); }
   if (c.kind === 'hunter') { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(c.x + c.w / 2, c.y + c.h * 0.42, c.w * 0.12, 0, 7); ctx.fill(); }
-  ctx.fillStyle = '#fff6d8';
-  ctx.fillRect(c.x + c.w * 0.08, c.y + c.h - 6, c.w * 0.22, 4); ctx.fillRect(c.x + c.w * 0.7, c.y + c.h - 6, c.w * 0.22, 4);
+  face(c);
   if (c.kind === 'yellow' && c.blink > 0 && Math.floor(c.blink * 8) % 2 === 0) { // its blinker, on the side it's about to move to
     const sx = c.dir < 0 ? c.x - 3 : c.x + c.w - 4;
     ctx.fillStyle = '#ffb000'; ctx.fillRect(sx, c.y + 2, 7, 6); ctx.fillRect(sx, c.y + c.h - 8, 7, 6);
+  }
+}
+// Temper (idea/temper): headlights are the car's face. Angry: slanted, narrowed, hot, flashing high beams and
+// honk lines. Calm: round soft lights and slow hazards, the polite kind of driver.
+function face(c) {
+  const t = c.temper ?? 0.5, ang = Math.max(0, (t - 0.5) * 2), calm = Math.max(0, (0.5 - t) * 2);
+  const y = c.y + c.h - 5, lw = c.w * 0.32, cx = c.x + c.w / 2;
+  if (ang > 0.15 || c.honk > 0) { // high beams flicker when it's mad or honking
+    const on = c.honk > 0 ? Math.floor(c.honk * 14) % 2 === 0 : Math.sin(s.t * 9 + c.phase) > 1 - ang * 0.5;
+    if (on) {
+      const g = ctx.createRadialGradient(cx, y, 2, cx, y + c.h * 1.2, c.h * 1.6);
+      g.addColorStop(0, 'rgba(255,250,225,.55)'); g.addColorStop(1, 'rgba(255,250,225,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, y + c.h * 1.2, c.h * 1.6, 0, 7); ctx.fill();
+    }
+  }
+  ctx.fillStyle = ang > 0.3 ? `rgb(255,${Math.round(246 - 120 * ang)},${Math.round(216 - 170 * ang)})` : '#fff6d8';
+  for (const side of [-1, 1]) {
+    const x0 = cx + side * c.w * 0.42, x1 = cx + side * (c.w * 0.42 - lw);
+    if (calm > 0.3) { ctx.beginPath(); ctx.arc((x0 + x1) / 2, y, 3.2, 0, 7); ctx.fill(); continue; }
+    // the inner end dips: a frown; more anger, more slant and a narrower eye
+    const slant = 1 + ang * 6, hgt = 5 - ang * 2;
+    ctx.beginPath(); ctx.moveTo(x0, y - hgt / 2 - slant * 0.3); ctx.lineTo(x1, y - hgt / 2 + slant); ctx.lineTo(x1, y + hgt / 2 + slant); ctx.lineTo(x0, y + hgt / 2); ctx.closePath(); ctx.fill();
+  }
+  if (calm > 0.3 && Math.floor(s.t * 1.6 + c.phase) % 2 === 0) { // hazards
+    ctx.fillStyle = 'rgba(255,176,0,.85)';
+    ctx.fillRect(c.x - 1, c.y + 3, 4, 4); ctx.fillRect(c.x + c.w - 3, c.y + 3, 4, 4);
+  }
+  if (c.honk > 0) { // honk: little lines thrown off the bumper
+    ctx.strokeStyle = `rgba(255,240,200,${(c.honk / 0.7).toFixed(2)})`; ctx.lineWidth = 2;
+    const k = 1 - c.honk / 0.7;
+    for (const a of [-0.9, -0.3, 0.3, 0.9]) {
+      const r0 = c.w * (0.35 + k * 0.5), r1 = r0 + 6;
+      ctx.beginPath(); ctx.moveTo(cx + Math.sin(a) * r0, y + Math.cos(a) * r0); ctx.lineTo(cx + Math.sin(a) * r1, y + Math.cos(a) * r1); ctx.stroke();
+    }
   }
 }
 function body(c) {
