@@ -6,6 +6,10 @@
 // Behind the password: the game's files (bundled into the Worker), the race rooms (one Durable Object per room,
 // a WebSocket relay; each phone sends only its own car) and the run log (opt-in in the game, anonymous: a
 // summary of the run and nothing about who played, kept in Workers KV as `run:<time>`).
+//
+// The lab (README, *The lab*): every idea/ branch gets its own preview, a copy of the game at its own address,
+// behind the same password, labelled with its branch, with its own race rooms and its own run log. Previews of
+// other branches serve no game. /wrong-way/lab on the real site draws lab/tree.js with each idea's live previews.
 import INDEX from './index.html';
 import LOGIN from './login.html';
 import CONFIG from './game/config.js' with { type: 'text' };
@@ -21,6 +25,7 @@ import MANIFEST from './manifest.webmanifest' with { type: 'text' };
 import ICON180 from './icons/icon-180.png' with { type: 'bytes' };
 import ICON192 from './icons/icon-192.png' with { type: 'bytes' };
 import ICON512 from './icons/icon-512.png' with { type: 'bytes' };
+import { TREE } from './lab/tree.js';
 
 const BASE = '/wrong-way/';
 const FILES = {
@@ -46,12 +51,24 @@ async function version() {
   }
   return built;
 }
+// Which copy of the game this is: '' on paulbordjadze.com, the branch's slug on an idea/ branch's preview
+// (idea/ghost-run is served at idea-ghost-run-paulbordjadze-com.<account>.workers.dev), null on any other preview,
+// which serves no game. WW_TEST_HOST stands in for the address in local tests.
+const ACCOUNT = '9345a762807b6a886381e46d5788eada', WORKER = 'paulbordjadze-com';
+const PREVIEW_HOST = '-paulbordjadze-com.paul-bordjadze.workers.dev';
+function labOf(url, env) {
+  const host = env.WW_TEST_HOST || url.hostname;
+  if (!host.endsWith('.workers.dev')) return '';
+  const slug = host.endsWith(PREVIEW_HOST) ? host.slice(0, -PREVIEW_HOST.length) : '';
+  return /^idea-[a-z0-9-]+$/.test(slug) ? slug : null;
+}
 const COOKIE = 'ww';
 const LONG = 400 * 24 * 3600; // browsers cap cookies at 400 days; a home-screen app keeps its own, so it signs in once
 
 export async function wrongWay(request, env, url, { notFound }) {
   if (url.pathname === '/wrong-way') return Response.redirect(new URL(BASE, url), 301);
-  if (!env.WW_PASSWORD) return notFound(env, url);
+  const lab = labOf(url, env);
+  if (!env.WW_PASSWORD || lab === null) return notFound(env, url);
   const rest = url.pathname.slice(BASE.length), method = request.method;
   if (rest === 'version' && method === 'GET') {
     return new Response(await version(), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
@@ -71,13 +88,19 @@ export async function wrongWay(request, env, url, { notFound }) {
       return Response.redirect(new URL(BASE + '?wrong', url), 303);
     }
     return new Response(null, { status: 303, headers: {
-      location: BASE, 'set-cookie': `${COOKIE}=${await token(env)}; Path=${BASE}; Max-Age=${LONG}; HttpOnly; Secure; SameSite=Lax`,
+      location: BASE, 'set-cookie': cookie(await token(env)),
     } });
+  }
+
+  // The lab page's links carry the sign-in, so a preview (another address, so another cookie) needs no typing.
+  if (lab && rest === '' && method === 'GET' && url.searchParams.has('k')) {
+    const ok = await same(url.searchParams.get('k'), await token(env));
+    return new Response(null, { status: 303, headers: { location: BASE, ...(ok ? { 'set-cookie': cookie(await token(env)) } : {}) } });
   }
 
   if (!(await signedIn(request, env))) {
     if (rest === '' && (method === 'GET' || method === 'HEAD')) {
-      const page = LOGIN.replace('<!--wrong-->', url.searchParams.has('wrong') ? '<p class="wrong">Not that one.</p>' : '');
+      const page = labelled(lab, LOGIN).replace('<!--wrong-->', url.searchParams.has('wrong') ? '<p class="wrong">Not that one.</p>' : '');
       // 401, so a signed-out probe (everything/check.py --live) sees it as private
       return new Response(method === 'HEAD' ? null : page, { status: 401, headers: { ...HTML, 'cache-control': 'no-store' } });
     }
@@ -89,16 +112,29 @@ export async function wrongWay(request, env, url, { notFound }) {
     if (!/^[a-z0-9-]{1,24}$/.test(name) || request.headers.get('upgrade') !== 'websocket' || !env.WW_ROOM) return new Response('Expected a WebSocket', { status: 426 });
     return env.WW_ROOM.get(env.WW_ROOM.idFromName(name)).fetch(request);
   }
-  if (rest === 'runs') return runs(request, env);
+  if (rest === 'runs') return runs(request, env, lab);
+  if (rest === 'lab' && !lab && method === 'GET') return new Response(await labPage(env, await token(env)), { headers: { ...HTML, 'cache-control': 'no-store' } });
   if (method !== 'GET' && method !== 'HEAD') return new Response(null, { status: 405 });
   if (rest === '' || rest === 'index.html') {
-    const page = INDEX.replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
+    const page = labelled(lab, INDEX).replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
     return new Response(method === 'HEAD' ? null : page, { headers: HTML });
   }
   if (Object.hasOwn(FILES, rest)) {
     return new Response(method === 'HEAD' ? null : FILES[rest], { headers: { 'content-type': 'text/javascript; charset=utf-8', ...PRIVATE } });
   }
   return notFound(env, url);
+}
+
+const cookie = (value) => `${COOKIE}=${value}; Path=${BASE}; Max-Age=${LONG}; HttpOnly; Secure; SameSite=Lax`;
+
+// On a preview, the tab's title and a tag in the corner name the branch, so nobody mistakes it for the real game.
+function labelled(lab, page) {
+  if (!lab) return page;
+  const name = lab.replace('-', '/');
+  return page.replace('<title>Wrong Way</title>', `<title>${name} · Wrong Way</title>`).replace('</body>',
+    `<div style="position:fixed;z-index:9;left:max(10px,env(safe-area-inset-left));top:calc(env(safe-area-inset-top,0px) + 10px);pointer-events:none;`
+    + `padding:4px 8px;border-radius:6px;background:#ff8a1a;color:#07080c;font:900 11px ui-monospace,Menlo,monospace;letter-spacing:.06em">`
+    + `LAB · ${name}</div>\n</body>`);
 }
 
 async function token(env) {
@@ -120,7 +156,8 @@ async function same(a, b) {
 // The run log: POST one summary (the game does this only when "Send run stats" is on); GET the latest.
 const FIELDS = { mode: 'string', seconds: 'number', metres: 'number', cause: 'string', closeCalls: 'number', bestStreak: 'number',
   crashes: 'number', tension: 'number', panic: 'number', dial: 'number', winner: 'string' };
-async function runs(request, env) {
+async function runs(request, env, lab) {
+  const prefix = lab ? `run:${lab}:` : 'run:'; // the lab's runs share one namespace, apart from main's
   if (!env.WW_KV) return new Response(null, { status: 503 });
   if (request.method === 'POST') {
     const text = await request.text();
@@ -135,14 +172,78 @@ async function runs(request, env) {
     const r = body.rage;
     if (r && typeof r === 'object') run.rage = { attacks: +r.attacks || 0, survived: +r.survived || 0, kind: typeof r.kind === 'string' ? r.kind.slice(0, 12) : null };
     run.at = new Date().toISOString();
-    await env.WW_KV.put(`run:${run.at}:${crypto.randomUUID().slice(0, 6)}`, JSON.stringify(run), { expirationTtl: 400 * 24 * 3600 });
+    await env.WW_KV.put(`${prefix}${run.at}:${crypto.randomUUID().slice(0, 6)}`, JSON.stringify(run), { expirationTtl: 400 * 24 * 3600 });
     return new Response(null, { status: 204 });
   }
   if (request.method !== 'GET') return new Response(null, { status: 405 });
-  const list = await env.WW_KV.list({ prefix: 'run:', limit: 1000 });
-  const keys = list.keys.map((k) => k.name).sort().reverse().slice(0, 300);
+  const list = await env.WW_KV.list({ prefix, limit: 1000 });
+  const keys = list.keys.map((k) => k.name).filter((k) => lab || /^run:\d/.test(k)).sort().reverse().slice(0, 300);
   const all = await Promise.all(keys.map((k) => env.WW_KV.get(k, 'json')));
   return new Response(JSON.stringify(all.filter(Boolean), null, 1), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' } });
+}
+
+// /wrong-way/lab: lab/tree.js as a tree, with each idea/ branch's preview under its node. The live previews come from
+// the Cloudflare API, read with WW_CF_TOKEN (a Worker secret that can only read this account's Workers).
+async function livePreviews(env) {
+  const api = async (path) => {
+    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/workers/workers/${WORKER}/${path}`,
+      { headers: { authorization: `Bearer ${env.WW_CF_TOKEN}` } });
+    if (!r.ok) throw new Error(`Cloudflare API ${r.status}`);
+    return (await r.json()).result;
+  };
+  const ideas = (await api('previews?per_page=100')).filter((p) => p.name.startsWith('idea/'));
+  return Promise.all(ideas.map(async (p) => {
+    let message = '';
+    try { message = (await api(`previews/${p.id}/deployments?per_page=1`))[0]?.annotations?.['workers/message'] || ''; } catch {}
+    return { name: p.name, url: p.urls?.[0], at: p.deployed_on || p.updated_on, line: message.split('\n')[0] };
+  }));
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const et = (iso) => iso ? new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET' : '';
+
+async function labPage(env, tok) {
+  let live = null, problem = '';
+  if (!env.WW_CF_TOKEN) problem = 'The Worker secret WW_CF_TOKEN isn\'t set, so live branches can\'t be listed.';
+  else try { live = await livePreviews(env); } catch (e) { problem = `Couldn't list the branches (${esc(e.message)}).`; }
+  const byName = new Map((live || []).map((b) => [b.name, b]));
+  const ids = new Set(TREE.map((n) => n.id)), placed = new Set();
+  const branch = (name) => {
+    const b = byName.get(name);
+    placed.add(name);
+    if (!b) return `<li class="gone">${esc(name)} <small>${live ? 'gone: drop it from tree.js' : ''}</small></li>`;
+    return `<li><a href="${esc(b.url)}/wrong-way/?k=${tok}">${esc(b.name)}</a><small>${esc(b.line)}</small><small>${esc(et(b.at))}</small></li>`;
+  };
+  const node = (n, seen) => {
+    if (seen.has(n.id)) return '';
+    seen.add(n.id);
+    const kids = TREE.filter((k) => k.parent === n.id).map((k) => node(k, seen)).join('');
+    const own = (n.branches || []).map(branch).join('');
+    const home = n.id === 'main' ? `<li><a href="./">paulbordjadze.com/wrong-way</a><small>the real game</small></li>` : '';
+    return `<li class="node"><b>${esc(n.name)}</b><small>${esc(n.line)}</small>`
+      + (home || own ? `<ul class="branches">${home}${own}</ul>` : '') + (kids ? `<ul>${kids}</ul>` : '') + '</li>';
+  };
+  const seen = new Set();
+  const roots = TREE.filter((n) => !n.parent || !ids.has(n.parent)).map((n) => node(n, seen)).join('');
+  const unsorted = (live || []).filter((b) => !placed.has(b.name)).sort((a, b) => (b.at || '').localeCompare(a.at || '')).map((b) => branch(b.name)).join('');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow">
+<title>Lab · Wrong Way</title><style>
+:root { color-scheme: dark; } body { margin: 0; background: #07080c; color: #f2efe6; font: 15px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  padding: max(20px, env(safe-area-inset-top)) 16px 40px; max-width: 640px; margin: 0 auto; }
+h1 { font-size: 34px; font-style: italic; margin: 0 0 4px; text-shadow: -2px 0 0 #3d9bff, 2px 0 0 #ff8a1a; }
+ul { list-style: none; margin: 6px 0 0; padding-left: 16px; border-left: 1px solid rgba(255,255,255,.15); }
+body > ul { padding-left: 0; border: 0; } li { margin: 10px 0; } small { display: block; color: #8a8f9c; font-size: 12px; }
+.branches li { margin: 6px 0; } .branches { border-left-color: #3d9bff; }
+a { color: #3d9bff; font-weight: 700; } .gone { color: #8a8f9c; text-decoration: line-through; } .gone small { text-decoration: none; }
+.note { color: #ff8a1a; } footer { margin-top: 32px; color: #8a8f9c; font-size: 12px; } footer p { margin: 6px 0; }
+</style></head><body>
+<h1>The lab</h1><small>Every idea/ branch, under the idea it belongs to.</small>
+${problem ? `<p class="note">${problem}</p>` : ''}
+<ul>${roots}</ul>
+${unsorted ? `<h2 style="font-size:16px;margin-top:28px">Unsorted</h2><small>Live idea/ branches that wrong-way/lab/tree.js doesn't place yet.</small><ul class="branches">${unsorted}</ul>` : ''}
+<footer><p>Start an idea: a branch named idea/&lt;something&gt;. Its preview shows up here a minute or two after it's pushed.</p>
+<p>Prune: delete the branch, and its preview goes with it. Arrange the tree: edit wrong-way/lab/tree.js on main.</p></footer>
+</body></html>`;
 }
 
 // A race room: relays each message to the other phone(s) and tells everyone how many others are there.
