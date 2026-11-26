@@ -40,11 +40,13 @@ export function newRun({ mode, W, seed, dial = 1, cross = T.CROSS, rageWon = 0, 
     met: new Set(['slate']), intro: null, pickupDue: false,
     nextPickupT: T.PICKUP_FIRST_S[race ? 'race' : 'endless'], nextBossM: null,
     bonus: 0, closeN: 0, bestStreak: 0, passedBest: false, dead: false, cause: null, over: false, winner: null,
-    mood: 0, heat: 0, calm: 0, style: 0.3, // style (idea/temper): 0 driving defensively .. 1 driving aggressively
+    mood: 0, heat: 0, calm: 0, style: 0.3, mySide: null, // style (idea/temper): 0 driving defensively .. 1 driving aggressively
     read: { prevX: null, vel: 0, revRate: 0, tension: 0, panic: 0, tensionSum: 0, n: 0, lastDir: 0 },
     rage: race ? null : { anger: 0, phase: 'calm', lastEnd: 0, n: 0, attacks: 0, kind: null, fx: 0 },
     me: null, rivals: [], ghost: null,
   };
+  // two-way road (idea/temper): a yellow line down the middle; your side is left or right, nothing says which
+  if (!race) s.mySide = s.rng() < 0.5 ? 'left' : 'right';
   s.me = racer('me', s, r.x + r.w * (race ? (side ? 0.65 : 0.35) : 0.5));
   if (mode === 'cpu') {
     const v = racer('cpu', s, r.x + r.w * 0.65);
@@ -141,8 +143,15 @@ function spawnRow(s) {
   }
   const blackOK = !s.race && s.met.has('black');
   let placed = 0;
+  const mine = (i) => s.mySide && (s.mySide === 'left' ? i < Math.floor(L / 2) : i >= Math.floor(L / 2));
   for (let i = 0; i < L; i++) {
     if (skip.has(i)) continue;
+    if (mine(i)) { // your side: traffic going your way, slow, that you overtake; it lingers, so fewer of them
+      if (s.rng() < Math.min(T.FILL_CAP, fill * busy) * 0.35 && !s.cars.some((c) => c.lane === i && c.y < c.h * 3)) {
+        const c = makeCar(s, 'amber', i); if (c.plan && c.plan.what === 'drift') c.plan = null; s.cars.push(c); placed++;
+      }
+      continue;
+    }
     if (s.rng() < Math.min(T.FILL_CAP, fill * busy) || (placed === 0 && i === L - 1)) {
       const k = blackOK && s.rng() < 0.12 ? 'black' : pickKind(s);
       s.cars.push(makeCar(s, k, i)); placed++;
@@ -384,7 +393,8 @@ function readThumb(s, x, dt) {
   R.tension += (t - R.tension) * (1 - Math.exp(-dt / 1.5));
   R.tensionSum += R.tension * dt; R.n += dt;
   // style drifts toward how you're steering: fast, twitchy thumbs read aggressive; smooth ones defensive
-  const want = clamp(0.1 + Math.abs(R.vel) * 0.35 + R.revRate * 0.08, 0, 1);
+  const half = s.r.x + Math.floor(s.r.lanes / 2) * s.r.lane, wrong = s.mySide && ((s.mySide === 'left') !== (x < half));
+  const want = clamp(0.1 + Math.abs(R.vel) * 0.35 + R.revRate * 0.08 + (wrong ? 0.3 : 0), 0, 1); // the wrong side reads as aggressive
   s.style += (want - s.style) * (1 - Math.exp(-dt / 3));
 }
 

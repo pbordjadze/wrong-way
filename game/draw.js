@@ -16,7 +16,9 @@ export function draw(context, state, effects) {
   // lane dashes scroll with the road
   fx.dash = (fx.dash + s.speed * fx.dt) % 60;
   ctx.fillStyle = 'rgba(255,255,255,.09)';
-  for (let i = 1; i < r.lanes; i++) for (let y = -60 + fx.dash; y < s.H; y += 60) ctx.fillRect(r.x + i * r.lane - 1, y, 2, 26);
+  const mid = s.mySide ? Math.floor(r.lanes / 2) : -1;
+  for (let i = 1; i < r.lanes; i++) if (i !== mid) for (let y = -60 + fx.dash; y < s.H; y += 60) ctx.fillRect(r.x + i * r.lane - 1, y, 2, 26);
+  if (mid > 0) { ctx.fillStyle = 'rgba(255,200,40,.75)'; ctx.fillRect(r.x + mid * r.lane - 4, -40, 3, s.H + 80); ctx.fillRect(r.x + mid * r.lane + 1, -40, 3, s.H + 80); } // the double yellow line
 
   // edge walls: blue when it's easing off, red pulse when it's baiting you, flooded red in a rage
   const rage = s.rage ? s.rage.fx : 0, beat = fx.beat;
