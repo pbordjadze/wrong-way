@@ -543,8 +543,8 @@ function frame(now) {
   // sleep: breathing and the drone
   const sp = run && run.sleep ? sleepP(run) : 0, sleeping = !!(run && run.sleep && (screen === 'play'));
   if (sleeping && !paused) breathTick(real, sp);
-  if (screen === 'sleep') { const k = Math.max(0, 1 - (performance.now() - sleepAt) / 90e3); breathTick(real, 1); audio.sleep({ level: k, p: 1, breath: breath.v }); }
-  else audio.sleep({ level: sleeping ? Math.min(1, sp * 12) : 0, p: sleeping ? sp : 0, breath: breath.v });
+  if (screen === 'sleep') { const k = Math.max(0, 1 - (performance.now() - sleepAt) / 90e3); breathTick(real, 1); audio.sleep({ level: k, p: 1, breath: breath.v, pan: breath.sw }); }
+  else audio.sleep({ level: sleeping ? Math.min(1, (run.t - run.sleep.from) / 5) : 0, p: sleeping ? sp : 0, breath: breath.v, pan: breath.sw });
   // draw
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.fillStyle = '#07080c'; ctx.fillRect(0, 0, innerWidth, innerHeight);
@@ -553,8 +553,8 @@ function frame(now) {
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, s.W, s.H); ctx.clip();
     const swang = run && run.sleep && s === run ? sleepP(s) : 0;
     if (swang) { // swangin': the whole picture leans slow and wide, side to side, like a slab easing through traffic
-      const k = Math.min(1, swang * 4) * Math.sin(s.t * 0.55);
-      ctx.translate(s.W / 2, s.H * 0.7); ctx.rotate(0.022 * k); ctx.translate(-s.W / 2 + 6 * k, -s.H * 0.7);
+      const k = Math.min(1, (s.t - s.sleep.from) / 8) * breath.sw; // in time with the light and the sound
+      ctx.translate(s.W / 2, s.H * 0.7); ctx.rotate(0.018 * k); ctx.translate(-s.W / 2 + 5 * k, -s.H * 0.7);
     }
     draw(ctx, s, fx);
     if (swang) sleepVeil(ctx, s, swang);
@@ -571,10 +571,13 @@ function frame(now) {
 // incredibly invasive to put you to sleep." The Sleep button starts it; after 11 PM Endless slides into it on its
 // own after 90 s. Over five minutes the road slows to a crawl and empties, nothing can kill you, the picture goes warm
 // and dark, a halo round your car swells and shrinks for you to breathe with (8 s a breath, slowing to 13 s), and in
-// your ears the game's own sound sinks under a low drone and surf that swells with each breath in. Then the screen goes
+// your ears the game's own sound sinks under a screwed wash (game/audio.js › sleep, sources in looks/sleep.md), a light
+// and a bowl tone swing slowly left and right together, and surf swells with each breath in. Then the screen goes
 // black and says one thing, and the game won't open again for six hours (unless you hold a button for 4 s).
-const breath = { ph: 0, v: 0 };
+const breath = { ph: 0, v: 0, swPh: 0, sw: 0 };
 function breathTick(dt, p) {
+  // the swing: left, right and back, once every 7 s, slowing to 11 s (bilateral: "not too fast"); eased at each end
+  breath.swPh = (breath.swPh + dt / (7 + 4 * p)) % 1; breath.sw = Math.sin(breath.swPh * Math.PI * 2);
   const period = 8 + 5 * p, inF = 0.4 - 0.08 * p; // breathe in for 40% of it, out for longer as you settle
   breath.ph = (breath.ph + dt / period) % 1;
   const x = breath.ph;
@@ -600,11 +603,17 @@ function sleepVeil(c, s, p) {
   const g = c.createRadialGradient(me.x, me.y, R * 0.15, me.x, me.y, R);
   g.addColorStop(0, `rgba(255,170,90,${(a * 0.7).toFixed(3)})`); g.addColorStop(0.6, `rgba(255,140,60,${(a * 0.25).toFixed(3)})`); g.addColorStop(1, 'rgba(255,120,40,0)');
   c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(me.x - R, me.y - R, R * 2, R * 2);
+  // the light to follow with your eyes: a soft warm lamp gliding left and right across the road, the bowl tone
+  // sounding on its side as it reaches each end
+  const ox = s.W / 2 + breath.sw * s.W * 0.38, oy = s.H * 0.36, la = 0.5 * (1 - Math.max(0, p - 0.8) / 0.2), OR = s.W * 0.09;
+  const og = c.createRadialGradient(ox, oy, 0, ox, oy, OR);
+  og.addColorStop(0, `rgba(255,214,160,${la.toFixed(3)})`); og.addColorStop(0.35, `rgba(255,170,100,${(la * 0.4).toFixed(3)})`); og.addColorStop(1, 'rgba(255,140,60,0)');
+  c.fillStyle = og; c.fillRect(ox - OR, oy - OR, OR * 2, OR * 2);
   // candy paint: a slow sheen of purple into teal sliding over your car
   const sh = (s.t * 0.25) % 1, cg = c.createLinearGradient(me.x - me.w, me.y - me.h, me.x + me.w, me.y + me.h);
   cg.addColorStop(0, 'rgba(150,60,255,0)'); cg.addColorStop(Math.max(0, sh - 0.15), 'rgba(150,60,255,0)'); cg.addColorStop(sh, `rgba(170,90,255,${(0.55 * (1 - p * 0.5)).toFixed(3)})`);
-  cg.addColorStop(Math.min(1, sh + 0.12), 'rgba(60,220,220,0.25)'); cg.addColorStop(1, 'rgba(60,220,220,0)');
-  c.fillStyle = cg; c.fillRect(me.x - me.w / 2, me.y - me.h / 2, me.w, me.h);
+  cg.addColorStop(Math.min(1, sh + 0.12), `rgba(60,220,220,${(0.22 * (1 - p)).toFixed(3)})`); cg.addColorStop(1, 'rgba(60,220,220,0)');
+  c.fillStyle = cg; c.beginPath(); c.roundRect ? c.roundRect(me.x - me.w * 0.42, me.y - me.h * 0.45, me.w * 0.84, me.h * 0.9, me.w * 0.3) : c.rect(me.x - me.w * 0.42, me.y - me.h * 0.45, me.w * 0.84, me.h * 0.9); c.fill();
   c.restore();
 }
 const SLEEP_KEY = 'ww-sleep-until';
