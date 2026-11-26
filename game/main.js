@@ -97,7 +97,7 @@ function engagingSpeed() {
   e.forEach(([sp, sc], i) => { const b = Math.floor(sp / 60) * 60, w = 0.5 + i / e.length; (buckets[b] ||= [0, 0]); buckets[b][0] += sc * w; buckets[b][1] += w; });
   let best = null, bestScore = -1;
   for (const [b, [sum, w]] of Object.entries(buckets)) if (w >= 2 && sum / w + b / 6000 > bestScore) { bestScore = sum / w + b / 6000; best = +b; } // ties lean faster
-  return best === null ? null : Math.max(T.START_SPEED, best - 30);
+  return best === null ? null : Math.max(T.START_SPEED, Math.min(T.START_SPEED + 120, best - 90)); // Paul, release 6: "Needs to be a little slower when you restart endless mode again"
 }
 
 // ---- A ghost that learns you (idea/best-ghost) ----
