@@ -13,13 +13,13 @@
 // flicker and dust. Nothing here is the only way to learn anything.
 
 let ac = null, master = null, film = null, noiseBuf = null, eng = null, mus = null, bed = null, on = true, lastWhoosh = 0;
-let wowPhase = 0;
+let wowPhase = 0, duck = 1, slp = null;
 
 export const audio = {
   get on() { return on; },
   set on(v) { on = v; if (ac) (v ? ac.resume() : ac.suspend()).catch(() => {}); if (v) start(); },
   start,
-  engine, music, sfx, tick,
+  engine, music, sfx, tick, sleep,
 };
 
 function start() {
@@ -98,7 +98,7 @@ function engine(speed, running, calm) {
   eng.a.frequency.setTargetAtTime(f, t, 0.08); eng.b.frequency.setTargetAtTime(f * 0.5, t, 0.08);
   eng.lp.frequency.setTargetAtTime((260 + speed * 0.9) * (1 - 0.5 * calm), t, 0.1);
   eng.g.gain.setTargetAtTime(running ? 0.05 * (1 - 0.5 * calm) : 0, t, 0.15);
-  master.gain.setTargetAtTime(0.6 * (1 - 0.3 * calm), t, 0.3);
+  master.gain.setTargetAtTime(0.6 * (1 - 0.3 * calm) * duck, t, 0.3);
 }
 
 // ---- the music: a small sequencer, sixteen steps a bar ----
@@ -226,4 +226,99 @@ function sfx(name, x = 0, n = 0) {
     case 'mood:laughing': [0, 0.1, 0.2, 0.3].forEach((d) => tone(700, 600, 0.07, 0.04, 'square', 0, d)); break;
     default: if (name.startsWith('mood:')) tone(chordNow[1] * 2, chordNow[1] * 2, 0.4, 0.03, 'triangle');
   }
+}
+
+// ---- Sleep (idea/sleep): no beat at all. A syrupy, screwed wash that swings side to side ----
+// Paul, round two: "it's still a driving beat... focus more on what makes something a slow hypnotic sleepy experience",
+// with DJ Screw as the blueprint. What the reading said (sources in looks/sleep.md):
+//  - music people pick for sleep is slower (about 60-80 BPM), quieter, darker (brightness is the biggest tell),
+//    mostly major, instrumental, with few accents, often with rain or surf under it;
+//  - Screw slowed records to 60-70 BPM and pitched them down ("a mellow, heavy sound"; slowing "adds space and
+//    bottom") and played two copies against each other, repeating phrases (the chop);
+//  - bilateral stimulation is sound and sight going slowly left and right, "not too fast".
+// So: soft major-seventh chords, pitched down and sagging like a slowed tape, swelling in over seconds with no attack;
+// two copies of the wash, one a few drifting milliseconds behind on the other side, swinging across your ears; a
+// slow phrase that sometimes catches and repeats, softly; a bowl tone at each end of the swing, left then right, in
+// time with the light on screen; surf under it all that rises as you breathe in. The tempo itself slows as you go.
+// level 0..1 is how present it is, p 0..1 how far the wind-down is, breath 0..1 the breathing guide, pan -1..1 the swing.
+// It goes straight to the speakers, not through the film's optical track, so the low end survives.
+function sleep({ level = 0, p = 0, breath = 0, pan = 0 } = {}) {
+  if (!ac || !on) return;
+  const t = now();
+  duck = 1 - 0.98 * Math.min(1, level * 1.5); // the game's own music and engine sink away first
+  if (!slp) {
+    if (level <= 0) return;
+    const out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination);
+    // surf: brown noise through a lowpass that opens as you breathe in
+    const len = ac.sampleRate * 4, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    let last = 0; for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+    const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300; lp.Q.value = 0.4;
+    const sg = ac.createGain(); sg.gain.value = 0; src.connect(lp); lp.connect(sg); sg.connect(out); src.start();
+    // the wash: everything tonal goes in here, through a dark filter, then out as two copies
+    const wash = ac.createGain(), dark = ac.createBiquadFilter(); dark.type = 'lowpass'; dark.frequency.value = 900; dark.Q.value = 0.7;
+    wash.connect(dark);
+    const pa = pannerOr(out), pb = pannerOr(out), ga = ac.createGain(), gb = ac.createGain(); ga.gain.value = 0.62; gb.gain.value = 0.5;
+    dark.connect(ga); ga.connect(pa.node);
+    const dl = ac.createDelay(0.2); dl.delayTime.value = 0.045; // the second copy, a little behind
+    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.06; lg.gain.value = 0.018; lfo.connect(lg); lg.connect(dl.delayTime); lfo.start(); // drifting against the first
+    dark.connect(dl); dl.connect(gb); gb.connect(pb.node);
+    // a long, dark tail so nothing ever stops dead
+    const tail = ac.createDelay(1.5), fb = ac.createGain(), tl = ac.createBiquadFilter(); tail.delayTime.value = 0.92; fb.gain.value = 0.45; tl.type = 'lowpass'; tl.frequency.value = 600;
+    dark.connect(tail); tail.connect(tl); tl.connect(fb); fb.connect(tail); const tg = ac.createGain(); tg.gain.value = 0.35; tl.connect(tg); tg.connect(out);
+    // the drone: a low fifth, detuned so it beats very slowly
+    const dg = ac.createGain(); dg.gain.value = 0; dg.connect(out);
+    for (const [f, v, det] of [[ROOT / 2, 0.5, 0], [ROOT / 2, 0.35, 4], [ROOT * 0.75, 0.2, -3]]) {
+      const o = ac.createOscillator(), og = ac.createGain(); o.type = 'sine'; o.frequency.value = f; o.detune.value = det; og.gain.value = v; o.connect(og); og.connect(dg); o.start();
+    }
+    slp = { out, lp, sg, dg, wash, dark, pa, pb, next: t + 0.5, bar: 0, side: 0, chord: CHORDS[0] };
+  }
+  slp.out.gain.setTargetAtTime(Math.max(0, Math.min(1, level)), t, 1.5);
+  slp.sg.gain.setTargetAtTime(0.04 + 0.26 * breath, t, 0.4);
+  slp.lp.frequency.setTargetAtTime(160 + 440 * breath, t, 0.5);
+  slp.dg.gain.setTargetAtTime(0.09 * (1 - 0.4 * p), t, 1);
+  slp.dark.frequency.setTargetAtTime(900 - 450 * p, t, 2); // darker as you go
+  slp.pa.set(pan * 0.55, t); slp.pb.set(-pan * 0.55, t); // swangin': the two copies swing past each other
+  // a bowl tone at each end of the swing, on that side
+  const side = pan > 0.96 ? 1 : pan < -0.96 ? -1 : 0;
+  if (side && side !== slp.side && level > 0.2) bowl(side, t, p);
+  if (side) slp.side = side;
+  washTick(t, p);
+}
+function pannerOr(to) {
+  if (!ac.createStereoPanner) return { node: to, set() {} };
+  const n = ac.createStereoPanner(); n.connect(to);
+  return { node: n, set(v, t) { n.pan.setTargetAtTime(Math.max(-1, Math.min(1, v)), t, 0.25); } };
+}
+// D major sevenths, then down: Dmaj7, Bm9, Gmaj7, A6sus, all pitched ~3 semitones down (screwed)
+const SCREW = 0.84, ROOT = 146.83 * SCREW;
+const CHORDS = [[146.83, 185, 220, 277.18], [123.47, 146.83, 185, 277.18], [98, 146.83, 196, 246.94], [110, 146.83, 185, 220]].map((c) => c.map((f) => f * SCREW));
+const PHRASE = [[0, 3], [2, 2], [1, 3]]; // chord-tone index, octave up from it, in beats; a slow falling phrase
+function washTick(t, p) {
+  const bpm = 64 - 14 * p, beat = 60 / bpm, barLen = beat * 8; // two slow bars a chord, and slower still as you go
+  while (slp.next < t + 0.5) {
+    const at = slp.next, ch = CHORDS[slp.bar % CHORDS.length]; slp.chord = ch; slp.bar++;
+    for (const [i, f] of ch.entries()) swell(f, at, barLen * 1.35, i === 0 ? 0.05 : 0.032, i % 2 ? 'triangle' : 'sine');
+    swell(ch[0] / 2, at, barLen * 1.3, 0.07, 'sine'); // the bottom
+    if (slp.bar % 2 === 0) { // the phrase, every other chord, an octave up, soft as breath
+      let bt = at + beat * 2;
+      for (const [k, len] of PHRASE) { swell(ch[k] * 2, bt, beat * len * 1.4, 0.018, 'sine', 0.35); bt += beat * len; }
+      if (Math.random() < 0.45) { const f = ch[PHRASE[PHRASE.length - 1][0]] * 2; swell(f, bt, beat * 1.2, 0.013, 'sine', 0.3); swell(f, bt + beat * 0.75, beat * 1.5, 0.009, 'sine', 0.3); } // the chop: it catches, and repeats
+    }
+    slp.next += barLen;
+  }
+}
+// a note with no attack: it swells in, sags in pitch like a slowed tape, and fades out long
+function swell(f, at, dur, vol, type = 'sine', rise = null) {
+  const o = ac.createOscillator(), g = ac.createGain(), a = rise ?? Math.min(2.5, dur * 0.3);
+  o.type = type; o.frequency.value = f; o.detune.setValueAtTime(0, at); o.detune.linearRampToValueAtTime(-22, at + dur);
+  g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + a); g.gain.setTargetAtTime(0.0001, at + a + dur * 0.2, dur * 0.25);
+  o.connect(g); g.connect(slp.wash); o.start(at); o.stop(at + dur * 1.6 + 1);
+}
+function bowl(side, t, p) { // soft singing-bowl tone: two close sines, no click, panned to that ear
+  const f = slp.chord[side > 0 ? 2 : 1] * 2, g = ac.createGain(), pn = pannerOr(slp.out);
+  pn.set(side * 0.85, t); if (pn.node.pan) pn.node.pan.value = side * 0.85;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.03 * (1 - 0.5 * p), t + 0.25); g.gain.setTargetAtTime(0.0001, t + 0.3, 1.1);
+  g.connect(pn.node);
+  for (const m of [1, 1.004, 2.76]) { const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f * m; const og = ac.createGain(); og.gain.value = m > 2 ? 0.12 : 0.5; o.connect(og); og.connect(g); o.start(t); o.stop(t + 6); }
 }
