@@ -265,6 +265,7 @@ function handle(s) {
       case 'launch': if (mine) audio.sfx('launch'); break;
       case 'fire': audio.sfx('boom', panX(e.x)); break;
       case 'pileup': sparks(e.x, e.y, '#ffe27a', 24, 280); sparks(e.x, e.y, '#e0913a', 14, 200); fx.shake = Math.max(fx.shake, 6); audio.sfx('crunch', panX(e.x)); break;
+      case 'moment': audio.sfx('windup'); fx.shake = Math.max(fx.shake, 2); break;
       case 'brake': audio.sfx('horn', panX(e.x)); break;
       case 'oil': if (mine && mode === 'online') room?.send({ oil: { x: (e.slick.x - s.r.x) / s.r.w, P: e.slick.P } }); break;
       case 'oilHit': sparks(e.x, e.y, '#9dff5a', 14); audio.sfx('bump', panX(e.x)); break;

@@ -133,6 +133,18 @@ function spawnRow(s) {
     emit(s, 'boss');
     return;
   }
+  // Designed moment (idea/moments): every ~16 rows past 250 m, three full rows whose one gap swaps sides twice
+  if (!s.race && !s.moment && s.dist > 250 && s.rowN % 16 === 0) {
+    const a = s.rng() < 0.5 ? 0 : L - 1, b = L - 1 - a;
+    s.moment = { i: 0, gaps: [a, b, a] };
+    emit(s, 'moment');
+  }
+  if (s.moment) {
+    const g = s.moment.gaps[s.moment.i++];
+    for (let i = 0; i < L; i++) if (i !== g) s.cars.push(makeCar(s, 'slate', i));
+    if (s.moment.i >= s.moment.gaps.length) { s.moment = null; s.nextOpen = Math.floor(s.rng() * L); }
+    return;
+  }
   if (s.nextOpen === null) s.nextOpen = Math.floor(s.rng() * L);
   const open = clamp(Math.min(L - 1, s.nextOpen), s.closed || 0, L - 1 - (s.closed || 0));
   s.nextOpen = Math.floor(s.rng() * L);
