@@ -28,6 +28,7 @@ function start() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   try {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} // iOS: sound on in the game means sound, even with the ringer switch on silent
     ac = new AC();
     master = ac.createGain(); master.gain.value = 0.6; master.connect(ac.destination);
     // the optical track: high-pass, low-pass, a soft clip
@@ -136,8 +137,15 @@ function music(st) {
     chordNow = ch;
     const v = (f0, f1, dur, vol, type) => tone(f0, f1, dur, vol, type, 0, 0, g, at);
     const nz = (dur, f, vol) => noise(dur, 'highpass', f, f, vol, 0, g, at);
-    // the safe grain's bell (grain.js): the root while you're on the line, up for right, down for left, every eighth
-    if (guide && i % 2 === 0) { const f = guide.d === 0 ? ch[0] * 4 : guide.d === 1 ? ch[1] * 4 : guide.d >= 2 ? ch[2] * 4 : guide.d === -1 ? ch[2] * 2 : ch[1] * 2; v(f, f, stp * 1.2, guide.on ? 0.03 : 0.022, 'sine'); }
+    // the safe grain's bell (grain.js): a small bell over the music, outside its filter so it carries. The root while
+    // you're on the line, higher for right, lower for left; it rings on the beat, and at once when the line picks a
+    // new lane (half a second before it moves)
+    if (guide && (i % 4 === 0 || guide.d !== mus.lastD)) {
+      const f = 2 * (guide.d === 0 ? ch[0] * 4 : guide.d === 1 ? ch[1] * 4 : guide.d >= 2 ? ch[2] * 4 : guide.d === -1 ? ch[2] * 2 : ch[1] * 2);
+      const vol = guide.on ? 0.07 : 0.09;
+      tone(f, f, 0.55, vol, 'sine', 0, 0, film, at); tone(f * 2.76, f * 2.76, 0.18, vol * 0.3, 'sine', 0, 0, film, at); // a struck bell: the note and its bright partial
+      mus.lastD = guide.d;
+    }
     if (rage === 'attack') { // a drone and a hammer
       if (i % 2 === 0) v(150, 60, 0.12, 0.5, 'square');
       if (i % 8 === 0) v(ch[0], ch[0] * 0.97, stp * 8, 0.2, 'sawtooth');
