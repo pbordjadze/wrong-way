@@ -214,6 +214,23 @@ export function hotLanes(context, state) {
   ctx.fillStyle = hexA(C.danger, 0.5); ctx.fillRect(x0, -40, 2, s.H + 80); ctx.fillRect(x0 + w - 2, -40, 2, s.H + 80);
 }
 
+// ---- The ghost (Paul: "Ghost is a little distracting"): hidden in Endless, except as you close on your best ----
+export function ghostAlpha(state) {
+  if (state.race) return 0.85;
+  const left = (state.best || 0) - state.dist;
+  return left > 0 && left < 150 ? 0.3 * Math.min(1, (150 - left) / 40) : 0; // the last 150 m to your best: race yourself
+}
+
+// ---- Body language: how a car sits tells you what it's about to do (both looks use it) ----
+export function lean(state, c) {
+  s = state;
+  if (c.kind === 'yellow' && c.blink > 0) return Math.sin(s.t * 34) * 0.07 + (c.dir || 0) * 0.05; // fidgets toward where it's going (a feint fidgets the same)
+  if (c.persona === 'timid') return Math.sin(s.t * 5 + c.phase) * 0.05; // a nervous wobble
+  if (c.juke) return c.juke.d * 0.12; // the hop
+  if (c.kind === 'hunter' && !c.special) return Math.max(-0.15, Math.min(0.15, (s.me.x - (c.x + c.w / 2)) / 400)); // nose pointed at you
+  return 0;
+}
+
 // ---- Threats' bodies ----
 function brakeGlow(x, y, w) { const g = ctx.createRadialGradient(x, y, 2, x, y, w); g.addColorStop(0, 'rgba(255,60,40,.5)'); g.addColorStop(1, 'rgba(255,60,40,0)'); ctx.fillStyle = g; ctx.fillRect(x - w, y - w, w * 2, w * 2); }
 function blinker(c) { if (c.signal && s.t - c.signalT < 1.2 && Math.floor(s.t * 8) % 2 === 0) { const sx = c.signal < 0 ? c.x - 4 : c.x + c.w - 3; ctx.fillStyle = C.signal; ctx.fillRect(sx, c.y + 2, 7, 7); ctx.fillRect(sx, c.y + c.h - 9, 7, 7); } }

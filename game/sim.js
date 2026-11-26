@@ -30,7 +30,7 @@ function racer(id, s, x) {
 }
 
 // mode: 'endless' | 'cpu' | 'online'. dial and rageWon come from the player's profile (Endless only).
-export function newRun({ mode, W, seed, road = null, startSpeed = null, sectionSeed = null, dial = 1, cross = T.CROSS, rageWon = 0, best = 0, skill = 'good', side = 0 }) {
+export function newRun({ mode, W, seed, road = null, startSpeed = null, sectionSeed = null, dial = 1, cross = T.CROSS, rageWon = 0, best = 0, skill = 'good', side = 0, known = null }) {
   const race = mode !== 'endless';
   const r = makeRoad(W);
   const s = {
@@ -45,6 +45,7 @@ export function newRun({ mode, W, seed, road = null, startSpeed = null, sectionS
     read: { prevX: null, vel: 0, revRate: 0, tension: 0, panic: 0, tensionSum: 0, n: 0, lastDir: 0 },
     rage: race ? null : { anger: 0, phase: 'calm', lastEnd: 0, n: 0, attacks: 0, kind: null, fx: 0 },
     me: null, rivals: [], ghost: null, sectionSeed, secK: -1,
+    known: known ? new Set(known) : null, // the moves this phone has met (null: no lessons, as in tests and races)
   };
   // two-way road (idea/temper): a yellow line down the middle; your side is left or right, nothing says which
   // Paul: "I think I had more fun without the yellow line": one road again, every lane oncoming. The gamble that was the
@@ -70,7 +71,8 @@ const prog = (s, v) => s.dist - v.lost;
 export const progressOf = prog;
 
 function placeRacers(s) {
-  if (!s.race) { s.me.y = s.H - s.me.h / 2 - Math.max(26, s.H * 0.06); return; }
+  // Paul: "I sometimes wonder if I missed details because my thumb": your car sits above the thumb now, the bottom quarter left to it
+  if (!s.race) { s.me.y = s.H * 0.74; return; }
   const all = [s.me, ...s.rivals];
   const ghostLost = s.ghost ? s.dist - s.ghost.prog : Infinity;
   const min = Math.min(...all.map((v) => v.lost), ghostLost);
@@ -157,6 +159,7 @@ function spawnRow(s) {
     return;
   }
   if (directorRow(s)) return;
+  if (s.lesson && s.t < s.lesson.until && !s.trail) return; // a new tell's first time: the road around it stays empty
   if (s.nextOpen === null) s.nextOpen = Math.floor(s.rng() * L);
   let open = clamp(Math.min(L - 1, s.nextOpen), s.closed || 0, L - 1 - (s.closed || 0));
   s.nextOpen = Math.floor(s.rng() * L);
@@ -729,7 +732,7 @@ export function step(s, dt, input) {
   }
   moodTick(s, dt);
   if (s.rage) rageTick(s, dt);
-  if (!s.race) { hotTick(s); directorTick(s, dt); feelTick(s, dt); }
+  if (!s.race) { directorTick(s, dt); feelTick(s, dt); } // the hot lanes are off (hotTick): Paul read the red chevrons as noise
 }
 
 // ---- The director (one road, after Paul got bored): no dead air between rages ----
@@ -768,7 +771,9 @@ const MOVES = [ // [move, tier it unlocks at, weight when the road is cold, weig
 ];
 function pickMove(s) {
   const f = friendliness(s), warm = f > 0.25, tier = tierOf(s);
-  const opts = MOVES.filter(([m, t]) => t <= tier && m !== s.lastMove).map(([m, , cold, w]) => [m, (warm ? w : cold) * (m === 'trail' && f < -0.25 ? 0.4 : 1)]);
+  const fresh = (m) => s.known && !s.known.has(m) && s.lesson && s.t - s.lesson.until < 25; // new moves at least 25 s apart, so each one sinks in
+  let opts = MOVES.filter(([m, t]) => t <= tier && m !== s.lastMove && !fresh(m)).map(([m, , cold, w]) => [m, (warm ? w : cold) * (m === 'trail' && f < -0.25 ? 0.4 : 1)]);
+  if (!opts.length) opts = MOVES.filter(([m, t]) => t <= tier && !fresh(m)).map(([m, , cold, w]) => [m, warm ? w : cold]); // only one known move yet: it may repeat
   let x = s.rng() * opts.reduce((a, [, w]) => a + w, 0);
   for (const [m, w] of opts) { x -= w; if (x <= 0) return (s.lastMove = m); }
   return (s.lastMove = opts[0][0]);
@@ -872,6 +877,9 @@ function directorRow(s) {
   if (!mv || s.race) return false;
   s.move = null;
   const cl = s.closed || 0, mineLo = cl, mineHi = L - 1 - cl;
+  if (s.known && !s.known.has(mv) && mv !== 'lorry') { // the first time you meet a move it comes alone, on a quiet road, so you can learn its tell
+    s.known.add(mv); s.learned = (s.learned || 0) + 1; s.lesson = { mv, until: s.t + 4.5 }; s.quietMax += 3; emit(s, 'learn', { what: mv });
+  }
   if (threat(s, mv)) return false;
   if (mv === 'highbeams') { // a car with its high beams on, glaring; a car with no lights at all hides in the glare
     const i = clamp(laneOf(s, s.me.x) + (s.rng() < 0.5 ? -1 : 1), 0, L - 1), c = makeCar(s, 'slate', i); c.blind = true; s.cars.push(c);

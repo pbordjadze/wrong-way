@@ -183,7 +183,7 @@ function startRun(m, seed = (Math.random() * 2 ** 31) | 0, side = 0) {
   G = m === 'endless' ? loadG() : null; runSec = {}; cur = null;
   const race = m !== 'endless';
   fit(race ? T.RACE_W : soloW());
-  run = newRun({ mode: m, W: view.W, seed, road: m === 'endless' ? roadBeat().road : null, startSpeed: m === 'endless' ? engagingSpeed() : null, sectionSeed: G ? sectionSeed : null, side, dial: P.dial, cross: P.settings.cross, rageWon: P.rageWon, best: P.best });
+  run = newRun({ mode: m, W: view.W, seed, road: m === 'endless' ? roadBeat().road : null, startSpeed: m === 'endless' ? engagingSpeed() : null, sectionSeed: G ? sectionSeed : null, side, dial: P.dial, cross: P.settings.cross, rageWon: P.rageWon, best: P.best, known: m === 'endless' ? (P.known || []) : null });
   if (G) run.ghost = { x: null, y: run.me.y, w: run.me.w, h: run.me.h, prog: 0, stall: 0, tilt: 0, mode: null };
   if (m === 'online') run.ghost = { x: null, y: run.me.y + run.me.h, w: run.me.w, h: run.me.h, prog: 0, stall: 0, tilt: 0 };
   demo = null; target = run.me.x; fx.parts.length = fx.rings.length = 0;
@@ -287,6 +287,7 @@ function handle(s) {
       case 'lorryWarn': audio.sfx('windup'); fx.shake = Math.max(fx.shake, 5); break;
       case 'setpiece': audio.sfx('crunch'); fx.shake = Math.max(fx.shake, 10); fx.slow = 0.5; fx.flash = Math.max(fx.flash, 0.2); break;
       case 'threat': if (e.what === 'hush') audio.sfx('windup'); else audio.sfx('horn'); break;
+      case 'learn': P.known = [...new Set([...(P.known || []), e.what])]; profile.save(P); break; // met once, on a quiet road
       case 'hushEnd': fx.shake = Math.max(fx.shake, 5); audio.sfx('horn'); break;
       case 'bluff': fx.rings.push({ x: s.me.x, y: s.me.y, color: '#a46bff', size: 2.5, t: 0 }); break;
       case 'skid': audio.sfx('crunch', panX(e.x)); fx.shake = Math.max(fx.shake, 4); break;

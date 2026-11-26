@@ -112,7 +112,7 @@ export function draw(context, state, effects) {
   for (const m of s.missiles) { ctx.fillStyle = C.you; ctx.fillRect(m.x - 2, m.y - 8, 4, 12); }
 
   for (const v of s.rivals) drawRacer(v, C.rival);
-  if (s.ghost && s.ghost.x !== null) { ctx.save(); ctx.globalAlpha = s.race ? 0.85 : 0.32; drawRacer(s.ghost, s.race ? C.rival : C.you); ctx.restore(); }
+  if (s.ghost && s.ghost.x !== null && SC.ghostAlpha(s) > 0) { ctx.save(); ctx.globalAlpha = SC.ghostAlpha(s); drawRacer(s.ghost, s.race ? C.rival : C.you); ctx.restore(); }
   SC.glare(ctx, s);
   SC.gantry(ctx, s);
   SC.payoff(ctx, s, fx);
@@ -155,16 +155,9 @@ function sheen(l, t, w, h) {
 
 function drawCar(c) {
   // body language: how a car sits tells you what it's about to do
-  const lean = bodyLean(c);
+  const lean = SC.lean(s, c);
   if (lean && !c.flung) { ctx.save(); ctx.translate(c.x + c.w / 2, c.y + c.h / 2); ctx.rotate(lean); ctx.translate(-(c.x + c.w / 2), -(c.y + c.h / 2)); drawCar1(c); ctx.restore(); return; }
   drawCar1(c);
-}
-function bodyLean(c) {
-  if (c.kind === 'yellow' && c.blink > 0) return Math.sin(s.t * 34) * 0.07 + (c.dir || 0) * 0.05; // fidgets toward where it's going (a feint fidgets the same)
-  if (c.persona === 'timid') return Math.sin(s.t * 5 + c.phase) * 0.05; // a nervous wobble
-  if (c.juke) return c.juke.d * 0.12; // the hop
-  if (c.kind === 'hunter' && !c.special) return Math.max(-0.15, Math.min(0.15, (s.me.x - (c.x + c.w / 2)) / 400)); // nose pointed at you
-  return 0;
 }
 function drawCar1(c) {
   const M = mood();
@@ -256,10 +249,6 @@ function faceLights(c, t, ang, calm, y, lw, cx, M) {
     // the inner end dips: a frown; more anger, more slant and a narrower eye
     const slant = 1 + ang * 6, hgt = 5 - ang * 2;
     ctx.beginPath(); ctx.moveTo(x0, y - hgt / 2 - slant * 0.3); ctx.lineTo(x1, y - hgt / 2 + slant); ctx.lineTo(x1, y + hgt / 2 + slant); ctx.lineTo(x0, y + hgt / 2); ctx.closePath(); ctx.fill();
-  }
-  if (calm > 0.3 && Math.floor(s.t * 1.6 + c.phase) % 2 === 0) { // hazards
-    ctx.fillStyle = 'rgba(255,176,0,.85)';
-    ctx.fillRect(c.x - 1, c.y + 3, 4, 4); ctx.fillRect(c.x + c.w - 3, c.y + 3, 4, 4);
   }
   if (c.honk > 0) { // honk: little lines thrown off the bumper
     ctx.strokeStyle = `rgba(255,240,200,${(c.honk / 0.7).toFixed(2)})`; ctx.lineWidth = 3;
