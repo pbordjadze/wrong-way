@@ -323,12 +323,12 @@ export function chain(context, state) {
 // hiding it comes later. Specks sit on the road where you'd be at each moment of the plan, and boil at 12 fps like
 // the rest of the grain. ----
 // the safe grain's look: a few specks of the film's ordinary dust, the same size and colour, flickering at the same
-// rate. The tell: the rest of the dust boils all over the frame, these ride the road down, one every 60 px of road,
+// rate. The tell: the rest of the dust boils all over the frame, these ride the road down, one every 70 px of road,
 // along the line. Nothing else marks them.
 export function grainTrail(context, state, a = 1) {
   ctx = context; s = state;
   const g = s.grain; if (s.race || !g || g.dark > 0 || g.pts.length < 2) return;
-  const me = s.me, ff = Math.floor(performance.now() / 1000 * 12), road = s.dist * T.PX_PER_M, GAP = 60;
+  const me = s.me, ff = Math.floor(performance.now() / 1000 * 12), road = s.dist * T.PX_PER_M, GAP = 70;
   const xAt = (y) => { // the line's x where it'll be when the road at y reaches you
     const k = (me.y - y) / Math.max(1, s.speed) / 0.1, i = Math.floor(k), p = g.pts;
     if (i >= p.length - 1) return p[p.length - 1].x; if (i < 0) return g.x;
@@ -337,9 +337,9 @@ export function grainTrail(context, state, a = 1) {
   ctx.save(); ctx.fillStyle = '#f2efe6';
   for (let n = Math.floor((road + 40) / GAP); ; n++) {
     const y = me.y - (n * GAP - road) + (hash(n * 3.7) - 0.5) * GAP * 0.8; if (y < -40) break; if (y > me.y - 30 || y < -10) continue; // unevenly spaced, like dust
-    const h = hash(n * 13.7 + ff * 7.1); if (h > 0.6) continue; // on about half the film frames, like any speck
+    const h = hash(n * 13.7 + ff * 7.1); if (h > 0.5) continue; // on about half the film frames, like any speck
     const w = hash(n * 5.3); // each speck keeps its own size and shade
-    ctx.globalAlpha = a * (0.3 + w * 0.45);
+    ctx.globalAlpha = a * (0.25 + w * 0.4);
     ctx.beginPath(); ctx.arc(xAt(y) + (hash(n * 2.9) - 0.5) * 4, y, 0.6 + hash(n * 8.1) * 1.6, 0, 7); ctx.fill();
   }
   ctx.restore();
