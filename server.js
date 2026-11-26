@@ -170,7 +170,7 @@ const FIELDS = { mode: 'string', seconds: 'number', metres: 'number', cause: 'st
   runNo: 'number', // runNo: this phone's run count, so a new player's first runs show as 1, 2, 3 (no id, no name)
   retryS: 'number', margin: 'number', leadChanges: 'number', sleep: 'string', lockTries: 'number', woke: 'number' };
 // Nested numbers some runs carry: the safe grain, and Race the road's show-offs and all-out pushes with how you drove after.
-const NESTED = { grain: ['onShare', 'tests', 'passes', 'probes', 'trustShare', 'saves'],
+const NESTED = { grain: ['onShare', 'tests', 'passes', 'probes', 'trustShare', 'saves', 'denied'],
   road: ['shows', 'tries', 'leadChanges', 'afterShow', 'afterTry', 'kinds'] };
 function numbersOnly(v, keys, depth = 0) {
   if (!v || typeof v !== 'object' || depth > 2) return undefined;

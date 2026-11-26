@@ -36,6 +36,12 @@ export const GRAIN = {
   LOST_S: 3, // seconds off the line before the trust goes
   DODGE: 99, // lanes a second, the fastest a car changes lane for you (capping it at 4-7 reads less like a teleport but halves followers' survival)
   WARN: 0.8, // a car this many seconds from hitting a trusted player changes lane (or brakes) as a last resort
+  // Chapter 2 (Paul, Nov 26: "watching the other cars, and paying attention to whether they can even safely move out of
+  // my way, informs whether trusting the line works ... that should only be MANDATED once your score is past some
+  // threshold"). Past CH2_M metres a car swerves for you only into a lane that stays clear for the whole move (checked
+  // ahead in time, so it never lands on another car), and a car with no such lane doesn't save you: no easing off.
+  // Below it the line protects as before. 2,000 m: the line's followers reach it most runs; a newcomer's runs rarely do.
+  CH2_M: 2000, CH2_LOOK: 1.2, // seconds past the swerve the new lane must stay clear
   passive: false, // tests: watch and log, but change nothing in the run (to replay logged runs exactly)
 };
 
@@ -161,6 +167,7 @@ function protect(s, g, dt) {
   const { r } = s, me = s.me, top = me.y - me.h / 2, bot = me.y + me.h / 2;
   const vx = g.px === undefined ? 0 : Math.abs(me.x - g.px) / dt; g.px = me.x;
   const margin = me.w * 0.25 + Math.min(r.lane, vx * 0.12); // more room if you're moving sideways
+  const strict = s.dist + s.bonus > GRAIN.CH2_M; // chapter 2: only real gaps save you
   for (const c of s.cars) {
     if (c.flung || c.kind === 'lorry' || c.special) continue; // the lorry leaves its gap on the line's side instead
     const vy = s.speed + c.own, ins = c.inset ?? c.w * 0.12, cx = c.targetX ?? c.x;
@@ -176,15 +183,23 @@ function protect(s, g, dt) {
       const lane = Math.round((c.x + c.w / 2 - r.x) / r.lane - 0.5) + d, x = r.x + r.lane * (lane + 0.5) - c.w / 2;
       const lineTo = g.pend ? g.pend.to : g.lane;
       if (lane < (s.closed || 0) || lane > r.lanes - 1 - (s.closed || 0) || hits(x) || lane === lineTo || lane === g.lane) continue; // never into where the line (and your thumb) is going
-      const free = !s.cars.some((k) => k !== c && !k.flung && Math.min(k.x, k.targetX ?? k.x) < x + c.w + 4 && Math.max(k.x, k.targetX ?? k.x) + k.w > x - 4 && Math.abs((k.y + k.h / 2) - (c.y + c.h / 2)) < (c.h + k.h) * 0.9);
+      const free = !s.cars.some((k) => k !== c && !k.flung && Math.min(k.x, k.targetX ?? k.x) < x + c.w + 4 && Math.max(k.x, k.targetX ?? k.x) + k.w > x - 4 && (strict ? meets(s, c, k, tLeft + GRAIN.CH2_LOOK) : Math.abs((k.y + k.h / 2) - (c.y + c.h / 2)) < (c.h + k.h) * 0.9));
       if (free && (goal === null || Math.abs(x - c.x) < Math.abs(goal - c.x))) goal = x;
     }
+    if (goal !== null && Math.abs(goal - c.x) / tLeft > r.lane * GRAIN.DODGE) goal = null;
+    if (strict && goal === null) { if (!c.denied) { c.denied = true; g.log.denied = (g.log.denied || 0) + 1; } continue; } // chapter 2: boxed in, it can't help you
     if (!c.saved) { c.saved = true; g.log.saves++; s.events.push({ type: 'grainSave', x: c.x + c.w / 2 }); }
-    if (goal !== null && Math.abs(goal - c.x) / tLeft > r.lane * GRAIN.DODGE) goal = null; // too late to change lane like a real driver: ease off instead
     if (goal !== null) { c.targetX = goal; c.baseX = goal; c.lane = Math.round((goal + c.w / 2 - r.x) / r.lane - 0.5); c.signal = Math.sign(goal - c.x); c.signalT = s.t; c.swerve = c.signal; c.dodgeV = Math.min(r.lane * GRAIN.DODGE, Math.max(r.lane * 2.5, Math.abs(goal - c.x) / tLeft * 1.2)); }
     else if (!['amber', 'tank'].includes(c.kind)) c.own = Math.min(c.own, 35); // nowhere to go: it eases off, though never below the lines' speed (that would read as reversing; sim clamps it too)
   }
   for (const c of s.cars) if (c.dodgeV && c.targetX !== null && !c.flung) { const d = c.targetX - c.x, v = c.dodgeV * dt; if (Math.abs(d) <= v) { c.x = c.targetX; c.targetX = null; c.dodgeV = 0; } else c.x += Math.sign(d) * v; c.baseX = c.targetX ?? c.x; }
+}
+
+// chapter 2: do cars c and k (already overlapping sideways) come within a car's length of each other in the next T s?
+function meets(s, c, k, T) {
+  const dv = k.own - c.own, gap = (k.y + k.h / 2) - (c.y + c.h / 2), near = (c.h + k.h) / 2 * 1.15;
+  for (let t = 0; t <= T; t += 0.1) if (Math.abs(gap + dv * t) < near) return true; // both scroll at the road's speed; only their own speeds differ
+  return false;
 }
 
 // Would car c, moved sideways to x, sit on the line when it reaches you? (Asked before any car changes lane; only
@@ -207,5 +222,5 @@ export function grainGuide(s) {
 
 export function grainSummary(s) {
   const g = s.grain; if (!g) return null; const L = g.log, t = Math.max(1, s.t);
-  return { onShare: Math.round(L.onT / t * 100) / 100, tests: L.tests, passes: L.passes, probes: L.probes, trustShare: Math.round(L.trustT / t * 100) / 100, saves: L.saves };
+  return { onShare: Math.round(L.onT / t * 100) / 100, tests: L.tests, passes: L.passes, probes: L.probes, trustShare: Math.round(L.trustT / t * 100) / 100, saves: L.saves, denied: L.denied || 0 };
 }
