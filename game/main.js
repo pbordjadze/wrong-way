@@ -1,6 +1,6 @@
 // The page: screens, input, the fixed-step loop, sound and the voice, and the race room.
 import { T, RELEASE } from './config.js';
-import { newRun, step, summary, progressOf, clamp } from './sim.js';
+import { newRun, step, summary, progressOf, clamp, aim } from './sim.js';
 import { draw } from './draw.js';
 import { audio } from './audio.js';
 import { makeVoice, voiceTick, END, RACE_END } from './voice.js';
@@ -92,6 +92,78 @@ function engagingSpeed() {
   return best === null ? null : Math.max(T.START_SPEED, best - 30);
 }
 
+// ---- A ghost that learns you (idea/best-ghost) ----
+// The Endless road comes in 200 m sections, each from its own seed. A section you've driven fewer than three times
+// keeps its seed, and the ghost replays your last line through it. After that its seed varies every run and the
+// ghost drives it as a model of you there: where on the road you sit, how twitchy you steer, how close you shave.
+const GKEY = 'wrongway.ghost2';
+let G = null, runSec = null, cur = null;
+function loadG() { try { return JSON.parse(localStorage.getItem(GKEY) || 'null') || { secs: {} }; } catch { return { secs: {} }; } }
+function saveG() { try { localStorage.setItem(GKEY, JSON.stringify(G)); } catch {} }
+const newSeed = () => (Math.random() * 2 ** 31) | 0;
+function sectionSeed(k) {
+  const sec = G.secs[k], fixed = !!sec && sec.plays < 3;
+  runSec[k] = { seed: fixed ? sec.seed : newSeed(), fixed };
+  return runSec[k].seed;
+}
+function finishSection(complete) {
+  if (!cur || !run) return;
+  const used = runSec[cur.k], sec = (G.secs[cur.k] ||= { seed: used.seed, plays: 0 });
+  if (complete) {
+    if (used.fixed || sec.plays === 0) { sec.line = cur.line; sec.seed = used.seed; }
+    sec.plays++;
+  }
+  if (cur.n > 2) { // the model: an average that leans toward recent runs
+    const max = Math.max(...cur.hist) || 1, hist = cur.hist.map((v) => v / max), m = sec.model;
+    const now = { hist, twitch: cur.vel / cur.n, close: run.closeN - cur.close0 };
+    sec.model = m ? { hist: m.hist.map((v, i) => v * 0.6 + hist[i] * 0.4), twitch: m.twitch * 0.6 + now.twitch * 0.4, close: m.close * 0.6 + now.close * 0.4 } : now;
+  }
+  bookEvent(run, { type: 'ghostSection', k: cur.k, complete, plays: sec.plays, mode: run.ghost.mode, ghostDied: !!cur.ghostDied });
+  cur = null;
+}
+function ghostTick(real) {
+  const s = run, g = s.ghost, r = s.r, k = Math.floor(s.dist / 200), m = s.dist - k * 200;
+  if (!cur || cur.k !== k) {
+    finishSection(true);
+    cur = { k, line: [], hist: Array(8).fill(0), vel: 0, n: 0, close0: s.closeN };
+    const sec = G.secs[k];
+    g.mode = sec && sec.line && runSec[k]?.fixed ? 'replay' : sec && sec.model ? 'model' : null;
+    if (g.dead || g.x === null) { g.x = s.me.x; g.dead = false; }
+    g.bot = { aim: g.x, next: 0 };
+  }
+  const xn = (s.me.x - r.x) / r.w;
+  while (cur.line.length <= Math.floor(m)) cur.line.push(Math.round(xn * 1000) / 1000);
+  cur.hist[Math.min(7, Math.max(0, Math.floor(xn * 8)))] += real; cur.vel += Math.abs(s.read.vel) * real; cur.n += real;
+  if (!g.mode || g.dead) { g.x = null; return; }
+  const sec = G.secs[k];
+  if (g.mode === 'replay') { // your old line, eased between the metres it was recorded at
+    const L = sec.line, i = Math.min(L.length - 1, Math.floor(m)), f = m - Math.floor(m);
+    const tx = r.x + (L[i] + ((L[i + 1] ?? L[i]) - L[i]) * f) * r.w;
+    g.x += (tx - g.x) * Math.min(1, real * 10);
+  } else { // you, as a model: your lanes, your twitchiness, your appetite for close calls
+    const M = sec.model, b = g.bot;
+    b.next -= real;
+    if (b.next <= 0) {
+      b.next = Math.max(0.1, Math.min(0.32, 0.32 - M.twitch * 0.08));
+      const v = { x: g.x, y: g.y, w: g.w, h: g.h };
+      b.aim = aim(s, v, (x) => 0.8 * M.hist[Math.min(7, Math.max(0, Math.floor(((x - r.x) / r.w) * 8)))])
+        + (Math.random() - 0.5) * 2 * (0.1 + Math.min(0.25, M.close * 0.04)) * r.lane;
+    }
+    const cap = (r.w / s.cross) * real;
+    g.x += clamp(b.aim - g.x, -cap, cap);
+  }
+  g.tilt += (clamp((g.x - (g.px ?? g.x)) / Math.max(real, 1e-3) * 0.0007, -0.5, 0.5) - g.tilt) * Math.min(1, real * 14); g.px = g.x;
+  // the ghost can crash too; it comes back at the next section
+  for (const c of s.cars) {
+    if (c.flung) continue;
+    if (g.x + g.w * 0.36 > c.x + c.w * 0.12 && g.x - g.w * 0.36 < c.x + c.w * 0.88 && g.y - g.h * 0.4 < c.y + c.h * 0.92 && g.y + g.h * 0.4 > c.y + c.h * 0.08) {
+      g.dead = true; cur.ghostDied = true; sparks(g.x, g.y, '#bfe0ff', 18, 240);
+      bookEvent(s, { type: 'ghostCrash', k, mode: g.mode, kind: c.kind });
+      break;
+    }
+  }
+}
+
 // ---- The relationship with the road (idea/road-speaks): one number, -1 hates you .. +1 loves you ----
 function relNow() {
   const o = LAB && /rel=(-?[\d.]+)/.exec(location.hash); // lab only: #rel=-0.8 tries a beat
@@ -104,9 +176,11 @@ function startRun(m, seed = (Math.random() * 2 ** 31) | 0, side = 0) {
   const retry = eng.endedAt ? (Date.now() - eng.endedAt) / 1000 : null, how = eng.ended;
   if (retry !== null && how === 'crash' && retry < 5 && P.engage?.length) P.engage[P.engage.length - 1][1] = 1; // straight back: it got to you
   eng.endedAt = 0; engNext = 0;
+  G = m === 'endless' ? loadG() : null; runSec = {}; cur = null;
   const race = m !== 'endless';
   fit(race ? T.RACE_W : soloW());
-  run = newRun({ mode: m, W: view.W, seed, road: m === 'endless' ? roadBeat().road : null, startSpeed: m === 'endless' ? engagingSpeed() : null, side, dial: P.dial, cross: P.settings.cross, rageWon: P.rageWon, best: P.best });
+  run = newRun({ mode: m, W: view.W, seed, road: m === 'endless' ? roadBeat().road : null, startSpeed: m === 'endless' ? engagingSpeed() : null, sectionSeed: G ? sectionSeed : null, side, dial: P.dial, cross: P.settings.cross, rageWon: P.rageWon, best: P.best });
+  if (G) run.ghost = { x: null, y: run.me.y, w: run.me.w, h: run.me.h, prog: 0, stall: 0, tilt: 0, mode: null };
   if (m === 'online') run.ghost = { x: null, y: run.me.y + run.me.h, w: run.me.w, h: run.me.h, prog: 0, stall: 0, tilt: 0 };
   demo = null; target = run.me.x; fx.parts.length = fx.rings.length = 0;
   voice = makeVoice(P, m, Date.now() - lastDeath < 10e3);
@@ -224,6 +298,7 @@ function endRun() {
   const s = run, sum = summary(s);
   lastDeath = Date.now();
   if (mode !== 'online') profile.record(P, sum);
+  if (G) { finishSection(false); saveG(); }
   profile.save(P);
   if (LAB) labLog(sum); else if (P.settings.share) logRun(sum);
   let big, line, note = '';
@@ -327,6 +402,7 @@ $('lobby-back').onclick = () => show('home');
 $('end-again').onclick = again;
 $('end-home').onclick = () => show('home');
 $('quit').onclick = () => { if (run && !run.over && mode === 'endless') { markBored(3); run.over = true; run.cause = null; profile.record(P, summary(run)); profile.save(P); }
+  if (G && run) { finishSection(false); saveG(); }
   if (LAB && run && book) labLog(summary(run), 'quit'); show('home'); };
 
 // ---- The loop ----
@@ -355,6 +431,7 @@ function frame(now) {
       }
       acc = Math.min(acc, DT);
       if (run && mode === 'online' && !run.over) onlineTick();
+      if (run && G && !run.over && mode === 'endless') ghostTick(real);
       if (run && run.over && screen === 'play') { if (!run.overAt) run.overAt = now; if (now - run.overAt > (mode === 'endless' ? 700 : 400)) endRun(); }
       if (!run && demo.over) startDemo();
     }
