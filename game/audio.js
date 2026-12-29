@@ -24,7 +24,7 @@ export const audio = {
 
 function start() {
   if (!on) return;
-  if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; }
+  if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   try {
@@ -47,6 +47,28 @@ function start() {
     startBed();
   } catch { ac = null; }
 }
+// Leaving the game (closing or switching away from the browser, another tab, a locked phone) silences it: the bed and the
+// engine drone play on by themselves, and iOS keeps 'playback' audio going in the background.
+// Coming back: iOS can drop a resume made at once, or say 'running' with its clock stuck (WebKit bugs 202846, 263627),
+// so resume after a moment, then kick it once if the clock hasn't moved. A tap (start) also resumes.
+let backTimer = 0;
+const leave = () => { clearTimeout(backTimer); if (ac) ac.suspend().catch(() => {}); };
+function back() {
+  clearTimeout(backTimer);
+  if (!ac || !on || document.hidden) return;
+  backTimer = setTimeout(() => {
+    if (!on) return;
+    const t = ac.currentTime;
+    ac.resume().catch(() => {});
+    backTimer = setTimeout(() => {
+      if (!on || ac.currentTime > t) return;
+      ac.suspend().catch(() => {}); ac.resume().catch(() => {});
+    }, 500);
+  }, 300);
+}
+document.addEventListener('visibilitychange', () => (document.hidden ? leave() : back()));
+addEventListener('pagehide', leave);
+addEventListener('pageshow', back);
 function clipCurve(k) { const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); } return c; }
 
 const now = () => ac.currentTime;
