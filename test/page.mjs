@@ -94,6 +94,35 @@ async function wiggle(page, ms) {
   await ctx.close();
 }
 
+// leaving the browser silences the game; coming back brings the sound back, unless it's switched off
+{
+  const { page, errors, ctx } = await phonePage('paul');
+  await page.addInitScript(() => {
+    const AC = window.AudioContext; window.AudioContext = class extends AC { constructor() { super(); window.testAc = this; } };
+    let hidden = false; Object.defineProperty(document, 'hidden', { get: () => hidden });
+    window.setHidden = (h) => { hidden = h; document.dispatchEvent(new Event('visibilitychange')); };
+  });
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('wrongway.v1')); p.settings.sound = true; localStorage.setItem('wrongway.v1', JSON.stringify(p)); });
+  await page.reload();
+  const moving = async () => { const t = await page.evaluate(() => window.testAc.currentTime); await wait(400); return (await page.evaluate(() => window.testAc.currentTime)) > t; };
+  await page.click('[data-mode=endless]'); await wait(800);
+  check(await moving(), 'sound: plays in a run');
+  await page.evaluate(() => window.setHidden(true)); await wait(300);
+  check(!(await moving()), 'sound: silent once the browser is left');
+  await page.evaluate(() => window.setHidden(false)); await wait(1200);
+  check(await moving(), 'sound: back on return');
+  await page.evaluate(() => { window.setHidden(true); window.setHidden(false); window.setHidden(true); }); await wait(1200);
+  check(!(await moving()), 'sound: a quick peek and away again stays silent');
+  await page.evaluate(() => { window.setHidden(false); }); await wait(1200);
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await wait(300);
+  check(!(await moving()), 'sound: silent when the page is closed');
+  await page.evaluate(() => document.getElementById('set-sound').click()); // off
+  await page.evaluate(() => { window.setHidden(true); window.setHidden(false); }); await wait(1200);
+  check(!(await moving()), 'sound: switched off stays off on return');
+  check(errors.length === 0, 'sound: no page errors ' + errors.join(' | '));
+  await ctx.close();
+}
+
 // race the voice
 {
   const { page, errors } = await phonePage('paul');
