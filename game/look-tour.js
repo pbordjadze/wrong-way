@@ -40,7 +40,7 @@ export function makeTour(canvas) {
       }
     },
     event(s, e) { pick(s); look(on).event(s, e); }, get prepared() { return done; }, prepare(s, spend = 4) { theirs = s; return get(s, spend); },
-    reset() { all((l) => l.reset()); tear = 0; run = null; said = []; },
+    release() { all((l) => l.release()); old.width = old.height = 0; }, reset() { all((l) => l.reset()); tear = 0; run = null; said = []; },
     title(t) { run ? look(on).title(t) : said.push(['title', t]); }, paint(t, z) { run ? look(on).paint(t, z) : said.push(['paint', t, z]); },
     portrait(...a) { look('paper').portrait(...a); },
     toWorld: (x) => look(on).toWorld(x), set calm(v) { calm = v; all((l) => { l.calm = v; }); }, get calm() { return calm; }, get quality() { return quality; }, set quality(v) { quality = v; all((l) => { l.quality = v; }); }, get H() { return look(on).H; }, get youY() { return look(on).youY; },
