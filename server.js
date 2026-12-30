@@ -27,6 +27,7 @@ import REWARDS from './game/rewards.js' with { type: 'text' };
 import MENUS from './game/menus.js' with { type: 'text' };
 import LOOKKIT from './game/look-kit.js' with { type: 'text' };
 import LOOKPAPER from './game/look-paper.js' with { type: 'text' };
+import LOOKBEAM from './game/look-beam.js' with { type: 'text' };
 import PHONE from './game/phone.js' with { type: 'text' };
 import NET from './game/net.js' with { type: 'text' };
 import MAIN from './game/main.js' with { type: 'text' };
@@ -59,6 +60,7 @@ const FILES = {
   'game/main.js': MAIN,
   'game/look-kit.js': LOOKKIT,
   'game/look-paper.js': LOOKPAPER,
+  'game/look-beam.js': LOOKBEAM,
   'game/fonts.css': FONTS,
 };
 const PRIVATE = { 'cache-control': 'private, no-cache', 'x-robots-tag': 'noindex, nofollow' };

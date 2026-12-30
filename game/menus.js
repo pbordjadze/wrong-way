@@ -80,7 +80,7 @@ export function makeMenus(ctx) {
     const t = mk('section', null, '', list); mk('h3', "Today's warrants", '', t);
     for (const x of warrants(r, day)) { const d = mk('div', null, `warrant${x.done ? ' done' : ''}`, t); mk('b', x.text, '', d); if (x.done) mk('span', 'Served', '', d); else bar(d, x.have / x.need); }
     const g = mk('section', null, '', list); mk('h3', `${a.days} day${a.days === 1 ? '' : 's'} at large`, '', g); mk('p', a.alive === 'today' ? `Safe until tomorrow.${a.next ? ` ${a.next[0] - a.days} more for a new paint.` : ''}` : a.days ? "Drive today's road to keep it going." : "Drive today's road, day after day. Paints at 3, 7, 14 and 30.", '', g);
-    const c = mk('section', null, '', list); mk('h3', `${count()} of ${CHARGES.length} charges`, '', c); mk('p', `Charges unlock cars. ${save.wrecks.toLocaleString('en-US')} cars wrecked so far.`, '', c);
+    const c = mk('section', null, '', list); mk('h3', `${count()} of ${CHARGES.length} charges`, '', c); mk('p', `Charges unlock cars. ${save.wrecks.toLocaleString('en-US')} car${save.wrecks === 1 ? '' : 's'} wrecked so far.`, '', c);
     for (const q of [...CHARGES].sort((x, y) => !!save.charges[y.id] - !!save.charges[x.id])) { const has = save.charges[q.id], d = mk('div', null, `charge${has ? '' : ' no'}`, c); mk('i', has ? '×' : '', '', d); const u = mk('div', null, '', d); mk('b', q.name, '', u); mk('span', q.how, '', u); }
   }
 
@@ -111,7 +111,9 @@ export function makeMenus(ctx) {
     });
     if (yes) await buy(p.id);
   }
-  return { garage, sheet, store, offer };
+  // asked once, after a second day on today's road: by then there's something to remind them of
+  const nudge = () => panel((b, done) => { mk('h2', 'Two days at large', '', b); mk('p', "Want one reminder a day, so you don't lose it? You can turn it off in Settings.", '', b); mk('button', 'Remind me', 'go', b, { onclick: press(() => done(true)) }); mk('button', 'No thanks', 'btn', b, { onclick: press(() => done(false)) }); });
+  return { garage, sheet, store, offer, nudge };
 }
 export function bar(to, k, cls = '') { const b = mk('div', null, `bar ${cls}`, to), i = mk('i', null, '', b); i.style.width = `${Math.round(Math.max(0.01, Math.min(1, k)) * 100)}%`; return i; }
 const PAINT_LEVEL = Object.fromEntries(WANTED.filter((l) => l.paint).map((l) => [l.paint, l.n]));

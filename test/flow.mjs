@@ -2,11 +2,14 @@
 // ticket, counting twice, an ad between drives, trying and buying a look, paint, restore, start over.
 // node tools/build.mjs && node test/flow.mjs [dir]
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const DIR = resolve(process.argv[2] || 'shots'); mkdirSync(DIR, { recursive: true });
-const URL_ = `file://${resolve('dist/index.html')}?stage`, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// over http: a file: page can forget what it stored a moment before a reload, which the last check depends on
+const web = createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(readFileSync('dist/index.html')); }).listen(0, '127.0.0.1'); await new Promise((r) => web.once('listening', r));
+const URL_ = `http://127.0.0.1:${web.address().port}/?stage`, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await chromium.launch(), errors = []; let n = 0;
 const ok = (v, what) => { n++; console.log(`${v ? 'ok  ' : 'FAIL'} ${what}`); if (!v) errors.push(what); };
 async function open(save, view = { width: 390, height: 844 }) {
@@ -17,8 +20,9 @@ async function open(save, view = { width: 390, height: 844 }) {
 }
 const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wrongway.v2')));
 // a drive that has gone on for `t` seconds and done `pay`, about to hit something
-const crash = (p, t = 20, pay = 900000) => p.evaluate(([a, b]) => { const s = window.__ww.s; s.t = a; s.pay = b; s.v = 300; s.cars = [{ ...s.cars[0], id: 1, kind: 'lorry', x: s.me.x, z: 130, y: 0, w: 43, h: 132, own: -115, vx: 0, va: 0, rot: 0, state: 'drive', fear: 0 }]; s.gapPx = 1e6; const go = () => { if (!window.__ww.s.over) { window.__ww.s.me.tx = window.__ww.s.cars[0]?.x ?? 215; requestAnimationFrame(go); } }; go(); }, [t, pay]);
+const crash = (p, t = 20, pay = 900000) => p.evaluate(([a, b]) => { const s = window.__ww.s; s.t = a; s.pay = b; s.v = 300; s.cars = [{ ...s.cars[0], id: 1, kind: 'lorry', x: s.me.x, z: 130, y: 0, w: 43, h: 132, own: -115, vx: 0, va: 0, rot: 0, state: 'drive', fear: 0 }]; const go = () => { if (!window.__ww.s.over) { window.__ww.s.me.tx = window.__ww.s.cars[0]?.x ?? 215; requestAnimationFrame(go); } }; go(); }, [t, pay]);
 const drive = async (p) => { await p.waitForFunction(() => window.__ww.screen === 'play' && window.__ww.s.cars.length > 0); };
+const WANTED = { total: 60e6, day: '', got: [0, 0, 0], done: [false, false, false], days: 0, bestDays: 0, lastDay: '', pardoned: '', paints: ['plain'], paint: 'plain' };
 async function first() { // keep driving, then the ticket, then twice
   const p = await open({ runs: 4, best: 1500000, pay: 4000000 }); await p.screenshot({ path: `${DIR}/f-home.png` });
   await p.click('#drive'); await drive(p); await crash(p); await p.waitForSelector('#more:not([hidden])'); await wait(700); await p.screenshot({ path: `${DIR}/f-more.png` });
@@ -30,7 +34,7 @@ async function first() { // keep driving, then the ticket, then twice
   await wait(1000); await p.screenshot({ path: `${DIR}/f-twice.png` }); await p.click('#again'); await p.waitForFunction(() => window.__ww.screen === 'play'); ok(true, 'again drives again');
 }
 async function second() { // letting the clock run out, an ad between drives, closing one early
-  const p = await open({ runs: 7, best: 9e9, rewards: undefined }); await p.click('#drive'); await drive(p); await crash(p); await p.waitForSelector('#more:not([hidden])'); await p.waitForSelector('#end:not([hidden])', { timeout: 9000 }); ok(true, 'no answer in six seconds is a no');
+  const p = await open({ runs: 7, best: 9e9, charges: { wrongway: 1, menacing: 1, runs10: 1, d100: 1 }, rewards: WANTED }); await p.click('#drive'); await drive(p); await crash(p); await p.waitForSelector('#more:not([hidden])'); await p.waitForSelector('#end:not([hidden])', { timeout: 9000 }); ok(true, 'no answer in six seconds is a no');
   await p.click('#again'); await p.waitForSelector('#ask:not([hidden])'); ok(/Test ad/.test(await p.textContent('#ask')), 'an ad between drives, marked as a test'); await p.waitForFunction(() => window.__ww.screen === 'play', null, { timeout: 9000 }); ok((await saved(p)).shop.ads === 1, 'and it is counted');
   await drive(p); await crash(p); await p.waitForSelector('#more:not([hidden])'); await p.click('#more-yes'); await p.click('#ask .btn'); await p.waitForSelector('#end:not([hidden])'); ok(await p.evaluate(() => !window.__ww.s.revived), 'closing the ad early gives nothing');
 }
@@ -43,8 +47,9 @@ async function third() { // the early price, buying, restoring, starting over
   if (await tryIt.count()) { await tryIt.click(); await p.waitForSelector('#ask', { state: 'hidden', timeout: 9000 }); await wait(300); ok((await saved(p)).shop.tries === 3, 'trying a look lasts three drives'); await p.screenshot({ path: `${DIR}/f-trying.png` }); }
   const buy = p.locator('.look .buy').first(); await buy.click(); await p.click('#ask .go'); await wait(400); ok((await saved(p)).shop.owned.length === 1, 'a look can be bought'); ok((await saved(p)).look !== 'film', 'and it goes on');
   await p.click('#garage [data-back]'); await p.click('#open-sheet'); await wait(300); await p.screenshot({ path: `${DIR}/f-sheet.png` }); await p.click('#sheet [data-back]'); await p.click('#open-settings'); await p.click('#open-privacy'); await p.screenshot({ path: `${DIR}/f-privacy.png` }); await p.click('#privacy [data-back]'); await p.click('#open-settings');
-  await p.click('#set-wipe'); await p.click('#set-wipe'); await wait(900); const z = await saved(p); ok(z.shop.owned.length === 1 && !z.runs, 'starting over keeps what was bought');
+  await p.click('#set-wipe'); await p.click('#set-wipe'); await wait(900); const z = await saved(p); if (!z.shop) console.log('after wiping:', JSON.stringify(z).slice(0, 300)); ok(z.shop?.owned.length === 1 && !z.runs, 'starting over keeps what was bought');
 }
 async function small() { const p = await open({ runs: 4, best: 1000, pay: 4e6 }, { width: 360, height: 640 }); await p.screenshot({ path: `${DIR}/f-small-home.png` }); await p.click('#drive'); await drive(p); await crash(p, 12); await p.waitForSelector('#end:not([hidden])'); await wait(1000); await p.screenshot({ path: `${DIR}/f-small-ticket.png` }); ok(await p.evaluate(() => { const r = document.getElementById('ticket').getBoundingClientRect(), q = document.getElementById('share').getBoundingClientRect(); return r.top >= 0 && q.bottom <= innerHeight; }), 'a full ticket fits a small phone'); }
-await Promise.all([first, second, third, small].map((f) => f().catch((e) => { errors.push(`${f.name}: ${e.message.split('\n')[0]}`); })));
+const only = process.argv[3]?.split(',');
+await Promise.all([first, second, third, small].filter((f) => !only || only.includes(f.name)).map((f) => f().catch((e) => { errors.push(`${f.name}: ${e.stack.split('\n').slice(0, 3).join(' ')}`); })));
 await browser.close(); console.log(errors.length ? `FAIL\n${errors.join('\n')}` : `ok   ${n} checks`); process.exit(errors.length ? 1 : 0);

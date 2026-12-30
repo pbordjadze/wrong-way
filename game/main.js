@@ -10,7 +10,7 @@ import { mk, bar, shop, makeMenus, lookNow, paintNow, closePanel } from './menus
 import { statement } from './courteous.js';
 import { thumb } from './driver.js';
 import { joinRoom, logRun } from './net.js';
-import { buzz, share, native } from './phone.js';
+import { buzz, share, native, remind } from './phone.js';
 
 const $ = (id) => document.getElementById(id), DT = 1 / 120;
 const canvas = $('game'); let look;
@@ -109,17 +109,18 @@ let settled = null, leaving = false, runDone = null;
 function finish() {
   if (result) return;
   if (s.mode === 'drive' && s.lesson !== null && (s.lesson >= 4 || s.flinches >= 6)) save.lesson = false;
-  s.booked = true; result = book(s); settled = settle(save.rewards, s, today()); shop.tried(); keep(); result.close = soClose(s, save); result.says = statement(s); if (s.finished) from = PLACES.length, save.from = from, keep(); // you've been home. now there's a road that never gets there
+  s.booked = true; result = book(s); result.tally = { flinches: s.flinches, wrecks: s.wrecks, bestPile: s.bestPile, bestChain: s.bestChain }; settled = settle(save.rewards, s, today()); shop.tried(); keep(); result.close = soClose(s, save); result.says = statement(s); if (s.finished) from = PLACES.length, save.from = from, keep(); // you've been home. now there's a road that never gets there
   if (s.mode === 'duel' && duel) { duel.room.send({ t: 'end', pay: s.pay }); duel.done = true; }
   if (ONLINE && save.settings.share) logRun({ mode: s.mode, seconds: Math.round(s.t), metres: Math.round(metres(s)), cause: s.cause || '', closeCalls: s.shaves, bestStreak: s.bestChain, crashes: s.crashes, runNo: save.runs, pay: s.pay, flinches: s.flinches, wrecks: s.wrecks, pile: s.bestPile, burns: s.burns, place: s.startPlace + s.placesDone, from: s.startPlace, car: s.car.id });
-  ticket(); fillDouble(); show('end'); if (runDone !== null && save.runs >= 2) native?.ads.warm(); runDone = s;
+  if (settled.atLarge) laid(); ticket(); fillDouble(); show('end'); if (runDone !== null && save.runs >= 2) native?.ads.warm(); runDone = s;
 }
+function laid() { const a = atLarge(save.rewards, today()); remind(save.settings.remind, { droveToday: a.alive === 'today', days: a.days }); }
 function fillDouble() { const on = s.mode !== 'duel' && s.pay > 0 && !settled.doubled && shop.canDouble(); $('double').hidden = !on; $('double').textContent = shop.adFree() ? 'Count this one twice' : 'Count this one twice: watch an ad'; }
 async function twice() { if (settled.doubled || !(await shop.double())) return fillDouble(); const more = again(save.rewards, s, today()); keep(); settled = { ...more, from: settled.to, warrants: settled.warrants, levels: [...settled.levels, ...more.levels], paints: [...settled.paints, ...more.paints], doubled: true }; ticket(); fillDouble(); }
 // leaving a ticket: perhaps an ad, perhaps one offer, then on
 async function leave(next) {
   if (leaving) return; leaving = true;
-  try { const good = !!(result?.best || result?.cars.length || settled?.paints.length), afterAd = s.mode !== 'duel' && await shop.between(save.runs, { good }), o = s.mode !== 'duel' && shop.offer(save.runs, { good, afterAd }); if (o) await menus.offer(o); } finally { leaving = false; }
+  try { const good = !!(result?.best || result?.cars.length || settled?.paints.length), afterAd = s.mode !== 'duel' && await shop.between(save.runs, { good }), o = s.mode !== 'duel' && shop.offer(save.runs, { good, afterAd }); if (o) await menus.offer(o); else if (native && save.settings.remind === null && settled?.atLarge >= 2 && !afterAd) { const yes = await menus.nudge(); save.settings.remind = yes && await native.notes.allow().catch(() => false); keep(); laid(); } } finally { leaving = false; }
   if (look.id !== lookNow()) wear(lookNow()); next();
 }
 const STAMP = { busted: 'BUSTED', home: 'GOT AWAY', almost: 'GOT AWAY', time: 'TIME' };
@@ -127,9 +128,9 @@ const BY = { lorry: 'Hit a lorry', tanker: 'Hit a tanker', pod: 'Hit a car', jum
 function ticket() {
   const el = $('ticket'); el.textContent = '';
   const put = (tag, text, cls, to = el) => mk(tag, text, cls, to);
-  const h = put('h3', 'Traffic citation'); put('span', `No. ${String(save.runs).padStart(5, '0')}`, '', h);
+  const h = put('h3', 'Traffic citation'); const stamp = put('div', '', 'stamp', h);
   const dl = put('dl'), line = (a, b) => { put('dt', a, '', dl); put('dd', b, '', dl); };
-  line('Made to flinch', s.flinches); line('Vehicles wrecked', s.wrecks); line('Biggest pileup', s.bestPile); line('Longest chain', s.bestChain);
+  const n = result.tally; line('Made to flinch', n.flinches); line('Vehicles wrecked', n.wrecks); line('Biggest pileup', n.bestPile); line('Longest chain', n.bestChain);
   if (s.closest < 1) line('Closest call', `${s.closest.toFixed(2)} s`);
   if (BY[s.cause]) line(BY[s.cause], s.finished ? '' : PLACES[s.place].name);
   const tot = put('div', money(s.pay), 'total');
@@ -138,14 +139,14 @@ function ticket() {
   else if (result.best) note = s.mode === 'daily' ? "total damages. today's best" : 'total damages. your worst yet';
   else if (bestOf(s.mode) > s.pay) note = `total damages. worst: ${money(bestOf(s.mode))}`;
   put('small', note, '', tot);
-  if (s.mode !== 'duel') { const p = put('p', result.says, 'says'); put('span', 'Courteous, the company that drives everyone', '', p); }
+  if (s.mode !== 'duel') { const p = put('p', result.says, 'says'); put('span', 'Courteous. We drive everyone.', '', p); }
   if (settled) { const to = settled.to, up = to.n > settled.from.n; put('div', `Wanted: ${to.name}`, 'lvl'); const i = bar(el, up ? 0 : settled.from.k); requestAnimationFrame(() => requestAnimationFrame(() => { i.style.width = `${Math.max(1, to.k * 100)}%`; })); }
   if (result.close && !settled?.doubled) put('p', result.close, 'close');
   // what's new: the things you can use first, and never more than fits
   const news = [...result.cars.map((c) => [`New in the garage: ${c.name}`, 'won']), ...(settled?.paints || []).map((p) => [`New paint: ${p.name}`, 'won']), ...(settled?.atLarge ? [[`${settled.atLarge} day${settled.atLarge === 1 ? '' : 's'} at large`, 'won']] : []), ...(settled?.warrants || []).map((w) => [`Warrant served: ${w}`]), ...result.charges.map((c) => [`+ ${c.name}`])];
   if (news.length) { const ul = put('ul', undefined, 'new'); for (const [t, c] of news.slice(0, news.length > 4 ? 3 : 4)) put('li', t, c, ul); if (news.length > 4) put('li', `+ ${news.length - 3} more on your rap sheet`, '', ul); }
   let st = STAMP[s.cause] || 'WRECKED'; if (s.mode === 'duel' && duel) st = s.pay >= (duel.rival.final ?? duel.rival.pay ?? 0) ? 'YOU WIN' : 'YOU LOSE';
-  const b = put('div', st, 'stamp'); b.style.position = 'static'; b.style.cssText += ';width:max-content;margin:12px 0 0 auto';
+  stamp.textContent = st;
 }
 
 // ---- duel: 75 seconds of the same road, most damage wins ----
@@ -181,7 +182,7 @@ function fillHome() {
   $('duel').hidden = !ONLINE; $('daily').style.gridColumn = ONLINE ? '' : '1 / -1';
   $('from').hidden = save.place < 1; $('from').innerHTML = ''; $('from').append('Start from ', Object.assign(document.createElement('b'), { textContent: PLACES[from]?.name || 'No way home' }), ' (tap to change)');
 }
-function fillSettings() { const on = (id, v) => { $(id).textContent = v ? 'On' : 'Off'; $(id).setAttribute('aria-pressed', !!v); }; on('set-sound', save.settings.sound); on('set-calm', save.settings.calm); on('set-buzz', save.settings.buzz); on('set-share', save.settings.share); $('row-share').hidden = !ONLINE; $('row-ads').hidden = !native?.ads.hasPrivacyForm(); $('set-wipe').textContent = 'Clear'; }
+function fillSettings() { const on = (id, v) => { $(id).textContent = v ? 'On' : 'Off'; $(id).setAttribute('aria-pressed', !!v); }; on('set-sound', save.settings.sound); on('set-calm', save.settings.calm); on('set-buzz', save.settings.buzz); on('set-remind', save.settings.remind); $('row-remind').hidden = !native?.notes; on('set-share', save.settings.share); $('row-share').hidden = !ONLINE; $('row-ads').hidden = !native?.ads.hasPrivacyForm(); $('set-wipe').textContent = 'Clear'; }
 const apply = () => { sound.on = save.settings.sound; look.calm = save.settings.calm; keep(); };
 const tap = (id, f) => $(id).addEventListener('click', () => { sound.start(); sound.click(); f(); });
 tap('drive', () => play('drive')); tap('daily', () => play('daily')); tap('duel', openLobby); tap('open-garage', () => show('garage')); tap('open-shop', () => show('shop')); tap('more-yes', keepOn); tap('more-no', finish); tap('double', twice); tap('set-ads', () => native?.ads.privacyForm().catch(() => {})); tap('open-privacy', () => show('privacy'));
@@ -191,7 +192,7 @@ tap('lobby-go', () => { const seed = Math.floor(Math.random() * 2 ** 31); duel.r
 tap('again', () => leave(() => { if (s.mode === 'duel') { if (duel && duel.peers > 0) { const seed = Math.floor(Math.random() * 2 ** 31); duel.room.send({ t: 'go', seed }); startDuel(seed); } else openLobby(); } else play(s.mode); })); tap('to-home', () => leave(() => show('home')));
 tap('share', async () => { const text = `${money(s.pay)} of damage and a ${s.bestPile} car pileup. I was going the wrong way.`; try { if (await share(text)) { $('share').textContent = 'Copied'; setTimeout(() => { $('share').textContent = 'Share'; }, 1500); } } catch {} });
 tap('hold', () => pause()); tap('resume', resume); tap('quit', () => { paused = false; show('home'); });
-tap('set-sound', () => { save.settings.sound = !save.settings.sound; apply(); fillSettings(); }); tap('set-calm', () => { save.settings.calm = !save.settings.calm; apply(); fillSettings(); }); tap('set-buzz', () => { save.settings.buzz = !save.settings.buzz; apply(); fillSettings(); if (save.settings.buzz) buzz('wreck'); }); tap('set-share', () => { save.settings.share = !save.settings.share; apply(); fillSettings(); });
+tap('set-sound', () => { save.settings.sound = !save.settings.sound; apply(); fillSettings(); }); tap('set-calm', () => { save.settings.calm = !save.settings.calm; apply(); fillSettings(); }); tap('set-remind', async () => { save.settings.remind = !save.settings.remind && await native.notes.allow().catch(() => false); keep(); laid(); fillSettings(); }); tap('set-buzz', () => { save.settings.buzz = !save.settings.buzz; apply(); fillSettings(); if (save.settings.buzz) buzz('wreck'); }); tap('set-share', () => { save.settings.share = !save.settings.share; apply(); fillSettings(); });
 let sure = false; tap('set-wipe', () => { if (!sure) { sure = true; $('set-wipe').textContent = 'Sure?'; setTimeout(() => { sure = false; fillSettings(); }, 2500); return; } wipe(); location.reload(); });
 for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => { sound.click(); show('home'); });
 function pause() { if (screen !== 'play' || s.mode === 'duel' || s.over) return; paused = true; show('pause'); }
@@ -226,4 +227,4 @@ setInterval(checkVersion, 60e3);
 if (/[?&]stage/.test(location.search)) window.__wwbot = { thumb, step }, window.__ww = { get s() { return s; }, set s(v) { s = v; bot = null; }, get screen() { return screen; }, play, get look() { return look; }, wear, finish, hold(v) { held = v; }, setBot(o) { bot = null; const t = thumb(o); setInterval(() => { if (screen === 'play' && !s.over) t(s); }, 16); }, from(v) { from = v; } };
 
 shop.refresh().then(() => { if (screen === 'home' && !asked && look.id !== lookNow()) wear(lookNow()); });
-const asked = /[?&]look=([a-z]+)/.exec(location.search)?.[1]; wear(asked || lookNow()); apply(); show('home'); requestAnimationFrame(frame);
+const asked = /[?&]look=([a-z]+)/.exec(location.search)?.[1]; wear(asked || lookNow()); apply(); show('home'); if (native) laid(); requestAnimationFrame(frame);
