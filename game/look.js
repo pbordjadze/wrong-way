@@ -51,7 +51,7 @@ export function makeLook(canvas) {
       case 'flinch': burst(e.x, e.z - 20, 7 + e.late * 12, 200 + e.late * 160, INK); if (e.late > 0.5) { fx.rings.push({ x: e.x, z: e.z, r: 30, v: 300, t: 0, life: 0.35, col: INK }); shake(0.12 + e.late * 0.1); } break;
       case 'shave': for (let i = 0; i < 9; i++) bit(e.x, (Math.random() - 0.5) * 40, e.side * -(60 + Math.random() * 120), -200 - Math.random() * 260, i % 3 ? INK : GOLD, 0.3 + Math.random() * 0.2, 1.4); break;
       case 'hit': burst(e.x, e.z, 8, 180 + e.speed * 0.4, [INK, GOLD, INK]); break;
-      case 'wreck': shake(Math.min(0.3, 0.07 + e.n * 0.02)); burst(e.x, e.z, 6, 230, INK); if (e.n > 1) fx.pile = { n: e.n, id: e.pile, x: e.x, z: e.z, t: 0 }; break;
+      case 'wreck': shake(Math.min(0.3, 0.07 + e.n * 0.02)); burst(e.x, e.z, 6, 230, INK); if (e.n >= 3 && e.n >= s.bestPile - 1) fx.pile = { n: e.n, id: e.pile, x: e.x, z: e.z, t: 0 }; break;
       case 'scrape': for (let i = 0; i < 12; i++) bit(e.x, e.z + (Math.random() - 0.5) * 50, (e.x < W / 2 ? 1 : -1) * (80 + Math.random() * 180), Math.random() * 300 - 100, GOLD, 0.35, 1.4); break;
       case 'boom': shake(0.7); fx.flash = Math.max(fx.flash, calm ? 0.12 : 0.5); burst(e.x, e.z, 60, 520, [GOLD, ORANGE, INK, RED]); for (const k of [0, 1, 2]) fx.rings.push({ x: e.x, z: e.z, r: 20 + k * 14, v: 560 - k * 130, t: 0, life: 0.5, col: k ? ORANGE : INK }); break;
       case 'strike': shake(0.9); fx.flash = calm ? 0.1 : 0.55; burst(e.x, e.z, 70, 560, [INK, RED, BLUE, INK]); fx.rings.push({ x: e.x, z: e.z, r: 30, v: 760, t: 0, life: 0.6, col: INK }); break;
@@ -60,8 +60,9 @@ export function makeLook(canvas) {
       case 'bounce': shake(0.8); burst(e.x, 20, 40, 420, [INK, BLUE]); break;
       case 'die': shake(1); fx.flash = calm ? 0.2 : 0.8; burst(e.x, 0, 60, 480, [INK, BLUE, INK]); fx.dying = 0.01; break;
       case 'pay': { // near the car it's for; several at once stack into one
+        if (e.got < s.pay * 0.02 && e.what !== 'late') { fx.hud = 1; break; } // small change: the total says it, the road stays clear
         const near = fx.pays.find((p) => p.t < 0.45 && Math.abs(p.z - e.z) < 190 && Math.abs(p.x - e.x) < 170);
-        if (near) { near.got += e.got; near.t = Math.min(near.t, 0.08); near.what = e.what === 'late' ? 'late' : near.what; } else { fx.pays = fx.pays.slice(-3); fx.pays.push({ x: clamp(e.x, 74, 356), z: e.z, got: e.got, t: 0, what: e.what }); }
+        if (near) { near.got += e.got; near.t = Math.min(near.t, 0.08); near.what = e.what === 'late' ? 'late' : near.what; } else { fx.pays = fx.pays.slice(-1); fx.pays.push({ x: clamp(e.x, 74, 356), z: e.z, got: e.got, t: 0, what: e.what }); }
         fx.hud = 1; break; }
       case 'update': if (e.phase) title({ warn: 'UPDATING', on: 'DO NOT TURN OFF', after: 'UPDATE COMPLETE' }[e.phase]); break;
       case 'beat': title('WORST YET'); fx.rings.push({ x: s.me.x, z: 0, r: 30, v: 700, t: 0, life: 0.7, col: GOLD }); burst(s.me.x, 20, 50, 420, GOLD); break;

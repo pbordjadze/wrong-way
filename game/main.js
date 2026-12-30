@@ -5,8 +5,8 @@ import { money } from './look.js';
 import { LOOKS, lookOf } from './looks.js';
 import { sound } from './sound.js';
 import { save, keep, wipe, book, today, unlocked } from './save.js';
-import { settle, again, wanted, warrants, atLarge, soClose } from './rewards.js';
-import { mk, bar, shop, makeMenus, lookNow, paintNow, closePanel } from './menus.js';
+import { settle, again, wanted, atLarge, rushHour, soClose } from './rewards.js';
+import { mk, shop, makeMenus, lookNow, paintNow, closePanel } from './menus.js';
 import { statement } from './courteous.js';
 import { thumb } from './driver.js';
 import { joinRoom, logRun } from './net.js';
@@ -53,6 +53,7 @@ function play(mode, seed) {
   sound.start(); goFullscreen(); show('play');
 }
 function heard(e) { // the sim's events, on their way to the picture and the speakers
+  if (e.type === 'sign' && s.burn > 0) return; // one thing at a time
   look.event(s, e); if (!bot) sound.event(s, e);
   if (bot) return;
   const timed = s.mode !== 'duel';
@@ -87,7 +88,7 @@ function frame(now) {
     if (bot && (s.over || s.home) && s.overT > 1.2 || bot && s.home) attract();
   }
   const playing = screen === 'play';
-  if (s) look.frame(s, paused ? 0 : dt || (stop > 0 ? 0 : real * 0.0001), { bare: !!bot, safeTop: probe.offsetHeight, ...(duel && s.mode === 'duel' ? { rival: duel.rival, rivalPay: duel.rival.pay || 0 } : {}) });
+  if (s) look.frame(s, paused ? 0 : dt || (stop > 0 ? 0 : real * 0.0001), { bare: !!bot || screen === 'end', safeTop: probe.offsetHeight, ...(duel && s.mode === 'duel' ? { rival: duel.rival, rivalPay: duel.rival.pay || 0 } : {}) });
   sound.frame({ running: playing && !paused && !s.home, place: PLACES[s.place].id, v: s.v, chain: s.chain, burn: s.burn, lead: s.mode === 'duel' ? 1 : s.lead, dead: s.me.dead, quiet: !playing });
   if (duel) duelTick(real);
   if (playing && s.over && !paused) { endT += real; if (endT > (s.home ? 0.2 : s.mode === 'duel' ? 0.8 : 1.5)) over(); }
@@ -98,7 +99,7 @@ function frame(now) {
 const MORE_S = 6, clamp = (v, a, b) => Math.max(a, Math.min(b, v)); let moreT = 0, asking = false;
 function over() {
   if (screen !== 'play') return; if (!shop.canContinue(s, save.runs)) return finish();
-  moreT = MORE_S; const best = bestOf(s.mode), short = best - s.pay; $('more-how').textContent = shop.adFree() ? '' : 'watch an ad'; $('more-line').textContent = best && short > 0 && s.pay > best * 0.6 ? `${money(short)} short of your worst.` : `${money(s.pay)} so far.`; show('more');
+  moreT = MORE_S; const best = bestOf(s.mode), short = best - s.pay; $('more-how').textContent = shop.adFree() ? '' : 'watch an ad'; $('more-line').textContent = best && short > 0 && s.pay > best * 0.6 ? `${money(short)} short of your worst` : 'Not done yet?'; show('more');
 }
 async function keepOn() {
   if (asking) return; asking = true; const ok = await shop.continueRun(); asking = false;
@@ -112,11 +113,12 @@ function finish() {
   s.booked = true; result = book(s); result.tally = { flinches: s.flinches, wrecks: s.wrecks, bestPile: s.bestPile, bestChain: s.bestChain }; settled = settle(save.rewards, s, today()); tryOver = shop.tried(); keep(); result.close = soClose(s, save); result.says = statement(s); if (s.finished) from = PLACES.length, save.from = from, keep(); // you've been home. now there's a road that never gets there
   if (s.mode === 'duel' && duel) { duel.room.send({ t: 'end', pay: s.pay }); duel.done = true; }
   if (ONLINE && save.settings.share) logRun({ mode: s.mode, seconds: Math.round(s.t), metres: Math.round(metres(s)), cause: s.cause || '', closeCalls: s.shaves, bestStreak: s.bestChain, crashes: s.crashes, runNo: save.runs, pay: s.pay, flinches: s.flinches, wrecks: s.wrecks, pile: s.bestPile, burns: s.burns, place: s.startPlace + s.placesDone, from: s.startPlace, car: s.car.id });
-  if (settled.atLarge) laid(); ticket(); fillDouble(); show('end'); if (runDone !== null && save.runs >= 2) native?.ads.warm(); runDone = s;
+  if (settled.atLarge) laid(); details = false; $('details').textContent = 'Details'; ticket(); fillDouble(); show('end'); if (runDone !== null && save.runs >= 2) native?.ads.warm(); runDone = s;
 }
 function laid() { const a = atLarge(save.rewards, today()); remind(save.settings.remind, { droveToday: a.alive === 'today', days: a.days }); }
-function fillDouble() { const on = s.mode !== 'duel' && s.pay > 0 && !settled.doubled && shop.canDouble(save.runs); $('double').hidden = !on; $('double').textContent = shop.adFree() ? 'Count this one twice' : 'Count this one twice: watch an ad'; }
-async function twice() { if (settled.doubled || !(await shop.double())) return fillDouble(); const more = again(save.rewards, s, today()); keep(); settled = { ...more, from: settled.to, warrants: settled.warrants, levels: [...settled.levels, ...more.levels], paints: [...settled.paints, ...more.paints], doubled: true }; ticket(); fillDouble(); }
+function fillDouble() { // offered only when it would really take you up a level
+  const to = settled.to, on = s.mode !== 'duel' && !settled.doubled && to.next && s.pay * (rushHour(today()) ? 2 : 1) >= to.left && shop.canDouble(save.runs); $('double').hidden = !on; if (on) $('double').textContent = `${shop.adFree() ? 'Count it twice and become' : 'Watch an ad to become'} ${to.next.name}`; }
+async function twice() { if (settled.doubled || !(await shop.double())) return fillDouble(); const more = again(save.rewards, s, today()); keep(); settled = { ...more, from: settled.to, warrants: settled.warrants, levels: [...settled.levels, ...more.levels], paints: [...settled.paints, ...more.paints], doubled: true }; details = false; ticket(); fillDouble(); }
 // leaving a ticket: perhaps an ad, perhaps one offer, then on
 async function leave(next) {
   if (leaving) return; leaving = true;
@@ -125,29 +127,26 @@ async function leave(next) {
   if (look.id !== lookNow()) wear(lookNow()); next();
 }
 const STAMP = { busted: 'BUSTED', home: 'GOT AWAY', almost: 'GOT AWAY', time: 'TIME' };
-const BY = { lorry: 'Hit a lorry', tanker: 'Hit a tanker', pod: 'Hit a car', jumpy: 'Hit a little one', enforcer: 'Caught by a hunter', cop: 'Hit the wall', busted: 'Caught by the police', home: 'End of the road', almost: 'End of the road', time: '' };
+// One number, one joke, one reason to go again. Everything else is behind Details.
+let details = false, rolled = null;
 function ticket() {
-  const el = $('ticket'); el.textContent = '';
-  const put = (tag, text, cls, to = el) => mk(tag, text, cls, to);
-  const h = put('h3', 'Traffic citation'); const stamp = put('div', '', 'stamp', h);
-  const dl = put('dl'), line = (a, b) => { put('dt', a, '', dl); put('dd', b, '', dl); };
-  const n = result.tally; line('Made to flinch', n.flinches); line('Vehicles wrecked', n.wrecks); line('Biggest pileup', n.bestPile); line('Longest chain', n.bestChain);
-  if (s.closest < 1) line('Closest call', `${s.closest.toFixed(2)} s`);
-  if (BY[s.cause]) line(BY[s.cause], s.finished ? '' : PLACES[s.place].name);
-  const tot = put('div', money(s.pay), 'total');
-  let note = 'total damages';
-  if (s.mode === 'duel' && duel) { const r = duel.rival.final ?? duel.rival.pay ?? 0; note = `you. ${money(r)} them.`; }
-  else if (result.best) note = s.mode === 'daily' ? "total damages. today's best" : 'total damages. your worst yet';
-  else if (bestOf(s.mode) > s.pay) note = `total damages. worst: ${money(bestOf(s.mode))}`;
-  put('small', note, '', tot);
-  if (s.mode !== 'duel') { const p = put('p', result.says, 'says'); put('span', 'Courteous. We drive everyone.', '', p); }
-  if (settled) { const to = settled.to, up = to.n > settled.from.n; put('div', `Wanted: ${to.name}`, 'lvl'); const i = bar(el, up ? 0 : settled.from.k); requestAnimationFrame(() => requestAnimationFrame(() => { i.style.width = `${Math.max(1, to.k * 100)}%`; })); }
-  if (result.close && !settled?.doubled) put('p', result.close, 'close');
-  // what's new: the things you can use first, and never more than fits
-  const news = [...result.cars.map((c) => [`New in the garage: ${c.name}`, 'won']), ...(settled?.paints || []).map((p) => [`New paint: ${p.name}`, 'won']), ...(settled?.atLarge ? [[`${settled.atLarge} day${settled.atLarge === 1 ? '' : 's'} at large`, 'won']] : []), ...(settled?.warrants || []).map((w) => [`Warrant served: ${w}`]), ...result.charges.map((c) => [`+ ${c.name}`])];
-  if (news.length) { const ul = put('ul', undefined, 'new'); for (const [t, c] of news.slice(0, news.length > 4 ? 3 : 4)) put('li', t, c, ul); if (news.length > 4) put('li', `+ ${news.length - 3} more on your rap sheet`, '', ul); }
-  let st = STAMP[s.cause] || 'WRECKED'; if (s.mode === 'duel' && duel) st = s.pay >= (duel.rival.final ?? duel.rival.pay ?? 0) ? 'YOU WIN' : 'YOU LOSE';
-  stamp.textContent = st;
+  const el = $('ticket'), put = (tag, text, cls, to = el) => mk(tag, text, cls, to); el.textContent = '';
+  const them = s.mode === 'duel' && duel ? duel.rival.final ?? duel.rival.pay ?? 0 : null, h = put('h3', 'Traffic citation');
+  const fresh = rolled !== result; rolled = result; const calm = save.settings.calm;
+  put('div', them === null ? STAMP[s.cause] || 'WRECKED' : s.pay >= them ? 'YOU WIN' : 'YOU LOSE', `stamp${fresh && !calm ? ' slam' : ''}`, h);
+  if (details) {
+    const n = result.tally, dl = put('dl'), line = (x, y) => { put('dt', x, '', dl); put('dd', y, '', dl); };
+    line('Damages', money(s.pay)); if (bestOf(s.mode)) line('Your worst', money(bestOf(s.mode))); line('Made to flinch', n.flinches); line('Vehicles wrecked', n.wrecks); line('Biggest pileup', n.bestPile); line('Longest chain', n.bestChain); if (s.closest < 1) line('Closest call', `${s.closest.toFixed(2)} s`);
+    if (settled) line('Wanted', settled.to.name); for (const c of result.charges.slice(0, 3)) line('New charge', c.name);
+    return;
+  }
+  const tot = put('div', money(s.pay), `total${s.pay >= 1e7 ? ' long' : ''}`);
+  if (fresh && !calm) { const t0 = performance.now(), roll = (now) => { const k = clamp((now - t0) / 550, 0, 1); tot.textContent = money(Math.round((s.pay * (1 - (1 - k) ** 3)) / 50) * 50); if (k < 1 && tot.isConnected) requestAnimationFrame(roll); else { tot.textContent = money(s.pay); if (save.settings.buzz) buzz('boom'); } }; roll(t0); }
+  if (them !== null) { put('p', `${money(them)} for them.`, 'one'); return; }
+  put('p', result.says, 'says');
+  const { cars, charges } = result, up = settled.to.n > settled.from.n, day = settled.atLarge;
+  const one = result.best ? (s.mode === 'daily' ? "Today's best." : 'Your worst yet.') : cars.length ? `New in the garage: ${cars[0].name}` : settled.paints.length ? `New paint: ${settled.paints[0].name}` : up ? `Now wanted as: ${settled.to.name}` : day ? `${day} day${day === 1 ? '' : 's'} at large` : settled.warrants.length ? `Warrant served: ${settled.warrants[0]}` : result.close || (charges.length ? `New charge: ${charges[0].name}` : '');
+  if (one) put('p', one, 'one');
 }
 
 // ---- duel: 75 seconds of the same road, most damage wins ----
@@ -176,17 +175,16 @@ function duelTick(dt) {
 // ---- screens ----
 function fillHome() {
   const d = save.daily.day === today() ? save.daily.best : 0;
-  $('daily-line').textContent = d ? money(d) : TWISTS[hash(`twist ${today()}`) % TWISTS.length].name; $('garage-line').textContent = CARS.find((c) => c.id === save.car).name.replace('The ', ''); const w = wanted(save.rewards.total), day = today(), done = warrants(save.rewards, day).filter((x) => x.done).length, at = atLarge(save.rewards, day);
-  $('strip-name').textContent = `Wanted: ${w.name}`; $('strip-line').textContent = done === 3 ? 'All 3 warrants served' : `${done} of 3 warrants`; $('strip-bar').style.width = `${Math.max(1, w.k * 100)}%`;
-  $('shop-line').textContent = shop.earlyLeft() ? 'Early price is on' : 'looks, no ads'; if (at.days) $('daily-line').textContent += ` · day ${at.days + (at.alive === 'yes' ? 1 : 0)}`;
-  $('best-line').textContent = save.best ? `Your worst: ${money(save.best)}` : ''; $('best-line').style.alignSelf = 'center';
+  $('daily-line').textContent = d ? money(d) : TWISTS[hash(`twist ${today()}`) % TWISTS.length].name; const w = wanted(save.rewards.total), at = atLarge(save.rewards, today());
+  $('strip-name').textContent = `Wanted: ${w.name}`; $('strip-bar').style.width = `${Math.max(1, w.k * 100)}%`;
+  if (at.days) $('daily-line').textContent += ` · day ${at.days + (at.alive === 'yes' ? 1 : 0)}`;
   $('duel').hidden = !ONLINE; $('daily').style.gridColumn = ONLINE ? '' : '1 / -1';
-  $('from').hidden = save.place < 1; $('from').innerHTML = ''; $('from').append('Start from ', Object.assign(document.createElement('b'), { textContent: PLACES[from]?.name || 'No way home' }), ' (tap to change)');
+  $('from').hidden = save.place < 1; $('from').innerHTML = ''; $('from').append('from ', Object.assign(document.createElement('b'), { textContent: PLACES[from]?.name || 'No way home' }), ' ›');
 }
 function fillSettings() { const on = (id, v) => { $(id).textContent = v ? 'On' : 'Off'; $(id).setAttribute('aria-pressed', !!v); }; on('set-sound', save.settings.sound); on('set-calm', save.settings.calm); on('set-buzz', save.settings.buzz); on('set-remind', save.settings.remind); $('row-remind').hidden = !native?.notes; on('set-share', save.settings.share); $('row-share').hidden = !ONLINE; $('row-ads').hidden = !native?.ads.hasPrivacyForm(); $('set-wipe').textContent = 'Clear'; }
 const apply = () => { sound.on = save.settings.sound; look.calm = save.settings.calm; keep(); };
 const tap = (id, f) => $(id).addEventListener('click', () => { sound.start(); sound.click(); f(); });
-tap('drive', () => play('drive')); tap('daily', () => play('daily')); tap('duel', openLobby); tap('open-garage', () => show('garage')); tap('open-shop', () => show('shop')); tap('more-yes', keepOn); tap('more-no', finish); tap('double', twice); tap('set-ads', () => native?.ads.privacyForm().catch(() => {})); tap('open-privacy', () => show('privacy'));
+tap('drive', () => play('drive')); tap('daily', () => play('daily')); tap('duel', openLobby); tap('open-garage', () => show('garage')); tap('open-shop', () => show('shop')); tap('more-yes', keepOn); tap('more-no', finish); tap('double', twice); tap('details', () => { details = !details; $('details').textContent = details ? 'Back' : 'Details'; ticket(); }); tap('set-ads', () => native?.ads.privacyForm().catch(() => {})); tap('open-privacy', () => show('privacy'));
 tap('open-sheet', () => show('sheet')); tap('open-settings', () => show('settings'));
 tap('from', () => { from = (from + 1) % (Math.min(4, save.place) + 1 + (save.finished ? 1 : 0)); save.from = from; keep(); fillHome(); });
 tap('lobby-go', () => { const seed = Math.floor(Math.random() * 2 ** 31); duel.room.send({ t: 'go', seed }); startDuel(seed); }); tap('lobby-back', () => show('home'));

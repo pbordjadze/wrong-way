@@ -101,7 +101,7 @@ export function makeKit(canvas, S) {
       case 'flinch': burst(e.x, e.z - 20, 5 + e.late * 9, 200 + e.late * 160, [C.ink, C.pale]); if (e.late > 0.5) { ring(e.x, e.z, 30, 300, 0.35, C.ink); shake(0.12 + e.late * 0.1); } break;
       case 'shave': for (let i = 0; i < 7; i++) bit(e.x, (Math.random() - 0.5) * 40, e.side * -(60 + Math.random() * 120), -200 - Math.random() * 260, i % 3 ? C.pale : C.gold, 0.35, 2.2); break;
       case 'hit': burst(e.x, e.z, 7, 180 + e.speed * 0.4, C.scraps); break;
-      case 'wreck': shake(Math.min(0.3, 0.07 + e.n * 0.02)); burst(e.x, e.z, 5, 230, C.scraps, 4); litter(s, e.x, e.z, 4, C.scraps, 4); if (e.n > 1) fx.pile = { n: e.n, id: e.pile, x: e.x, z: e.z, t: 0 }; break;
+      case 'wreck': shake(Math.min(0.3, 0.07 + e.n * 0.02)); burst(e.x, e.z, 5, 230, C.scraps, 4); litter(s, e.x, e.z, 4, C.scraps, 4); if (e.n >= 3 && e.n >= s.bestPile - 1) fx.pile = { n: e.n, id: e.pile, x: e.x, z: e.z, t: 0 }; break;
       case 'scrape': for (let i = 0; i < 8; i++) bit(e.x, e.z + (Math.random() - 0.5) * 50, (e.x < W / 2 ? 1 : -1) * (80 + Math.random() * 180), Math.random() * 300 - 100, C.gold, 0.35, 2); break;
       case 'boom': shake(0.7); flash(0.45); burst(e.x, e.z, 36, 520, [C.gold, C.orange, C.pale, C.red], 5); litter(s, e.x, e.z, 14, [C.ink, C.red, C.gold], 6); fx.booms.push({ x: e.x, z: e.z, t: 0, seed: Math.floor(e.x) }); ring(e.x, e.z, 34, 560, 0.5, C.pale); break;
       case 'strike': shake(0.9); flash(0.5); burst(e.x, e.z, 50, 560, [C.pale, C.red, C.blue], 5); ring(e.x, e.z, 30, 760, 0.6, C.ink); break;
@@ -110,8 +110,9 @@ export function makeKit(canvas, S) {
       case 'bounce': shake(0.8); burst(e.x, 20, 30, 420, [C.pale, C.blue], 4); break;
       case 'die': shake(1); flash(0.7); burst(e.x, 0, 46, 480, [C.pale, C.blue, C.ink], 5); break;
       case 'pay': {
+        if (e.got < s.pay * 0.02 && e.what !== 'late') { fx.hud = 1; break; } // small change: the total says it, the road stays clear
         const near = fx.pays.find((p) => p.t < 0.45 && Math.abs(p.z - e.z) < 190 && Math.abs(p.x - e.x) < 170);
-        if (near) { near.got += e.got; near.t = Math.min(near.t, 0.08); near.what = e.what === 'late' ? 'late' : near.what; } else { fx.pays = fx.pays.slice(-3); let z = e.z; for (const p of fx.pays) if (Math.abs(p.z - z) < 30) z = p.z + 34; fx.pays.push({ x: clamp(e.x, 74, 356), z, got: e.got, t: 0, what: e.what }); }
+        if (near) { near.got += e.got; near.t = Math.min(near.t, 0.08); near.what = e.what === 'late' ? 'late' : near.what; } else { fx.pays = fx.pays.slice(-1); let z = e.z; for (const p of fx.pays) if (Math.abs(p.z - z) < 30) z = p.z + 34; fx.pays.push({ x: clamp(e.x, 74, 356), z, got: e.got, t: 0, what: e.what }); }
         fx.hud = 1; break; }
       case 'update': if (e.phase) title({ warn: 'UPDATING', on: 'DO NOT TURN OFF', after: 'UPDATE COMPLETE' }[e.phase]); break;
       case 'beat': title('WORST YET'); ring(s.me.x, 0, 30, 700, 0.7, C.gold); burst(s.me.x, 20, 36, 420, [C.gold, C.pale], 4); break;

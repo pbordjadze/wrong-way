@@ -94,9 +94,9 @@ export function makeMenus(ctx) {
       const big = (p.gives || p.id) === 'immunity', l = LOOKS.find((x) => x.shop === p.id), d = mk('div', null, `good${big ? ' big' : ''}${l ? ' car' : ''}`, list);
       if (l) picture(d, pictured(l.id), save.car, paintNow());
       if (big) { const row = mk('div', null, 'fan', d); for (const x of LOOKS) picture(row, pictured(x.id), save.car, paintNow()); }
-      const x = mk('div', null, '', d); mk('b', p.name, '', x); mk('span', p.line, '', x);
+      const x = mk('div', null, '', d); mk('b', p.name, '', x); if (!l) mk('span', p.line, '', x);
       if (p.id === 'early' && !p.owned) { const y = mk('p', null, 'gold', x); const say = () => { const s = shop.earlyLeft(); if (!s) return store(); y.textContent = `Early price, ${clock(s)} left. Then it's ${p.usual}.`; }; if (p.usual) { say(); ticking = setInterval(() => ($('shop').hidden ? clearInterval(ticking) : say()), 15e3); } }
-      if (p.owned) mk('small', 'Yours', 'own', x); else mk('button', p.price || 'Not available', big ? 'go' : 'btn buy', x, { disabled: !p.price, onclick: press(() => buy(p.id, store)) });
+      const at = l ? d : x; if (p.owned) mk('small', 'Yours', 'own', at); else mk('button', p.price || 'Not available', big ? 'go' : 'btn buy', at, { disabled: !p.price, onclick: press(() => buy(p.id, store)) });
     }
     const foot = mk('div', null, 'col', list); mk('button', 'Restore purchases', 'btn', foot, { onclick: press(async () => { const got = await shop.restore(); ctx.wear(lookNow()); store(); await panel((b, done) => { mk('h2', got.length ? 'Restored' : 'Nothing to restore', '', b); mk('p', got.length ? got.map((g) => g.name).join(', ') : 'No purchases were found on this store account.', '', b); mk('button', 'OK', 'btn', b, { onclick: press(() => done(true)) }); }); }) });
   }

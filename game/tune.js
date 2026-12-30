@@ -19,7 +19,7 @@ export const T = {
   SHAVE: 17,             // px between bodies that still counts as a shave
   MERCY: 0.42,           // a car knocked loose this recently glances off you instead of ending the run
 
-  CLIP_LIVE: 12, CLIP_BIG: 8, // px of overlap that only counts as a corner: a car still driving, and a lorry
+  CLIP_LIVE: 9, CLIP_BIG: 8, // px of overlap that only counts as a corner: a car still driving, and a lorry
 
   CHAIN_S: 1.5,          // seconds a chain lives after your last flinch or shave
   CHAIN_PER_X: 5, X_MAX: 6, // every 5 links raise the multiplier
@@ -56,7 +56,7 @@ export const PLACES = [
   { id: 'city',       name: 'Downtown',       m: 1100, tiers: [0, 2], walls: ['cccccc', 'cccccc'] },
   { id: 'tunnel',     name: 'The Tunnel',     m: 1100, tiers: [1, 3], walls: ['ccLLcc', 'LccccL'] },
   { id: 'bridge',     name: 'The Bridge',     m: 1250, tiers: [2, 4], walls: ['LccLcc', 'cccccc', 'ccLccL'] },
-  { id: 'suburbs',    name: 'Home Street',    m: 1000, tiers: [2, 5], walls: ['cLccLc', 'LLccLL', 'cccccc', 'cccccc'] },
+  { id: 'suburbs',    name: 'Home Street',    m: 1250, tiers: [2, 5], walls: ['cLccLc', 'LLccLL', 'cccccc', 'cccccc'] },
 ];
 
 // Formations: strings are lanes 1 to 6, top row arrives last. p pod, j jumpy, L lorry, T tanker, e enforcer.

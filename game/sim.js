@@ -93,7 +93,7 @@ function layRoad(s) {
   const len = layRows(s, f.rows, s.rng() < 0.5, T.SPAWN_Z, rowGap);
   s.forms++;
   const breath = s.forms % 5 === 0 ? 170 : 0; // every fifth, a breath
-  s.gapPx = len + lerp(300, 250, hard(s) / 6000) + breath;
+  s.gapPx = len + lerp(280, 235, hard(s) / 6000) + breath;
 }
 function layWall(s) {
   const P = PLACES[s.place], walls = P.walls;

@@ -24,14 +24,14 @@ const crash = (p, t = 20, pay = 900000) => p.evaluate(([a, b]) => { const s = wi
 const drive = async (p) => { await p.waitForFunction(() => window.__ww.screen === 'play' && window.__ww.s.cars.length > 0); };
 const WANTED = { total: 60e6, day: '', got: [0, 0, 0], done: [false, false, false], days: 0, bestDays: 0, lastDay: '', pardoned: '', paints: ['plain'], paint: 'plain' };
 async function first() { // keep driving, then the ticket, then twice
-  const p = await open({ runs: 4, best: 1500000, pay: 4000000 }); await p.screenshot({ path: `${DIR}/f-home.png` });
+  const p = await open({ runs: 4, best: 1500000, pay: 4400000 }); await p.screenshot({ path: `${DIR}/f-home.png` });
   await p.click('#drive'); await drive(p); await crash(p); await p.waitForSelector('#more:not([hidden])'); await wait(700); await p.screenshot({ path: `${DIR}/f-more.png` });
   await p.click('#more-yes'); await wait(500); await p.screenshot({ path: `${DIR}/f-ad.png` }); await p.waitForFunction(() => window.__ww.screen === 'play', null, { timeout: 9000 });
   ok(await p.evaluate(() => window.__ww.s.revived === 1 && !window.__ww.s.over && window.__ww.s.pay >= 900000), 'keep driving puts you back on the same drive'); await wait(3400); await drive(p); await crash(p, 40, 1400000); await p.waitForSelector('#end:not([hidden])'); await wait(1200);
   ok(true, 'the second crash goes straight to the ticket'); await p.screenshot({ path: `${DIR}/f-ticket.png` });
   const a = await saved(p); ok(a.runs === 5 && a.rewards.total > 5e6, 'one drive booked, wanted level moved');
   await p.click('#double'); await p.waitForSelector('#ask', { state: 'hidden', timeout: 9000 }); await wait(300); const b = await saved(p); ok(b.rewards.total >= a.rewards.total + 1.3e6 && b.best === a.best, 'counted twice towards wanted, not towards the best'); ok(await p.isHidden('#double'), 'and only once');
-  await wait(1000); await p.screenshot({ path: `${DIR}/f-twice.png` }); await p.click('#again'); await p.waitForFunction(() => window.__ww.screen === 'play'); ok(true, 'again drives again');
+  await wait(1000); await p.screenshot({ path: `${DIR}/f-twice.png` }); await p.click('#details'); await wait(200); await p.screenshot({ path: `${DIR}/f-details.png` }); await p.click('#again'); await p.waitForFunction(() => window.__ww.screen === 'play'); ok(true, 'again drives again');
 }
 async function second() { // letting the clock run out, an ad between drives, closing one early
   const p = await open({ runs: 7, best: 9e9, charges: { wrongway: 1, menacing: 1, runs10: 1, d100: 1 }, rewards: WANTED }); await p.click('#drive'); await drive(p); await crash(p); await p.waitForSelector('#more:not([hidden])'); await p.waitForSelector('#end:not([hidden])', { timeout: 9000 }); ok(true, 'no answer in six seconds is a no');
