@@ -11,20 +11,38 @@
 // other branches serve no game. /wrong-way/lab on the real site draws lab/tree.js with each idea's live previews.
 import INDEX from './index.html';
 import LOGIN from './login.html';
-import CONFIG from './game/config.js' with { type: 'text' };
+import TUNE from './game/tune.js' with { type: 'text' };
 import SIM from './game/sim.js' with { type: 'text' };
-import DRAW from './game/draw.js' with { type: 'text' };
-import AUDIO from './game/audio.js' with { type: 'text' };
-import VOICE from './game/voice.js' with { type: 'text' };
-import PROFILE from './game/profile.js' with { type: 'text' };
+import CARS from './game/cars.js' with { type: 'text' };
+import LETTERS from './game/letters.js' with { type: 'text' };
+import LOOK from './game/look.js' with { type: 'text' };
+import SOUND from './game/sound.js' with { type: 'text' };
+import SAVE from './game/save.js' with { type: 'text' };
+import CHARGES from './game/charges.js' with { type: 'text' };
+import DRIVER from './game/driver.js' with { type: 'text' };
+import COURTEOUS from './game/courteous.js' with { type: 'text' };
+import LOOKS from './game/looks.js' with { type: 'text' };
+import SHOP from './game/shop.js' with { type: 'text' };
+import REWARDS from './game/rewards.js' with { type: 'text' };
+import EXTRAS from './game/extras.js' with { type: 'text' };
+import MENUS from './game/menus.js' with { type: 'text' };
+import SCENES from './game/scenes.js' with { type: 'text' };
+import SHAPES from './game/shapes.js' with { type: 'text' };
+import LOOKKIT from './game/look-kit.js' with { type: 'text' };
+import LOOKPAPER from './game/look-paper.js' with { type: 'text' };
+import LOOKBEAM from './game/look-beam.js' with { type: 'text' };
+import LOOKGLASS from './game/look-glass.js' with { type: 'text' };
+import LOOKWASH from './game/look-wash.js' with { type: 'text' };
+import LOOKPLOT from './game/look-plot.js' with { type: 'text' };
+import LOOKOIL from './game/look-oil.js' with { type: 'text' };
+import LOOKPIXEL from './game/look-pixel.js' with { type: 'text' };
+import LOOKTOUR from './game/look-tour.js' with { type: 'text' };
+import PHONE from './game/phone.js' with { type: 'text' };
 import NET from './game/net.js' with { type: 'text' };
-import TRASH from './game/trash-talk.js' with { type: 'text' };
+import DARE from './game/dare.js' with { type: 'text' };
+import SMOOTH from './game/smooth.js' with { type: 'text' };
 import MAIN from './game/main.js' with { type: 'text' };
-import ROADLANG from './game/road-language.js' with { type: 'text' };
-import LOOKSCRATCH from './game/look-scratch.js' with { type: 'text' };
-import PALETTE from './game/palette.js' with { type: 'text' };
-import SCENERY from './game/scenery.js' with { type: 'text' };
-import GRAIN from './game/grain.js' with { type: 'text' };
+import FONTS from './game/fonts.css' with { type: 'text' };
 import MANIFEST from './manifest.webmanifest' with { type: 'text' };
 import ICON180 from './icons/icon-180.png' with { type: 'bytes' };
 import ICON192 from './icons/icon-192.png' with { type: 'bytes' };
@@ -33,10 +51,39 @@ import { TREE } from './lab/tree.js';
 
 const BASE = '/wrong-way/';
 const FILES = {
-  'game/config.js': CONFIG, 'game/sim.js': SIM, 'game/draw.js': DRAW, 'game/audio.js': AUDIO, 'game/voice.js': VOICE,
-  'game/profile.js': PROFILE, 'game/net.js': NET, 'game/trash-talk.js': TRASH, 'game/main.js': MAIN, 'game/road-language.js': ROADLANG, 'game/look-scratch.js': LOOKSCRATCH,
-  'game/profile.js': PROFILE, 'game/net.js': NET, 'game/trash-talk.js': TRASH, 'game/main.js': MAIN, 'game/road-language.js': ROADLANG,
-  'game/palette.js': PALETTE, 'game/scenery.js': SCENERY, 'game/grain.js': GRAIN,
+  // one line each, so two branches can add a file without a clash
+  'game/tune.js': TUNE,
+  'game/sim.js': SIM,
+  'game/cars.js': CARS,
+  'game/letters.js': LETTERS,
+  'game/look.js': LOOK,
+  'game/sound.js': SOUND,
+  'game/save.js': SAVE,
+  'game/charges.js': CHARGES,
+  'game/driver.js': DRIVER,
+  'game/courteous.js': COURTEOUS,
+  'game/looks.js': LOOKS,
+  'game/net.js': NET,
+  'game/phone.js': PHONE,
+  'game/shop.js': SHOP,
+  'game/rewards.js': REWARDS,
+  'game/extras.js': EXTRAS,
+  'game/menus.js': MENUS,
+  'game/scenes.js': SCENES,
+  'game/dare.js': DARE,
+  'game/smooth.js': SMOOTH,
+  'game/main.js': MAIN,
+  'game/shapes.js': SHAPES,
+  'game/look-kit.js': LOOKKIT,
+  'game/look-paper.js': LOOKPAPER,
+  'game/look-beam.js': LOOKBEAM,
+  'game/look-glass.js': LOOKGLASS,
+  'game/look-wash.js': LOOKWASH,
+  'game/look-plot.js': LOOKPLOT,
+  'game/look-oil.js': LOOKOIL,
+  'game/look-pixel.js': LOOKPIXEL,
+  'game/look-tour.js': LOOKTOUR,
+  'game/fonts.css': FONTS,
 };
 const PRIVATE = { 'cache-control': 'private, no-cache', 'x-robots-tag': 'noindex, nofollow' };
 const HTML = { 'content-type': 'text/html; charset=utf-8', ...PRIVATE };
@@ -68,6 +115,14 @@ function labOf(url, env) {
   const slug = host.endsWith(PREVIEW_HOST) ? host.slice(0, -PREVIEW_HOST.length) : '';
   return /^idea-[a-z0-9-]+$/.test(slug) ? slug : null;
 }
+// Where the app can be had, once it can: fill these in on the day and the dare page grows its store buttons.
+const STORES = { ios: '', android: '' };
+const darePage = (code, damage, origin) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${damage} of damage. Do worse.</title>
+<meta property="og:title" content="${damage} of damage. Do worse."><meta property="og:description" content="Same road, same cars. You're going the wrong way."><meta property="og:image" content="${origin}${BASE}icons/icon-512.png"><meta name="twitter:card" content="summary">
+<style>body{margin:0;min-height:100dvh;display:grid;place-content:center;gap:14px;padding:24px;box-sizing:border-box;background:#07080c;color:#f2efe6;font:17px/1.45 system-ui,sans-serif;text-align:center}img{width:96px;border-radius:22px;margin:0 auto}h1{font-size:clamp(40px,13vw,64px);line-height:1;margin:14px 0 0;font-weight:900;letter-spacing:-.02em}p{margin:0 0 14px;color:#b9b5aa}a{display:grid;place-items:center;min-height:54px;min-width:260px;border-radius:12px;background:#e8242f;color:#fff;text-decoration:none;font-weight:800}a+a{background:#1b1d25}</style></head>
+<body><img src="${BASE}icons/icon-192.png" alt=""><h1>${damage}</h1><p>of damage on one road.<br>Same road, same cars. Do worse.</p>
+<a id="web" href="${BASE}">Drive it here</a><a href="wrongway://dare/${code}">Open the app</a>${STORES.ios ? `<a href="${STORES.ios}">Get it for iPhone</a>` : ''}${STORES.android ? `<a href="${STORES.android}">Get it for Android</a>` : ''}
+<script>document.getElementById('web').onclick=()=>{try{localStorage.setItem('wrongway.dare',JSON.stringify({code:'${code}',at:Date.now()}))}catch{}}</script></body></html>`;
 const COOKIE = 'ww';
 const LONG = 400 * 24 * 3600; // browsers cap cookies at 400 days; a home-screen app keeps its own, so it signs in once
 
@@ -78,6 +133,14 @@ export async function wrongWay(request, env, url, { notFound }) {
   const rest = url.pathname.slice(BASE.length), method = request.method;
   if (rest === 'version' && method === 'GET') {
     return new Response(await version(), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  if (rest === 'privacy' && method === 'GET') { // the stores ask for this address, so it needs no password. The words are the game's own Privacy screen
+    const words = /<!--privacy-->([\s\S]*?)<!--\/privacy-->/.exec(INDEX)[1];
+    return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wrong Way: privacy</title><style>body{max-width:640px;margin:0 auto;padding:32px 20px;background:#07080c;color:#f2efe6;font:17px/1.5 system-ui,sans-serif}h3{margin:28px 0 4px}p{margin:0;color:#d5d1c6}</style><h1>Wrong Way: privacy</h1>${words}</html>`, { headers: HTML });
+  }
+  if (rest.startsWith('dare/') && (method === 'GET' || method === 'HEAD')) { // a dare's link (game/dare.js), open to whoever it was sent to
+    const code = rest.slice(5).toLowerCase(), m = /^(?:t\d{8}|(?:d[0-4]|f)-[0-9a-z]{1,7})-([0-9a-z]{1,8})$/.exec(code); if (!m) return notFound(env, url);
+    return new Response(method === 'HEAD' ? null : darePage(code, `$${parseInt(m[1], 36).toLocaleString('en-US')}`, url.origin), { headers: { ...HTML, 'cache-control': 'public, max-age=300' } });
   }
   if (Object.hasOwn(OPEN, rest) && (method === 'GET' || method === 'HEAD')) {
     const [body, type] = OPEN[rest];
@@ -119,19 +182,15 @@ export async function wrongWay(request, env, url, { notFound }) {
     return env.WW_ROOM.get(env.WW_ROOM.idFromName(name)).fetch(request);
   }
   if (rest === 'runs') return runs(request, env, lab);
-  if (rest === 'top' && method === 'GET') { // the best Endless distances anyone has logged, numbers only
-    const top = env.WW_KV ? await env.WW_KV.get(topKey(lab), 'json') : null;
-    return new Response(JSON.stringify(top || []), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' } });
-  }
   if (rest === 'lab' && !lab && method === 'GET') return new Response(await labPage(env, await token(env)), { headers: { ...HTML, 'cache-control': 'no-store' } });
   if (method !== 'GET' && method !== 'HEAD') return new Response(null, { status: 405 });
   if (rest === '' || rest === 'index.html') {
     // The real game's home screen links to the lab (inside a home-screen app too); a preview's doesn't.
-    const page = labelled(lab, INDEX).replace('<!--lab-link-->', lab ? '' : '<a class="btn small" href="lab" style="text-decoration:none;color:inherit">Lab</a>').replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
+    const page = labelled(lab, INDEX).replace('<!--lab-link-->', lab ? '' : '<a class="btn" href="lab" style="text-decoration:none;color:inherit;display:grid;place-items:center;margin-top:12px">Lab</a>').replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
     return new Response(method === 'HEAD' ? null : page, { headers: HTML });
   }
   if (Object.hasOwn(FILES, rest)) {
-    return new Response(method === 'HEAD' ? null : FILES[rest], { headers: { 'content-type': 'text/javascript; charset=utf-8', ...PRIVATE } });
+    return new Response(method === 'HEAD' ? null : FILES[rest], { headers: { 'content-type': `text/${rest.endsWith('.css') ? 'css' : 'javascript'}; charset=utf-8`, ...PRIVATE } });
   }
   return notFound(env, url);
 }
@@ -168,6 +227,7 @@ async function same(a, b) {
 const FIELDS = { mode: 'string', seconds: 'number', metres: 'number', cause: 'string', closeCalls: 'number', bestStreak: 'number',
   crashes: 'number', tension: 'number', panic: 'number', dial: 'number', winner: 'string', release: 'number',
   runNo: 'number', // runNo: this phone's run count, so a new player's first runs show as 1, 2, 3 (no id, no name)
+  pay: 'number', flinches: 'number', wrecks: 'number', pile: 'number', burns: 'number', place: 'number', from: 'number', car: 'string', // release 17: pileups
   retryS: 'number', margin: 'number', leadChanges: 'number', sleep: 'string', lockTries: 'number', woke: 'number' };
 // Nested numbers some runs carry: the safe grain, and Race the road's show-offs and all-out pushes with how you drove after.
 const NESTED = { grain: ['onShare', 'tests', 'passes', 'probes', 'trustShare', 'saves', 'denied'],
@@ -197,7 +257,6 @@ function labDetail(body) {
   if (t && typeof t === 'object' && typeof t.input === 'string' && /^[0-9a-z:,-]{0,350000}$/.test(t.input)) out.trace = { ...flat(t, 12), input: t.input };
   return out;
 }
-const topKey = (lab) => (lab ? `top:${lab}` : 'top:main');
 
 async function runs(request, env, lab) {
   const prefix = lab ? `run:${lab}:` : 'run:'; // the lab's runs share one namespace, apart from main's
@@ -217,10 +276,6 @@ async function runs(request, env, lab) {
     for (const [k, keys] of Object.entries(NESTED)) { const o = numbersOnly(body[k], keys); if (o) run[k] = o; }
     if (lab) Object.assign(run, labDetail(body)); // lab builds log generously: what happened, not who
     run.at = new Date().toISOString();
-    if (run.mode === 'endless' && run.metres > 0 && run.metres < 1e6) { // keep the top 3 for the home screen
-      const top = (await env.WW_KV.get(topKey(lab), 'json')) || [];
-      if (top.length < 3 || run.metres > top[top.length - 1]) await env.WW_KV.put(topKey(lab), JSON.stringify(top.concat(run.metres).sort((a, b) => b - a).slice(0, 3)));
-    }
     await env.WW_KV.put(`${prefix}${run.at}:${crypto.randomUUID().slice(0, 6)}`, JSON.stringify(run), { expirationTtl: 400 * 24 * 3600 });
     return new Response(null, { status: 204 });
   }

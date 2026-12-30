@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Wrong Way</string>
+    <string name="title_activity_main">Wrong Way</string>
+    <string name="package_name">com.paulbordjadze.wrongway</string>
+    <string name="custom_url_scheme">com.paulbordjadze.wrongway</string>
+</resources>

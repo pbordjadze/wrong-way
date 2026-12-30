@@ -1,7 +1,7 @@
 // The two network pieces, both on paulbordjadze.com behind the same password:
 // a race room (a WebSocket relay; each phone sends only its own car), and the anonymous run log (on by default since
 // release 9; Settings > Send run stats turns it off).
-import { RELEASE } from './config.js';
+import { RELEASE } from './tune.js';
 
 export function joinRoom(room, onMessage, onState) {
   let ws = null, closed = false, retry = 0;

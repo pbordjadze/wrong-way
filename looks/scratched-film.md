@@ -1,8 +1,8 @@
 # Scratched film (idea/scratched-film)
 
 Paul, 2026-11-26 ET, after the design-language page's art-direction options: "I like a but want to see it in action".
-The look lives in `game/look-scratch.js`; `game/draw.js` hands every frame to it. Add `#look=classic` to the address
-to see the old drawing for comparison (with `#rel=-0.8` etc. in a lab build: `#look=classic&rel=-0.8`).
+Rebuilt for the pileup game (2026-12-29 ET): the look is `game/look.js`, every vehicle `game/cars.js`, the lettering
+`game/letters.js` (stroke letters cut a little off the line, like titles scratched by hand).
 
 ## Drawn in the style of direct animation
 
@@ -31,18 +31,16 @@ films for the National Film Board of Canada. Quoted only from pages fetched on 2
   traffic gets matte dye.
 - Each car is scratched three times (sprites cached per kind and size) and the run cycles them twelve times a
   second, so cars boil like hand-made frames without redrawing every scratch.
-- The leader's wear: grain that changes every film frame, dust, now and then a hair, two long scratches that run a
-  few seconds then move, gate weave of about a pixel, a faint projector flicker. Reduce Motion turns off the weave
-  and flicker.
-- A crash overexposes the frame (the existing white flash).
+- Each of the five places is another reel: its own dye soaked in from the road's edges, its own cars' colours.
+- The leader's wear: grain, dust, now and then a hair, two long scratches that wander, gate weave under a pixel.
+- A long chain turns the film negative: the frame's colours invert until it burns out. Less flashing (Settings, on by
+  default with Reduce Motion) swaps that for a warm tint and softens flashes and shaking.
 
 **Drawn, not sourced:** twelve drawings a second; three boils per car; the dye colours (from the design language);
 the grain, dust, hair and long-scratch rates; headlight beams as bursts of fine scratches; dashes stretching into
 streaks at speed; the mood's dye down the road's edges instead of over the asphalt.
 
-## Kept from the game, unchanged in meaning
+## Tells
 
-Every tell is still drawn: blinkers hang off the side, brake lights flicker then flare, the drifting car leans and
-turns its wheels, the hunter glows red when the road baits you, rage rows flash red with a white no-entry bar, the
-windup strobes the frame's edges, honks throw lines, the road's moods (beams, dim, lidded, wiggle, hazards, pop,
-tint) all have a scratched form. Each car's outline stays inside its hitbox.
+In your lights a car's eyes widen, it shakes, and a ring closes round it until it breaks. Wrecks are scribbled out. The one
+that hunts you glows red and wears The Sign. The police are light climbing the edges of the frame, then their bonnets.
