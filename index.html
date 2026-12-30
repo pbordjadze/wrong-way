@@ -48,6 +48,7 @@
 
   #bar { position: fixed; z-index: 4; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 10px; }
   .ico { width: 46px; height: 46px; display: grid; place-items: center; }
+  #hold { border-radius: 50%; background: rgba(7,8,12,.42); width: 42px; height: 42px; }
   .ico svg { width: 20px; height: 20px; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; fill: none; opacity: .8; }
   #pause, #lobby { justify-content: center; } #pause h2, #lobby h2 { font-size: 40px; font-weight: 900; margin: 0; text-align: center; }
 
@@ -133,6 +134,7 @@
   <div class="list grow">
     <div class="row"><div>Sound</div><button class="btn" id="set-sound" type="button"></button></div>
     <div class="row"><div>Vibration</div><button class="btn" id="set-buzz" type="button"></button></div>
+    <div class="row" id="row-remind" hidden><div>Daily reminder<small>One a day, at six. Only if you haven't driven today's road.</small></div><button class="btn" id="set-remind" type="button"></button></div>
     <div class="row"><div>Less flashing<small>Softer flashes, less shaking, no negative film.</small></div><button class="btn" id="set-calm" type="button"></button></div>
     <div class="row" id="row-share"><div>Send run stats<small>Anonymous: how far, how much damage, what got you.</small></div><button class="btn" id="set-share" type="button"></button></div>
     <div class="row" id="row-ads" hidden><div>Ad privacy<small>Change what you agreed to.</small></div><button class="btn" id="set-ads" type="button">Open</button></div>
