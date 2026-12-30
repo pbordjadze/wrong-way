@@ -2,12 +2,15 @@
 // needle in a few passes. Each is drawn three times and the frames cycle, so parked cars still boil.
 // Drawn once into small canvases and reused; the look asks for sprite(kind, ...) and places it.
 import { KINDS, CARS } from './tune.js';
+import { parts } from './look-kit.js';
+import { wrapOf, wrapOn } from './extras.js';
 
 export const INK = '#f2efe6', BLUE = '#3d8bff', RED = '#e8242f', GOLD = '#ffc83c', ORANGE = '#ff8a2a';
 const h = (n) => { const x = Math.sin(n * 91.7) * 43758.5453; return x - Math.floor(x); };
 
 let S = 2, cache = new Map();
-export function setScale(px) { if (Math.abs(px - S) > 0.01) { S = px; cache = new Map(); } }
+export function dropSprites() { for (const c of cache.values()) c.width = c.height = 0; cache.clear(); }
+export function setScale(px) { if (Math.abs(px - S) > 0.01) { S = px; dropSprites(); } }
 
 // tools: all in the body's own space, centre 0,0, the nose toward +y
 function pen(g, seed) {
@@ -120,8 +123,8 @@ const MINE = {
 
 // what: a kind, or 'me:<car id>', or 'rival:<car id>'. boil 0..2.
 // dye: a pod's colour, or your paint job.
-export function sprite(what, dye, boil, wrecked = false) {
-  const key = `${what}|${dye}|${boil}|${wrecked}`;
+export function sprite(what, dye, boil, wrecked = false, on = null) {
+  const wrap = on ? wrapOf(on) : '', key = `${what}|${dye}|${boil}|${wrecked}|${wrap}`;
   let c = cache.get(key);
   if (c) return c;
   const [who, id] = what.split(':'), own = CARS.find((k) => k.id === id);
@@ -132,6 +135,7 @@ export function sprite(what, dye, boil, wrecked = false) {
   const p = pen(g, boil * 7 + key.length + (dye ? dye.charCodeAt(2) : 0));
   if (own) MINE[id](g, p, K.w / 2, K.h / 2, dye || undefined);
   else DRAW[what](g, p, K.w / 2, K.h / 2, dye);
+  if (wrap) { const list = parts(what); for (const [m, o] of list) if (m === (id === 'sign' ? 'disc' : 'body') || (id === 'hearse' && o === list[4][1])) wrapOn(g, wrap, o.map(([x, y]) => [x * 0.93, y * 0.93]), (q, pts, c) => { p.dye(pts, c, 0.75, 0, 0); }); if (id !== 'hearse' && id !== 'sign') for (const [m, o] of list) if (m === 'window') p.cut(o, INK, 1.1, 1, true); }
   if (who === 'rival') { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.72; g.fillStyle = ORANGE; g.fillRect(-60, -90, 120, 180); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   if (wrecked) { // scribbled out
     g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.5; g.fillStyle = '#07080c'; g.fillRect(-60, -90, 120, 180); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';

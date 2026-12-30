@@ -26,9 +26,14 @@ async function gate() {
   await page.fill('input[name=password]', 'wrong-guess'); await Promise.all([page.waitForNavigation(), page.click('button[type=submit]')]);
   check(await page.locator('.wrong').isVisible(), 'wrong password says so');
 }
+async function dare() { // a link sent to someone who has never signed in
+  const page = await (await browser.newContext(phone)).newPage(); check((await page.request.get(`${BASE}dare/nope`)).status() === 404, 'dare: a broken link is a 404');
+  await page.goto(`${BASE}dare/d3-zijy69-6p36`); check((await page.textContent('h1')) === '$312,450', 'dare: its page needs no password and says the damage');
+  await page.click('#web'); await page.fill('input[name=password]', PASSWORD); await Promise.all([page.waitForNavigation(), page.click('button[type=submit]')]); await page.waitForSelector('#ask:not([hidden])'); check(/312,450/.test(await page.textContent('#ask')), 'dare: and it is still waiting after signing in');
+}
 async function run() {
   const { page, errors } = await open();
-  await page.click('#drive'); await page.waitForSelector('#end:not([hidden])', { timeout: 60000 });
+  await page.click('#drive'); await page.waitForSelector('#end:not([hidden])', { timeout: 110000 });
   check(/^\$[\d,]+/.test(await page.locator('.total').textContent()), 'a run ends with a citation');
   check((await page.evaluate(() => JSON.parse(localStorage.getItem('wrongway.v2')).runs)) === 1, 'the run is kept on the phone');
   await wait(600); const runs = await page.evaluate(() => fetch('runs').then((r) => r.json()));
@@ -62,11 +67,11 @@ async function duel() {
   check(sa.seed === sb.seed && !sa.over && sa.t > 4, 'duel: same road, and a crash doesn\'t end it');
   await Promise.all([a, b].map(({ page }) => page.evaluate(() => { window.__ww.s.t = 74; })));
   await Promise.all([a, b].map(({ page }) => page.waitForSelector('#end:not([hidden])', { timeout: 15000 }))); await wait(500);
-  const [ta, tb] = await Promise.all([a, b].map(async ({ page }) => ({ stamp: await page.locator('.stamp').textContent(), note: await page.locator('.total small').textContent(), pay: await page.evaluate(() => window.__ww.s.pay) })));
+  const [ta, tb] = await Promise.all([a, b].map(async ({ page }) => ({ stamp: await page.locator('.stamp').textContent(), note: await page.locator('.one').textContent(), pay: await page.evaluate(() => window.__ww.s.pay) })));
   check(new Set([ta.stamp, tb.stamp]).size === 2 || ta.pay === tb.pay, `duel: one wins, one loses (${ta.stamp}, ${tb.stamp})`);
   check(ta.note.includes(tb.pay.toLocaleString('en-US')), 'duel: each sees the other\'s total');
   await b.page.click('#again'); await a.page.waitForFunction(() => window.__ww.screen === 'play', null, { timeout: 5000 }); check(true, 'duel: either can start the rematch');
   check(!a.errors.length && !b.errors.length, `duel: no page errors ${a.errors.concat(b.errors).join(' | ')}`);
 }
-await Promise.all([gate, run, sounds, duel].map((f) => f().catch((e) => check(false, `${f.name}: ${e.message.split('\n')[0]}`))));
+await Promise.all([gate, dare, run, sounds, duel].map((f) => f().catch((e) => check(false, `${f.name}: ${e.message.split('\n')[0]}`))));
 await browser.close(); console.log(fails.length ? `${fails.length} failed` : 'all passed'); process.exit(fails.length ? 1 : 0);

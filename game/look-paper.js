@@ -2,7 +2,9 @@
 // Wan Guchan's Pigsy Eats Watermelon (Shanghai, 1958), jointed paper on layers, each with its shadow on the one below.
 // Everyone who isn't you is a polite little machine with eyes. That's how you read them: they look at you, they widen,
 // they cross. Lorries don't care. The police wear dark glasses until they see you're not stopping.
-import { makeKit, parts, trace, ell, box, h, lerp, TAU } from './look-kit.js';
+import { makeKit, parts } from './look-kit.js';
+import { trace, ell, box, h, lerp, TAU } from './shapes.js';
+import { wrapOn } from './extras.js';
 import { W, ROAD_L, ROAD_R, LANE, LANES } from './tune.js';
 import { clamp } from './sim.js';
 
@@ -29,9 +31,9 @@ function lay(q, pts, col, k, lift = 1.6, rim = 0.35) {
 const wob = (pts, n, seed) => pts.map(([x, y], i) => [x + (h(seed + i) - 0.5) * n, y + (h(seed + i + 0.5) - 0.5) * n]);
 
 function bake(q, what, dye, wrecked, K, k) {
-  const list = parts(what), body = dye || (what === 'jumpy' ? '#f6cf52' : what.startsWith('me') ? BLUE : '#2b8186'), me = what.startsWith('me') || what.startsWith('rival');
-  if (me) for (const [m, p] of list.filter(([n]) => n !== 'skin')) { q.strokeStyle = CREAM; q.lineWidth = 4.4; q.lineJoin = 'round'; trace(q, p); q.stroke(); } // you're cut out with a border, like something pasted on after
-  list.forEach(([m, p], i) => lay(q, wob(p, 0.7, i * 9 + what.length), m === 'body' ? body : m === 'disc' ? dye || RED : MAT[m], k, m === 'trim' ? 0.4 : i < 5 ? 1.1 : 1.5, m === 'dark' || m === 'window' ? 0.12 : 0.4));
+  const list = parts(what, K.wear), body = dye || (what === 'jumpy' ? '#f6cf52' : what.startsWith('me') ? BLUE : '#2b8186'), me = what.startsWith('me') || what.startsWith('rival');
+  if (me) for (const [m, p] of list.filter(([n]) => n !== 'skin' && n !== 'wrap')) { q.strokeStyle = CREAM; q.lineWidth = 4.4; q.lineJoin = 'round'; trace(q, p); q.stroke(); } // you're cut out with a border, like something pasted on after
+  list.forEach(([m, p, w], i) => m === 'wrap' ? wrapOn(q, w, p, (g, pts, col) => lay(g, pts, col, k, 0.6, 0.25)) : lay(q, wob(p, 0.7, i * 9 + what.length), m === 'body' ? body : m === 'disc' ? dye || RED : MAT[m], k, m === 'trim' ? 0.4 : i < 5 ? 1.1 : 1.5, m === 'dark' || m === 'window' ? 0.12 : 0.4));
   q.save(); q.globalCompositeOperation = 'source-atop'; fibre(q, 46, -30, -76, 60, 152, what.length * 3, 0.13); q.restore();
   if (wrecked) { // crumpled: folds, a torn corner
     q.save(); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(70,52,44,.34)'; q.fillRect(-60, -90, 120, 180);
@@ -94,6 +96,7 @@ function face(g, K, c, f, d) {
 }
 
 const S = {
+  hides: true, piece: (q, p, col, k) => lay(q, p, col, k, 1.3, 0.4), soft: 0.4,
   reels: REELS, words: WORDS, dyes: { jumpy: '#f6cf52' }, bake, tile, skid: 'rgba(40,28,24,.42)', barBack: 'rgba(31,27,24,.82)',
   colours: { ink: INK, pale: CREAM, blue: '#3f86ff', red: RED, gold: GOLD, orange: ORANGE, scraps: ['#2b8186', '#8b9a3a', CREAM, '#b9684a', '#7d5a8c'] },
   back(K) { // a long chain: the sun comes out from under you

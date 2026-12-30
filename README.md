@@ -1,7 +1,7 @@
 # Wrong Way
 
-Paul and Wicked's phone game, at https://paulbordjadze.com/wrong-way/ behind one shared password. Plain
-JavaScript modules, no build step to play it and no dependencies.
+Paul and Wicked's phone game, at https://paulbordjadze.com/wrong-way/ behind one shared password, and an iPhone and
+Android app in `app/`. Plain JavaScript modules; playing it on the web needs no build step and no dependencies.
 
 ## The game
 
@@ -9,14 +9,22 @@ Everything drives itself now, except you, and you're going the wrong way. One th
 
 - **One rule: they blink first.** Point at a self-driving car and hold; when its ring closes it breaks and swerves away
   from you into whatever is beside it. Come at its left and it goes right. You are aiming the crash. Holding later pays more.
-- **What can end a run:** hitting something square (lorries and tankers can't turn, wrecks don't care), or the police,
-  who gain on you whenever you stop scaring people. Clipping a corner only shoves it aside.
+- **What can end a run:** hitting something square while it's still driving, a lorry or tanker in any state, or the
+  police, who gain on you whenever you stop scaring people. **Wrecks can't hurt you**: a wrecked car is shoved aside, and
+  every look draws it so it can't be mistaken for a live one. Clipping a corner only shoves it aside too.
 - **Chains:** each flinch or shave within 1.5 s of the last adds a link: more speed, a bigger multiplier, and at 18 the
   film turns negative and for 5 s you go through everything.
 - **Five places**, each adding one kind of driver, each ending in a wall of police cars with no gap: hold your nerve.
-  You can start from any place you've reached. Past the last one is the ending (don't spoil it; it's `startHome` in `sim.js`).
+  You can start from any place you've reached. Past the last one is the ending (don't spoil it; it's `startHome` in
+  `sim.js`), and after it a sixth start, No way home, which has none.
 - **Score is damage in dollars**, handed to you as a traffic citation. 30 charges on the rap sheet unlock six cars. Courteous, the company that drives
   everyone, comments on each citation: a light joke about self-driving car makers and AI labs (Paul, 2026-12-29 ET).
+- **The end screen stays bare**: one number, one joke, one line of news (Paul, 2026-12-29 ET: busy "reads as AI slop").
+  Everything else waits behind Details.
+- **Dare a friend:** a link that carries your road and your damage (`game/dare.js`), nothing kept on a server. Its page,
+  `/wrong-way/dare/<code>`, needs no password and opens the app if it's there (`wrongway://dare/<code>`). Fill in
+  `STORES` in `server.js` once the app is out and the page shows where to get it.
+- **Looks, extras, coins, ads:** what's for sale and why is `MONEY.md`; how to draw a look, `looks/`.
 - **Today's road** is the same for everyone that day. **Duel** is 75 seconds of the same road on two phones, most damage wins.
 
 Every cue is drawn on the car it's about, so the game plays the same muted. Keep it to one verb: the earlier version
@@ -26,7 +34,12 @@ lost its fun as systems piled up (Paul picked this direction 2026-12-29 ET).
 
 - `game/tune.js`: every number, the kinds of car, the places, the formations (`FORMS`, drawn as strings) and your cars.
 - `game/sim.js`: the rules, with no DOM. The road comes from a seed; physics from another, so formations never depend on how you drive.
-- `game/looks.js`: the list of looks and the shape each has to have. `game/look.js` (scratched film), `game/cars.js` (every vehicle), `game/letters.js` (the scratched lettering). See `looks/scratched-film.md`.
+- `game/looks.js`: the list of looks and the shape each has to have. `game/look.js` is scratched film; `look-kit.js` holds
+  what the painted ones share; `look-tour.js` is the Grand Tour, a different hand for each place. `game/cars.js` draws
+  every vehicle, `game/extras.js` and `shapes.js` the small cosmetics. Read `looks/terraforma.md` before adding a look.
+- `game/smooth.js`: keeps it smooth (see Smoothness). `game/dare.js`: a drive as a link.
+- `game/shop.js`: what's for sale and when an ad may show. `game/rewards.js`: wanted levels, warrants, days at large.
+  `game/menus.js`: garage, rap sheet, shop. `game/phone.js`: the phone's own features, or the browser's nearest thing.
 - `game/sound.js`: all synthesized. `game/charges.js`: the rap sheet. `game/save.js`: what the phone remembers (localStorage).
 - `game/courteous.js`: the company's one-line statement on each citation, meant to be edited by hand. No real company is ever named.
 - `game/driver.js`: something that can drive; the bots and the demo behind the menu. `game/net.js`: the duel's room and the run log.
@@ -35,6 +48,25 @@ lost its fun as systems piled up (Paul picked this direction 2026-12-29 ET).
 - `server.js`: everything served under `/wrong-way/`. `worker.js`: the Worker's entry; `wrangler.toml`: its bindings.
 - `tools/build.mjs`: the whole game as one HTML file that needs no server (`dist/index.html`): what an app wrapper loads.
   Without a server it hides Duel and sends nothing. `tools/store.mjs`: the App Store's icon and screenshots, into `store/`.
+
+## Smoothness
+
+The target is 60 frames a second on an iPhone 8 (the oldest that runs iOS 16, the oldest the app supports). Three things
+hold it there: looks draw kept pictures, all made before a drive starts, so nothing is built mid-drive; the rules run in
+even steps of 1/120 s; and `game/smooth.js` watches real frame times and draws fewer dots on a phone that falls behind,
+never changing the rules. `node test/perf.mjs` slows the processor four times and judges the **worst** frames. On a real
+phone, tap the version in Settings five times to see its frame times.
+
+## The app
+
+`app/` wraps the one-file build with Capacitor (Node 24). `npm ci && npm run sync` there, then open `ios/App` in Xcode or
+`android/` in Android Studio. `app/native.js` is everything the phone adds: knocks, sharing, reminders, the store, AdMob.
+`app/art.mjs` draws the icons. `.github/workflows/app.yml` builds and starts both when a commit message says [ios] or
+[android].
+
+**Before you ship:** put real AdMob ids in `app/ids.json` and set `live` to true (they're Google's test ids now); make the
+products in both stores with the ids in `MONEY.md`; settle the app id, `com.paulbordjadze.wrongway`, which can't change
+after the first upload; and do what `store/listing.md` lists.
 
 ## Serving
 
@@ -83,9 +115,15 @@ worth filming again. What each ad says is in `ads/spots.mjs`; captions and the o
 
 ```bash
 node test/bots.mjs        # bots play the rules: how long each lasts and earns, and the promises the tuning must keep
-node tools/build.mjs && node test/shots.mjs   # every screen and place in headless Chromium, pictures in shots/
+node test/money.mjs       # what's offered when, and what a drive earns
+node tools/build.mjs      # the next ones read dist/
+node test/shots.mjs       # every screen and place in headless Chromium, pictures in shots/
+node test/flow.mjs        # the shop, ads, coins and tickets, clicked through
+node test/dare.mjs        # a dare from link to rematch, and the quiet resolution step
+node test/perf.mjs        # the worst frames of every look on a slowed processor
+node app/build.mjs && node test/app.mjs   # the app's page on a pretend phone and store
 npx wrangler dev          # needs WW_PASSWORD=... in .dev.vars (git-ignored)
-node test/page.mjs        # the served page: password, a run and its log, sound, two phones in a duel
+node test/page.mjs        # the served page: password, a run and its log, sound, a dare, two phones in a duel
 node test/lab.mjs         # the lab page and a pretend idea/ preview (its header says how to start the servers)
 ```
 

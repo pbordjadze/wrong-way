@@ -15,8 +15,8 @@ export function remind(on, { droveToday = false, days = 0, now = new Date() } = 
   for (let i = 0; on && list.length < 7 && i < 9; i++) { const at = new Date(now); at.setDate(at.getDate() + i); at.setHours(18, 0, 0, 0); if (at <= now || (i === 0 && droveToday)) continue; list.push({ at, text: i <= 1 && days >= 2 ? `${days} days at large. Today's road keeps it going.` : NUDGES[(at.getDate() + at.getMonth() * 3) % NUDGES.length] }); }
   native.notes.lay(list).catch(() => {});
 }
-export async function share(text) { // true when it was only copied
-  if (native) { await native.share({ title: 'Wrong Way', text }); return false; }
-  if (navigator.share) { await navigator.share({ title: 'Wrong Way', text }); return false; }
-  await navigator.clipboard.writeText(text); return true;
+export async function share(text, url) { // true when it was only copied
+  if (native) { await native.share({ title: 'Wrong Way', text, url }); return false; }
+  if (navigator.share) { await navigator.share({ title: 'Wrong Way', text, url }); return false; }
+  await navigator.clipboard.writeText(`${text} ${url}`); return true;
 }
