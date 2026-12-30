@@ -76,4 +76,7 @@ const notes = {
 // ---- knocks, sharing, and Android's back button ----
 const knock = { light: () => Haptics.impact({ style: ImpactStyle.Light }), medium: () => Haptics.impact({ style: ImpactStyle.Medium }), heavy: () => Haptics.impact({ style: ImpactStyle.Heavy }), success: () => Haptics.notification({ type: NotificationType.Success }), error: () => Haptics.notification({ type: NotificationType.Error }) };
 App.addListener('backButton', () => { const e = new CustomEvent('wwback', { cancelable: true }); if (dispatchEvent(e)) App.minimizeApp(); });
+// a dare opened from its web page: wrongway://dare/<code>
+const dare = (url) => /^wrongway:\/\/dare\/([0-9a-z-]{3,40})$/i.exec(url || '')?.[1];
+App.addListener('appUrlOpen', ({ url }) => { const code = dare(url); if (!code) return; globalThis.wwDare = code; dispatchEvent(new CustomEvent('wwdare', { detail: code })); });
 globalThis.wwNative = { platform, buzz: (k) => { knock[k]?.().catch(() => {}); }, share: (o) => Share.share(o).catch((e) => { if (!/cancel/i.test(String(e?.message))) throw e; }), shop, ads, notes };

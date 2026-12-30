@@ -20,10 +20,10 @@ async function one(id) {
     for (let place = 0; place < 5; place++) {
       let q = place * 977 + 13; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, t = window.__wwbot.thumb({ react: 0.05, jit: 1, rnd });
       w.from(place); w.play('drive', 700 + place * 17); w.hold(true); const s = w.s; s.updAt = 4; if (place < 4) s.placeStart = -(400);
-      for (let i = 0; i < 60 * 8; i++) {
+      for (let i = 0; i < 60 * 6; i++) {
         for (let k = 0; k < 2; k++) { t(s); if (s.over) { s.over = false; s.me.dead = false; s.me.inv = 2; s.cause = null; } window.__wwbot.step(s, 1 / 120); for (const e of s.events) w.look.event(s, e); s.events = []; } if (s.home) break;
         n = 0; const m0 = made, t0 = performance.now(); w.look.frame(s, 1 / 60, {}); const d = performance.now() - t0; ms.push(d); calls.push(n); if (made > m0) where.push([Math.round(s.t * 10) / 10, place, made - m0, Math.round(d)]);
-        if (i % 60 === 0) await new Promise((r) => setTimeout(r));
+        await new Promise(requestAnimationFrame); // let the picture reach the screen, or its cost lands on a later frame
       }
     }
     const at = (a, k) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * k)];

@@ -92,6 +92,7 @@
   #ask { z-index: 20; justify-content: center; background: rgba(7,8,12,.97); } #ask h2 { font-size: 30px; line-height: 1.1; font-weight: 900; margin: 0; text-align: center; text-wrap: balance; } #ask p { margin: 0 0 6px; text-align: center; font-weight: 400; font-size: 17px; line-height: 1.4; } #ask p.gold { font-weight: 700; } #ask .count { font-size: 34px; font-weight: 900; }
   .fake { border: 2px dashed var(--dim); border-radius: 10px; padding: 34px 16px; text-align: center; } .fake b { display: block; font-size: 24px; } .fake span { font-weight: 400; }
   #more { justify-content: center; background: linear-gradient(rgba(7,8,12,0), rgba(7,8,12,.88) 45%); justify-content: flex-end; } #more h2 { font-size: 34px; font-weight: 900; margin: 0; text-align: center; } #more p { margin: 0 0 4px; text-align: center; font-weight: 400; font-size: 17px; } #more-yes { position: relative; overflow: hidden; } #more-yes b, #more-yes small { position: relative; display: block; line-height: 1.15; } #more-yes small { font-size: 14px; font-weight: 400; } #more-left { position: absolute; inset: 0; background: rgba(0,0,0,.28); transform-origin: right; transform: scaleX(0); }
+  .fps { position: fixed; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 9; padding: 4px 10px; background: #000b; color: #fff; font: 12px/1.4 ui-monospace, monospace; white-space: nowrap; pointer-events: none; }
   @media (max-height: 640px) { .lockup svg { width: 70px; } .go { min-height: 54px; } .btn { min-height: 44px; } }
   @media (prefers-reduced-motion: reduce) { .ticket, .stamp.slam { animation: none; } }
 </style>
@@ -123,7 +124,7 @@
 
 <div id="end" class="screen" hidden>
   <div class="ticket" id="ticket"></div>
-  <div class="col"><button class="go" id="again" type="button">Again</button><button class="btn" id="double" type="button" hidden></button><div class="quiet"><button id="to-home" type="button">Home</button><button id="details" type="button">Details</button><button id="share" type="button">Share</button></div></div>
+  <div class="col"><button class="go" id="again" type="button">Again</button><button class="btn" id="double" type="button" hidden></button><div class="quiet"><button id="to-home" type="button">Home</button><button id="details" type="button">Details</button><button id="share" type="button">Dare a friend</button></div></div>
 </div>
 
 <div id="more" class="screen" hidden><div class="col"><h2 id="more-line"></h2><button class="go" id="more-yes" type="button"><span id="more-left"></span><b>Keep driving</b><small id="more-how"></small></button><div class="quiet"><button id="more-no" type="button">No thanks</button></div></div></div>
