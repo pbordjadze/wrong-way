@@ -50,7 +50,7 @@ export const trace = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i 
 export function makeKit(canvas, S) {
   const g = canvas.getContext('2d', { alpha: false });
   const K = { g, W, dpr: 1, sc: 1, ox: 0, H: 860, youY: 640, vw: W, clock: 0, boil: 0, calm: false, burn: 0, fx: null, S, h };
-  let cache = new Map(), tiles = new Map();
+  let cache = new Map(), tiles = new Map(), solo = true;
   const TH = 1536; // a tile of road: long enough not to notice, a whole number of lane dashes (96) so nothing jumps
   K.TH = TH;
   const reset = () => { K.fx = { bits: [], rings: [], booms: [], pays: [], words: [], skids: [], litter: [], title: null, trauma: 0, flash: 0, pile: null, hud: 0 }; };
@@ -70,7 +70,7 @@ export function makeKit(canvas, S) {
   K.put = (c, x = 0, y = 0) => g.drawImage(c, x - c.ww / 2, y - c.hh / 2, c.ww, c.hh);
   K.body = (what, dye = '', wrecked = false) => { const z = size(what); return K.stamp(`${what}|${dye}|${wrecked}`, z.w + 26, z.h + 26, (q, k) => S.bake(q, what, dye, wrecked, K, k)); };
   // the same outline in one flat colour: a shadow, or a silhouette
-  K.flat = (what, wrecked, col) => { const z = size(what); return K.stamp(`flat|${what}|${wrecked}|${col}`, z.w + 26, z.h + 26, (q) => { K.put2(q, K.body(what, S.dyes?.[what] || '#888', wrecked)); q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(-100, -140, 200, 280); }); };
+  K.flat = (what, wrecked, col) => { const z = size(what); return K.stamp(`flat|${what}|${wrecked}|${col}`, z.w + 26, z.h + 26, (q) => { K.put2(q, K.body(what, S.dyes?.[what] || '#888888', wrecked)); q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(-100, -140, 200, 280); }); };
   K.put2 = (q, c) => q.drawImage(c, -c.ww / 2, -c.hh / 2, c.ww, c.hh);
   function tile(id) {
     let t = tiles.get(id); if (t) return t;
@@ -101,7 +101,7 @@ export function makeKit(canvas, S) {
       case 'flinch': burst(e.x, e.z - 20, 5 + e.late * 9, 200 + e.late * 160, [C.ink, C.pale]); if (e.late > 0.5) { ring(e.x, e.z, 30, 300, 0.35, C.ink); shake(0.12 + e.late * 0.1); } break;
       case 'shave': for (let i = 0; i < 7; i++) bit(e.x, (Math.random() - 0.5) * 40, e.side * -(60 + Math.random() * 120), -200 - Math.random() * 260, i % 3 ? C.pale : C.gold, 0.35, 2.2); break;
       case 'hit': burst(e.x, e.z, 7, 180 + e.speed * 0.4, C.scraps); break;
-      case 'wreck': shake(Math.min(0.3, 0.07 + e.n * 0.02)); burst(e.x, e.z, 5, 230, C.scraps, 4); litter(s, e.x, e.z, 4, C.scraps, 4); if (e.n > 1) fx.pile = { n: e.n, id: e.pile, x: e.x, z: e.z, t: 0 }; break;
+      case 'wreck': shake(Math.min(0.3, 0.07 + e.n * 0.02)); burst(e.x, e.z, 5, 230, C.scraps, 4); litter(s, e.x, e.z, 4, C.scraps, 4); if (e.n >= 3 && e.n >= s.bestPile - 1) fx.pile = { n: e.n, id: e.pile, x: e.x, z: e.z, t: 0 }; break;
       case 'scrape': for (let i = 0; i < 8; i++) bit(e.x, e.z + (Math.random() - 0.5) * 50, (e.x < W / 2 ? 1 : -1) * (80 + Math.random() * 180), Math.random() * 300 - 100, C.gold, 0.35, 2); break;
       case 'boom': shake(0.7); flash(0.45); burst(e.x, e.z, 36, 520, [C.gold, C.orange, C.pale, C.red], 5); litter(s, e.x, e.z, 14, [C.ink, C.red, C.gold], 6); fx.booms.push({ x: e.x, z: e.z, t: 0, seed: Math.floor(e.x) }); ring(e.x, e.z, 34, 560, 0.5, C.pale); break;
       case 'strike': shake(0.9); flash(0.5); burst(e.x, e.z, 50, 560, [C.pale, C.red, C.blue], 5); ring(e.x, e.z, 30, 760, 0.6, C.ink); break;
@@ -110,8 +110,9 @@ export function makeKit(canvas, S) {
       case 'bounce': shake(0.8); burst(e.x, 20, 30, 420, [C.pale, C.blue], 4); break;
       case 'die': shake(1); flash(0.7); burst(e.x, 0, 46, 480, [C.pale, C.blue, C.ink], 5); break;
       case 'pay': {
+        if (e.got < s.pay * 0.02 && e.what !== 'late') { fx.hud = 1; break; } // small change: the total says it, the road stays clear
         const near = fx.pays.find((p) => p.t < 0.45 && Math.abs(p.z - e.z) < 190 && Math.abs(p.x - e.x) < 170);
-        if (near) { near.got += e.got; near.t = Math.min(near.t, 0.08); near.what = e.what === 'late' ? 'late' : near.what; } else { fx.pays = fx.pays.slice(-3); let z = e.z; for (const p of fx.pays) if (Math.abs(p.z - z) < 30) z = p.z + 34; fx.pays.push({ x: clamp(e.x, 74, 356), z, got: e.got, t: 0, what: e.what }); }
+        if (near) { near.got += e.got; near.t = Math.min(near.t, 0.08); near.what = e.what === 'late' ? 'late' : near.what; } else { fx.pays = fx.pays.slice(-1); let z = e.z; for (const p of fx.pays) if (Math.abs(p.z - z) < 30) z = p.z + 34; fx.pays.push({ x: clamp(e.x, 74, 356), z, got: e.got, t: 0, what: e.what }); }
         fx.hud = 1; break; }
       case 'update': if (e.phase) title({ warn: 'UPDATING', on: 'DO NOT TURN OFF', after: 'UPDATE COMPLETE' }[e.phase]); break;
       case 'beat': title('WORST YET'); ring(s.me.x, 0, 30, 700, 0.7, C.gold); burst(s.me.x, 20, 36, 420, [C.gold, C.pale], 4); break;
@@ -119,7 +120,7 @@ export function makeKit(canvas, S) {
       case 'sign': { const l = S.words[PLACES[e.place].id]; paint(l[e.n % l.length], 900); break; }
       case 'paint': paint(e.text, e.z); break;
       case 'through': fx.title = null; break;
-      case 'wall': if (S.tile) { const n = s.place === PLACES.length - 1 ? (s.mode === 'drive' && !s.loop ? 'home' : 'expressway') : PLACES[s.place + 1].id; if (!s.loop) setTimeout(() => { try { tile(n); } catch {} }, 700); } break;
+      case 'wall': if (S.tile && solo) { const n = s.place === PLACES.length - 1 ? (s.mode === 'drive' && !s.loop ? 'home' : 'expressway') : PLACES[s.place + 1].id; if (!s.loop) setTimeout(() => { try { tile(n); } catch {} }, 700); } break;
       case 'homeHit': flash(0.8); shake(1); burst(s.home.me.x, 0, 46, 480, C.scraps, 5); break;
       case 'pass': shake(0.35); break;
     }
@@ -210,7 +211,7 @@ export function makeKit(canvas, S) {
     g.globalAlpha = 1; const p = fx.pile;
     if (p) { p.t += dt; p.z -= moved * 0.6; if (p.t > 1.1) fx.pile = null; else if (p.n >= 3) { g.globalAlpha = p.t > 0.8 ? (1.1 - p.t) / 0.3 : 1; const t = `${p.n} CAR PILEUP`, z = Math.min(23 + Math.min(18, p.n * 1.8) + Math.max(0, 0.15 - p.t) * 60, 400 / K.width(t, 1)); text(t, W / 2, clamp(K.youY - p.z - 44, 130, K.H * 0.62), z, p.n >= 6 ? 'gold' : 'ink'); g.globalAlpha = 1; } }
   }
-  function bar(x, y, w, k, role, hh) { g.fillStyle = S.barBack; g.beginPath(); g.roundRect(x - 1.5, y - 1.5, w + 3, hh + 3, 2); g.fill(); if (k > 0) { g.fillStyle = C[role]; g.fillRect(x, y, w * k, hh); } }
+  function bar(x, y, w, k, role, hh) { g.fillStyle = S.barBack; g.beginPath(); g.roundRect(x - 1.5, y - 1.5, w + 3, hh + 3, 2); g.fill(); if (k > 0) { g.fillStyle = role === 'ink' ? C.pale : C[role]; g.fillRect(x, y, w * k, hh); } }
   function hud(s, dt, ui) {
     const top = (ui.safeTop || 0) / K.sc + 18, fx = K.fx; fx.hud = Math.max(0, fx.hud - dt * 5);
     text(cash(s.pay), 16, top, 27 + fx.hud * 3, s.beat ? 'gold' : 'ink', 0);
@@ -243,5 +244,6 @@ export function makeKit(canvas, S) {
   }
   function portrait(q, id, w, hh, paintJob) { const z = size(`me:${id}`), k = Math.min(w / (z.w + 26), hh / (z.h + 26)); q.save(); q.translate(w / 2, hh / 2); q.scale(k, k); S.bake(q, `me:${id}`, paintJob || '', false, K, k); q.restore(); }
 
-  return { resize, frame, event, reset, title, paint, portrait, toWorld: (x) => x / K.sc - K.ox, set calm(v) { K.calm = v; }, get calm() { return K.calm; }, get H() { return K.H; }, get youY() { return K.youY; }, get K() { return K; } };
+  return { resize, frame, event, reset, title, paint, portrait, toWorld: (x) => x / K.sc - K.ox, ready(id) { solo = false; if (S.tile && id) tile(id); }, // for a look that borrows this one a place at a time
+    set calm(v) { K.calm = v; }, get calm() { return K.calm; }, get H() { return K.H; }, get youY() { return K.youY; }, get K() { return K; } };
 }

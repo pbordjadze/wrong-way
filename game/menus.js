@@ -47,6 +47,7 @@ export function makeMenus(ctx) {
   async function buy(id, after) {
     const r = await shop.buy(id);
     if (r === 'bought') { const l = LOOKS.find((x) => x.shop === id); if (l) { save.look = l.id; keep(); } ctx.wear(lookNow()); }
+    if (r === 'bought' && (id === 'immunity' || id === 'early')) await panel((b, done) => { mk('h2', "You're immune", '', b); mk('p', 'No more ads, and every look is yours. Change it any time in the Garage, under Looks.', '', b); mk('button', 'OK', 'go', b, { onclick: press(() => done(true)) }); });
     if (r === 'pending' || r === 'failed') await panel((b, done) => { mk('h2', r === 'pending' ? 'Waiting for a yes' : "That didn't go through", '', b); mk('p', r === 'pending' ? "It turns up here as soon as it's approved." : "You haven't been charged. Try again in a moment.", '', b); mk('button', 'OK', 'btn', b, { onclick: press(() => done(true)) }); });
     after?.(r);
   }
@@ -67,7 +68,7 @@ export function makeMenus(ctx) {
       if (!ok && l.need) { const n = l.need - count(); mk('small', `${n} more charge${n === 1 ? '' : 's'} on your rap sheet`, '', acts); }
       if (!ok && l.shop) {
         const p = shop.list().find((q) => q.id === l.shop); mk('button', p?.price || 'Not available', 'btn buy', acts, { disabled: !p?.price, onclick: press(() => buy(l.shop, garage)) });
-        if (!trying && shop.canTry(l)) mk('button', 'Try it: watch an ad', 'btn', acts, { onclick: press(async () => { if (await shop.startTry(l)) ctx.wear(l.id); garage(); }) });
+        if (!trying && shop.canTry(l)) mk('button', shop.adFree() ? 'Try it' : 'Try it: watch an ad', 'btn', acts, { onclick: press(async () => { if (await shop.startTry(l)) ctx.wear(l.id); garage(); }) });
       }
     }
   }
@@ -93,20 +94,21 @@ export function makeMenus(ctx) {
       const big = (p.gives || p.id) === 'immunity', l = LOOKS.find((x) => x.shop === p.id), d = mk('div', null, `good${big ? ' big' : ''}${l ? ' car' : ''}`, list);
       if (l) picture(d, pictured(l.id), save.car, paintNow());
       if (big) { const row = mk('div', null, 'fan', d); for (const x of LOOKS) picture(row, pictured(x.id), save.car, paintNow()); }
-      const x = mk('div', null, '', d); mk('b', p.name, '', x); mk('span', p.line, '', x);
+      const x = mk('div', null, '', d); mk('b', p.name, '', x); if (!l) mk('span', p.line, '', x);
       if (p.id === 'early' && !p.owned) { const y = mk('p', null, 'gold', x); const say = () => { const s = shop.earlyLeft(); if (!s) return store(); y.textContent = `Early price, ${clock(s)} left. Then it's ${p.usual}.`; }; if (p.usual) { say(); ticking = setInterval(() => ($('shop').hidden ? clearInterval(ticking) : say()), 15e3); } }
-      if (p.owned) mk('small', 'Yours', 'own', x); else mk('button', p.price || 'Not available', big ? 'go' : 'btn buy', x, { disabled: !p.price, onclick: press(() => buy(p.id, store)) });
+      const at = l ? d : x; if (p.owned) mk('small', 'Yours', 'own', at); else mk('button', p.price || 'Not available', big ? 'go' : 'btn buy', at, { disabled: !p.price, onclick: press(() => buy(p.id, store)) });
     }
     const foot = mk('div', null, 'col', list); mk('button', 'Restore purchases', 'btn', foot, { onclick: press(async () => { const got = await shop.restore(); ctx.wear(lookNow()); store(); await panel((b, done) => { mk('h2', got.length ? 'Restored' : 'Nothing to restore', '', b); mk('p', got.length ? got.map((g) => g.name).join(', ') : 'No purchases were found on this store account.', '', b); mk('button', 'OK', 'btn', b, { onclick: press(() => done(true)) }); }); }) });
   }
 
   // an offer after a ticket: says what it is, what it costs and for how long, and goes away with one tap
   async function offer(o) {
-    const p = shop.list().find((x) => x.id === o.kind); if (!p?.price) return;
+    const p = shop.list().find((x) => x.id === (o.id || o.kind)), l = LOOKS.find((x) => x.id === o.look); if (!p?.price) return;
     const yes = await panel((b, done) => {
-      mk('h2', o.kind === 'early' ? 'You seem to be enjoying this' : 'Had enough of ads?', '', b);
+      mk('h2', l ? `Keep ${l.name}?` : o.kind === 'early' ? 'You seem to be enjoying this' : 'Had enough of ads?', '', b);
+      if (l) picture(mk('div', null, 'fan', b), pictured(l.id), save.car, paintNow());
       if (o.kind === 'early') { const row = mk('div', null, 'fan', b); for (const x of LOOKS) picture(row, pictured(x.id), save.car, paintNow()); }
-      mk('p', `${p.name}. ${p.line}`, '', b); if (o.kind === 'early') mk('p', `${p.price} for the next 48 hours, then ${p.usual}.`, 'gold', b);
+      mk('p', l ? 'That was your last drive in it. Bought once, yours for good.' : o.kind === 'early' ? `${p.name}. ${p.line}` : p.line, '', b); if (o.kind === 'early') mk('p', `${p.price} for the next 48 hours, then ${p.usual}.`, 'gold', b);
       mk('button', p.price, 'go', b, { onclick: press(() => done(true)) }); mk('button', 'No thanks', 'btn', b, { onclick: press(() => done(false)) });
     });
     if (yes) await buy(p.id);

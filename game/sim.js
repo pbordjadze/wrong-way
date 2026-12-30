@@ -93,7 +93,7 @@ function layRoad(s) {
   const len = layRows(s, f.rows, s.rng() < 0.5, T.SPAWN_Z, rowGap);
   s.forms++;
   const breath = s.forms % 5 === 0 ? 170 : 0; // every fifth, a breath
-  s.gapPx = len + lerp(300, 250, hard(s) / 6000) + breath;
+  s.gapPx = len + lerp(280, 235, hard(s) / 6000) + breath;
 }
 function layWall(s) {
   const P = PLACES[s.place], walls = P.walls;
@@ -349,9 +349,10 @@ function meet(s) {
         continue;
       }
       if (me.inv > 0 || c.rammed) continue;
-      // clip a corner and it's shoved aside; only a square hit ends the run. Something just knocked loose always glances off
-      const M = KINDS[c.kind].mass, soft = c.state === 'drive' ? (M > 1.5 ? 4 : T.CLIP_LIVE) : c.looseT < T.MERCY ? 99 : M > 3 ? 9 : T.CLIP;
-      if (ox < soft || oz < 5) {
+      // The whole rule: a wrecked car can't hurt you, you shove it aside. Anything still driving can, and so can a lorry in
+      // any state, unless you only caught its corner. The last pixels of a tail going by are a corner too.
+      const M = KINDS[c.kind].mass, soft = M > 3 ? (c.state === 'drive' ? T.CLIP_BIG : c.looseT < T.MERCY ? 99 : T.CLIP_BIG) : c.state === 'wreck' ? 99 : T.CLIP_LIVE;
+      if (ox < soft || (oz < 5 && c.z < 0)) {
         if (M > 3) { me.x -= side * Math.min(ox, 5); me.tx = clamp(me.tx, 0, W); } else c.x += side * ox;
         c.vx = side * Math.max(260, Math.abs(c.vx)) / Math.sqrt(M);
         if (!c.glanced) {

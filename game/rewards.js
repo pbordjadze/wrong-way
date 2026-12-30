@@ -11,7 +11,7 @@ export const WANTED = [ // damages to get there (millions), what you're wanted a
   [42, 'Regional menace'], [70, 'At large', 'pine'], [110, 'Still at large'], [165, 'Armed with a hatchback', 'pink'], [235, 'Do not approach'], [320, 'Public enemy', 'teal'],
   [425, 'Public enemy No. 9'], [550, 'Public enemy No. 5', 'bone'], [700, 'Public enemy No. 4'], [880, 'Public enemy No. 3', 'slate'], [1090, 'Public enemy No. 2'], [1340, 'Public enemy No. 1', 'plum'],
   [1640, 'Subject of a documentary'], [2000, 'Subject of a sequel', 'ice'], [2450, 'Subject of a musical'], [3000, 'A software update', 'blank'],
-].map(([at, name, paint], i) => ({ n: i + 1, at: at * M, name, paint }));
+].map(([at, name, paint], i) => ({ n: i + 1, at: at * 1.4 * M, name, paint }));
 export function wanted(total) {
   let i = 0; while (i + 1 < WANTED.length && total >= WANTED[i + 1].at) i++;
   const a = WANTED[i], b = WANTED[i + 1];

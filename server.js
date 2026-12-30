@@ -28,6 +28,8 @@ import MENUS from './game/menus.js' with { type: 'text' };
 import LOOKKIT from './game/look-kit.js' with { type: 'text' };
 import LOOKPAPER from './game/look-paper.js' with { type: 'text' };
 import LOOKBEAM from './game/look-beam.js' with { type: 'text' };
+import LOOKGLASS from './game/look-glass.js' with { type: 'text' };
+import LOOKTOUR from './game/look-tour.js' with { type: 'text' };
 import PHONE from './game/phone.js' with { type: 'text' };
 import NET from './game/net.js' with { type: 'text' };
 import MAIN from './game/main.js' with { type: 'text' };
@@ -61,6 +63,8 @@ const FILES = {
   'game/look-kit.js': LOOKKIT,
   'game/look-paper.js': LOOKPAPER,
   'game/look-beam.js': LOOKBEAM,
+  'game/look-glass.js': LOOKGLASS,
+  'game/look-tour.js': LOOKTOUR,
   'game/fonts.css': FONTS,
 };
 const PRIVATE = { 'cache-control': 'private, no-cache', 'x-robots-tag': 'noindex, nofollow' };

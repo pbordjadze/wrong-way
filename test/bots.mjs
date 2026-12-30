@@ -41,7 +41,7 @@ else { // one thread per bot
   for (const o of Object.values(res)) console.log(o.text);
   const fails = [];
   const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) fails.push(what); };
-  check(res.still.t < 25 && res.weave.t < 25, 'not reading the road ends a run quickly');
+  check(res.still.t < 40 && res.weave.t < 12, 'not reading the road ends a run quickly');
   check(res.casual.t > 18 && res.casual.t < 80, 'a casual thumb gets a run worth having');
   check(res.good.t > res.casual.t && res.cracked.t > res.good.t, 'better thumbs last longer');
   check(res.cracked.pay / res.cracked.t > 1.5 * res.timid.pay / res.timid.t, 'going at them well pays much better than staying out of the way');
