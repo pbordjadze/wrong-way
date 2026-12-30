@@ -11,10 +11,14 @@
 import { makeLook } from './look.js';
 import { makePaper, paperTheme } from './look-paper.js';
 import { makeBeam, beamTheme } from './look-beam.js';
+import { makeGlass, glassTheme } from './look-glass.js';
+import { makeTour, tourTheme } from './look-tour.js';
 
 export const LOOKS = [
-  { id: 'film', name: 'Scratched film', line: 'Needle on black leader, and dye.', need: 0, make: makeLook, theme: {} },
-  { id: 'paper', name: 'Cut Paper', line: 'Scissors, bright paper and very worried little cars.', need: 0, make: makePaper, theme: paperTheme },
-  { id: 'beam', name: 'Machine Vision', line: 'What the cars think they see.', need: 0, make: makeBeam, theme: beamTheme },
+  { id: 'tour', name: 'The Grand Tour', line: 'A different hand draws every place.', need: 0, make: makeTour, theme: tourTheme },
+  { id: 'film', name: 'Scratched Film', line: 'Needle on black leader, and dye.', need: 10, make: makeLook, theme: {} },
+  { id: 'paper', name: 'Cut Paper', line: 'Scissors, bright paper and very worried little cars.', shop: 'look.paper', make: makePaper, theme: paperTheme },
+  { id: 'beam', name: 'Machine Vision', line: 'What the cars think they see.', shop: 'look.beam', make: makeBeam, theme: beamTheme },
+  { id: 'glass', name: 'Stained Light', line: 'Coloured glass on a lit table. Mind it.', shop: 'look.glass', make: makeGlass, theme: glassTheme },
 ];
 export const lookOf = (id) => LOOKS.find((l) => l.id === id) || LOOKS[0];

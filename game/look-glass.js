@@ -62,7 +62,7 @@ function tile(q, id, r, { K, wrap, TH, l, r: right, sides }) {
   q.lineWidth = 0.9; for (let i = 0; i < 46; i++) wrap(h(i * 4.1) * TH, 90, () => { const x = ROAD_L + h(i * 6.7) * 372, a = h(i * 8.3) * TAU, s = 24 + h(i) * 60; q.strokeStyle = i % 3 ? 'rgba(255,255,255,.4)' : 'rgba(80,20,40,.16)'; q.beginPath(); q.moveTo(x, 0); q.lineTo(x + Math.cos(a) * s, Math.sin(a) * s); q.lineTo(x + Math.cos(a + 0.5) * s * 1.5, Math.sin(a + 0.5) * s * 1.5); q.stroke(); });
   if (id === 'bridge') { q.fillStyle = 'rgba(12,50,90,.2)'; for (let i = 0; i < 4; i++) wrap(i * 384, 300, () => { for (let j = 0; j < 5; j++) trace(q, [[ROAD_L, j * 44], [ROAD_R, 170 + j * 16], [ROAD_R, 175 + j * 16], [ROAD_L, 6 + j * 44]]), q.fill(); }); }
   q.restore();
-  for (let i = 1; i < LANES; i++) for (let y = 0; y < TH; y += 96) { const x = ROAD_L + i * LANE, yy = y + 18; q.fillStyle = dark ? 'rgba(255,250,220,.16)' : 'rgba(255,255,255,.35)'; q.fillRect(x - 5, yy - 3, 10, 46); q.fillStyle = dark ? '#fff2c0' : '#ffffff'; q.fillRect(x - 2, yy, 4, 40); }
+  for (let i = 1; i < LANES; i++) for (let y = 0; y < TH; y += 96) { const x = ROAD_L + i * LANE, yy = y + 18; q.fillStyle = dark ? 'rgba(255,250,220,.16)' : 'rgba(255,255,255,.22)'; q.fillRect(x - 5, yy - 3, 10, 46); q.fillStyle = dark ? '#fff2c0' : 'rgba(255,255,255,.86)'; q.fillRect(x - 2, yy, 4, 40); }
   for (const x of [ROAD_L, ROAD_R]) { q.fillStyle = INK; q.fillRect(x - 4, 0, 8, TH); }
   sides(74, (x, side, c, n) => {
     const p = h(n), far = c > 0, wx = far ? x + side * (h(n + 3) * 20 + 8) : x;

@@ -30,7 +30,7 @@ function bake(q, what, dye, wrecked, K, k) {
   for (const [i, [m, raw]] of list.entries()) {
     const p = jit(raw, i); if (m === 'trim' && !me && !big) continue;
     if (wrecked) q.globalAlpha = 0.72;
-    if (me) { trace(q, p); q.fillStyle = m === 'body' || m === 'disc' ? own : { pale: '#ffffff', skin: '#ffd2a8', gold: GOLD, red: RED, pink: '#ffb5cf', blue: BLUE }[m] || '#07133a'; q.fill(); if (m === 'body' || (m === 'dark' && z.h > 40 && i > 3)) glow(q, p, m === 'body' ? own : BLUE, k, 1.6); continue; }
+    if (me) { trace(q, p); q.fillStyle = m === 'body' ? own : m === 'disc' ? dye || RED : { pale: '#ffffff', skin: '#ffd2a8', gold: GOLD, red: RED, pink: '#ffb5cf', blue: BLUE }[m] || '#07133a'; q.fill(); if (m === 'body' || (m === 'dark' && z.h > 40 && i > 3)) glow(q, p, m === 'body' ? own : BLUE, k, 1.6); continue; }
     const col = { red: RED, blue: BLUE, gold: what === 'tanker' ? GOLD : own, pale: what === 'enforcer' ? '#ffffff' : own }[m] || own;
     trace(q, p); q.fillStyle = what === 'enforcer' && m !== 'dark' ? (m === 'pale' ? '#fff' : RED) : m === 'window' ? '#0a0f1c' : what === 'cop' && (m === 'red' || m === 'blue') ? col : '#05070e'; q.fill(); if (m === 'body' || m === 'pale' || m === 'steel' || (m === 'red' && big)) { const a = q.globalAlpha; q.globalAlpha = a * 0.2; q.fillStyle = col; q.fill(); q.globalAlpha = a; }
     q.globalAlpha *= m === 'dark' && !(what === 'enforcer') ? 0.55 : 1; glow(q, p, col, k, big && (m === 'pale' || m === 'steel' || m === 'red') ? 2.4 : m === 'window' ? 1 : 1.5); q.globalAlpha = 1;

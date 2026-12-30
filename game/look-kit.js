@@ -210,7 +210,7 @@ export function makeKit(canvas, S) {
     g.globalAlpha = 1; const p = fx.pile;
     if (p) { p.t += dt; p.z -= moved * 0.6; if (p.t > 1.1) fx.pile = null; else if (p.n >= 3) { g.globalAlpha = p.t > 0.8 ? (1.1 - p.t) / 0.3 : 1; const t = `${p.n} CAR PILEUP`, z = Math.min(23 + Math.min(18, p.n * 1.8) + Math.max(0, 0.15 - p.t) * 60, 400 / K.width(t, 1)); text(t, W / 2, clamp(K.youY - p.z - 44, 130, K.H * 0.62), z, p.n >= 6 ? 'gold' : 'ink'); g.globalAlpha = 1; } }
   }
-  function bar(x, y, w, k, role, hh) { g.fillStyle = S.barBack; g.beginPath(); g.roundRect(x - 1.5, y - 1.5, w + 3, hh + 3, 2); g.fill(); if (k > 0) { g.fillStyle = C[role]; g.fillRect(x, y, w * k, hh); } }
+  function bar(x, y, w, k, role, hh) { g.fillStyle = S.barBack; g.beginPath(); g.roundRect(x - 1.5, y - 1.5, w + 3, hh + 3, 2); g.fill(); if (k > 0) { g.fillStyle = role === 'ink' ? C.pale : C[role]; g.fillRect(x, y, w * k, hh); } }
   function hud(s, dt, ui) {
     const top = (ui.safeTop || 0) / K.sc + 18, fx = K.fx; fx.hud = Math.max(0, fx.hud - dt * 5);
     text(cash(s.pay), 16, top, 27 + fx.hud * 3, s.beat ? 'gold' : 'ink', 0);

@@ -22,9 +22,14 @@ import CHARGES from './game/charges.js' with { type: 'text' };
 import DRIVER from './game/driver.js' with { type: 'text' };
 import COURTEOUS from './game/courteous.js' with { type: 'text' };
 import LOOKS from './game/looks.js' with { type: 'text' };
+import SHOP from './game/shop.js' with { type: 'text' };
+import REWARDS from './game/rewards.js' with { type: 'text' };
+import MENUS from './game/menus.js' with { type: 'text' };
 import LOOKKIT from './game/look-kit.js' with { type: 'text' };
 import LOOKPAPER from './game/look-paper.js' with { type: 'text' };
 import LOOKBEAM from './game/look-beam.js' with { type: 'text' };
+import LOOKGLASS from './game/look-glass.js' with { type: 'text' };
+import LOOKTOUR from './game/look-tour.js' with { type: 'text' };
 import PHONE from './game/phone.js' with { type: 'text' };
 import NET from './game/net.js' with { type: 'text' };
 import MAIN from './game/main.js' with { type: 'text' };
@@ -37,7 +42,29 @@ import { TREE } from './lab/tree.js';
 
 const BASE = '/wrong-way/';
 const FILES = {
-  'game/tune.js': TUNE, 'game/sim.js': SIM, 'game/cars.js': CARS, 'game/letters.js': LETTERS, 'game/look.js': LOOK, 'game/sound.js': SOUND, 'game/save.js': SAVE, 'game/charges.js': CHARGES, 'game/driver.js': DRIVER, 'game/courteous.js': COURTEOUS, 'game/looks.js': LOOKS, 'game/look-kit.js': LOOKKIT, 'game/look-paper.js': LOOKPAPER, 'game/look-beam.js': LOOKBEAM, 'game/net.js': NET, 'game/phone.js': PHONE, 'game/main.js': MAIN,
+  // one line each, so two branches can add a file without a clash
+  'game/tune.js': TUNE,
+  'game/sim.js': SIM,
+  'game/cars.js': CARS,
+  'game/letters.js': LETTERS,
+  'game/look.js': LOOK,
+  'game/sound.js': SOUND,
+  'game/save.js': SAVE,
+  'game/charges.js': CHARGES,
+  'game/driver.js': DRIVER,
+  'game/courteous.js': COURTEOUS,
+  'game/looks.js': LOOKS,
+  'game/net.js': NET,
+  'game/phone.js': PHONE,
+  'game/shop.js': SHOP,
+  'game/rewards.js': REWARDS,
+  'game/menus.js': MENUS,
+  'game/main.js': MAIN,
+  'game/look-kit.js': LOOKKIT,
+  'game/look-paper.js': LOOKPAPER,
+  'game/look-beam.js': LOOKBEAM,
+  'game/look-glass.js': LOOKGLASS,
+  'game/look-tour.js': LOOKTOUR,
   'game/fonts.css': FONTS,
 };
 const PRIVATE = { 'cache-control': 'private, no-cache', 'x-robots-tag': 'noindex, nofollow' };
@@ -80,6 +107,10 @@ export async function wrongWay(request, env, url, { notFound }) {
   const rest = url.pathname.slice(BASE.length), method = request.method;
   if (rest === 'version' && method === 'GET') {
     return new Response(await version(), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  if (rest === 'privacy' && method === 'GET') { // the stores ask for this address, so it needs no password. The words are the game's own Privacy screen
+    const words = /<!--privacy-->([\s\S]*?)<!--\/privacy-->/.exec(INDEX)[1];
+    return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wrong Way: privacy</title><style>body{max-width:640px;margin:0 auto;padding:32px 20px;background:#07080c;color:#f2efe6;font:17px/1.5 system-ui,sans-serif}h3{margin:28px 0 4px}p{margin:0;color:#d5d1c6}</style><h1>Wrong Way: privacy</h1>${words}</html>`, { headers: HTML });
   }
   if (Object.hasOwn(OPEN, rest) && (method === 'GET' || method === 'HEAD')) {
     const [body, type] = OPEN[rest];
