@@ -55,7 +55,7 @@ export function makeLook(canvas) {
       case 'scrape': for (let i = 0; i < 12; i++) bit(e.x, e.z + (Math.random() - 0.5) * 50, (e.x < W / 2 ? 1 : -1) * (80 + Math.random() * 180), Math.random() * 300 - 100, GOLD, 0.35, 1.4); break;
       case 'boom': shake(0.7); fx.flash = Math.max(fx.flash, calm ? 0.12 : 0.5); burst(e.x, e.z, 60, 520, [GOLD, ORANGE, INK, RED]); for (const k of [0, 1, 2]) fx.rings.push({ x: e.x, z: e.z, r: 20 + k * 14, v: 560 - k * 130, t: 0, life: 0.5, col: k ? ORANGE : INK }); break;
       case 'strike': shake(0.9); fx.flash = calm ? 0.1 : 0.55; burst(e.x, e.z, 70, 560, [INK, RED, BLUE, INK]); fx.rings.push({ x: e.x, z: e.z, r: 30, v: 760, t: 0, life: 0.6, col: INK }); break;
-      case 'glance': shake(0.25); burst(e.x, 10, 14, 300, [INK, GOLD]); break;
+      case 'glance': { const c = s.cars.find((q) => q.glanced && !q.popAt && Math.abs(q.z) < 110), big = c && KINDS[c.kind].mass > 3; if (c) c.popAt = clock; shake(big ? 0.4 : 0.12); burst(e.x, 10, big ? 20 : 9, big ? 380 : 240, big ? [INK, GOLD, RED] : INK); if (!big) fx.rings.push({ x: e.x, z: 30, r: 8, v: 210, t: 0, life: 0.16, col: INK }); break; }
       case 'ram': shake(0.3); burst(e.x, e.z, 22, 460, INK); break;
       case 'bounce': shake(0.8); burst(e.x, 20, 40, 420, [INK, BLUE]); break;
       case 'die': shake(1); fx.flash = calm ? 0.2 : 0.8; burst(e.x, 0, 60, 480, [INK, BLUE, INK]); fx.dying = 0.01; break;
@@ -149,7 +149,8 @@ export function makeLook(canvas) {
   function car(s, c, boil, reel, dark) {
     const y = youY - c.z; if (y < -150 || y > H + 150) return;
     const K = KINDS[c.kind], b = (boil + c.id) % 3, wrecked = c.state === 'wreck', dye = c.kind === 'pod' ? reel.dyes[c.seed % 4] : c.kind === 'jumpy' ? '#e9d7a0' : '';
-    const sp = sprite(c.kind, dye, b, wrecked && c.looseT > 0.12);
+    const big = K.mass > 3, dead = wrecked && !big && c.looseT > 0.12, since = clock - c.popAt, pop = since >= 0 && since < 0.2 ? 1 - since / 0.2 : 0; // a wrecked car is scribbled out and faded: harmless. A lorry never is
+    const sp = sprite(c.kind, dye, b, dead);
     let x = c.x, a = c.a;
     const f = c.fear;
     if (f > 0) { x += (h(clock * 60 + c.id) - 0.5) * 5 * f; a += (h(clock * 70 + c.id) - 0.5) * 0.16 * f; }
@@ -160,11 +161,12 @@ export function makeLook(canvas) {
       beams(x, y + K.h / 2, 1, K.w * 0.45, (dark ? 95 : 48) + f * 60, enf ? RED : INK, (dark ? 0.5 : 0.26) + f * 0.5, boil, c.id, f > 0.2 ? 9 : 5);
     }
     g.save(); g.translate(x, y); g.rotate(-a); if (f > 0) g.scale(1 + f * 0.05, 1 - f * 0.07);
+    if (pop) { g.scale(1 + pop * 0.2, 1 + pop * 0.2); g.rotate(-pop * 0.22 * Math.sign(c.vx || 1)); } if (dead) g.globalAlpha = 0.55;
     g.drawImage(sp, -sp.ww / 2, -sp.hh / 2, sp.ww, sp.hh);
     if (!wrecked) { // eyes
       const e = K.w * 0.31, wide = 2.3 + f * 2.6; g.fillStyle = c.kind === 'enforcer' ? RED : f > 0.05 ? '#fff' : '#ffe9b8'; g.beginPath(); g.arc(-e, K.h / 2 - 5, wide, 0, 7); g.arc(e, K.h / 2 - 5, wide, 0, 7); g.fill();
       if (c.state === 'bail') { g.strokeStyle = GOLD; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-e, -K.h / 2 - 3); g.lineTo(-e, -K.h / 2 - 13); g.moveTo(e, -K.h / 2 - 3); g.lineTo(e, -K.h / 2 - 13); g.stroke(); }
-    } else if (Math.floor(clock * 4 + c.id) % 2) { g.fillStyle = '#ffb000'; for (const [a1, b1] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.arc(a1 * (K.w / 2 - 3), b1 * (K.h / 2 - 4), 2, 0, 7); g.fill(); } }
+    } else if (big && (calm || Math.floor(clock * 5 + c.id) % 2)) for (const [r, col] of [[11, 'rgba(255,40,40,.4)'], [4.4, '#ff3038']]) { g.fillStyle = col; for (const [a1, b1] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.arc(a1 * (K.w / 2 - 3), b1 * (K.h / 2 - 5), r, 0, 7); g.fill(); } }
     g.restore();
     if (s.upd && s.upd.phase !== 'after' && c.state === 'drive' && KINDS[c.kind].yields && !c.old && c.wall === undefined && y > -40) { // installing: a wheel that goes round, slowly
       const on = s.upd.phase === 'on', part = on ? 1 - s.upd.t / s.upd.len : 0; g.fillStyle = 'rgba(7,8,12,.62)'; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill();
@@ -242,7 +244,7 @@ export function makeLook(canvas) {
     road(reel, s.dist, boil, s.v); verge(P.id, reel, s.dist, boil); words(dt, moved, boil, reel);
     fx.skids = fx.skids.filter((k) => k.d - s.dist > -260); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 3; g.beginPath(); for (const k of fx.skids) { const y = youY - (k.d - s.dist); g.moveTo(k.x - 11, y); g.lineTo(k.x0 - 11, y + k.dy); g.moveTo(k.x + 11, y); g.lineTo(k.x0 + 11, y + k.dy); } g.stroke();
     if (dark) { const q = g.createLinearGradient(0, 0, 0, youY); q.addColorStop(0, 'rgba(0,6,4,.8)'); q.addColorStop(0.55, 'rgba(0,6,4,.45)'); q.addColorStop(1, 'rgba(0,6,4,0)'); g.fillStyle = q; g.fillRect(-ox, 0, vw / sc, youY); }
-    for (const c of s.cars) if (c.state === 'wreck') car(s, c, boil, reel, dark);
+    for (const big of [false, true]) for (const c of s.cars) if (c.state === 'wreck' && KINDS[c.kind].mass > 3 === big) car(s, c, boil, reel, dark);
     for (const c of s.cars) if (c.state !== 'wreck') car(s, c, boil, reel, dark);
     if (ui.rival) { const r = ui.rival, y = youY - clamp(r.z || 0, -90, 260), sp = sprite(`rival:${r.car || 'hatch'}`, '', boil % 3); g.globalAlpha = 0.6; g.drawImage(sp, r.x - sp.ww / 2, y - sp.hh / 2, sp.ww, sp.hh); beams(r.x, y - 26, -1, 14, 120, ORANGE, 0.35, boil, 9, 6); g.globalAlpha = 1; }
     you(s, boil, s.me.x, youY);
