@@ -11,7 +11,7 @@ It's the standard plan for a small arcade game, with one line held: every price,
 
 | Product | Store id | Price | What you get |
 | --- | --- | --- | --- |
-| No ads | `wrongway.noads` | $3.99 | No ads between drives; Keep driving and Double work without watching |
+| No ads | `wrongway.noads` | $3.99 | No ads between drives; Keep driving and moving up a level need no watching |
 | A look | `wrongway.look.<id>` | $1.99 each | That art style, for good |
 | Diplomatic immunity | `wrongway.immunity` | $7.99 | No ads, and every look, including ones made later |
 | The same, early price | `wrongway.immunity.early` | $4.99 | Identical. Offered once, for 48 real hours, from drive 8. Then never again on that phone |
@@ -21,7 +21,8 @@ remove ads $2.99, everything $6.99, car packs $1.99. Traffic Rider asks $3.99 to
 
 **Looks:** The Grand Tour (a different style in every place) is free and the default, so everyone tastes what's for sale.
 Scratched Film is earned with charges. Cut Paper, Machine Vision and Stained Light are for sale. Give a paid look in
-`LOOKS` a `shop: 'look.<id>'`; the shop adds its row by itself. A look must never play better.
+`LOOKS` a `shop: 'look.<id>'`; the shop adds its row by itself. Its picture is a real moment on the road, baked by `tools/scenes.mjs`: a look
+sells by its world, and the car alone looks much the same in all of them. Run it again when a look changes. A look must never play better.
 
 **Left out on purpose**
 - *A subscription or monthly pass.* It needs something new every month to be worth renewing. Come back to it if people are still playing on day 30.
@@ -33,7 +34,7 @@ Scratched Film is earned with charges. Cut Paper, Machine Vision and Stained Lig
 | Placement | When it's offered | What it gives | Limit |
 | --- | --- | --- | --- |
 | `continue` | After a crash or an arrest on a normal drive of 15 s or more, from the third drive on | Carry on from where you were | Once a drive. Never on today's road or in a duel |
-| `double` | On the ticket | This drive's damages count twice towards your wanted level, not your score | 5 a day |
+| `double` | On the ticket from the third drive on, only when it would really take you up a level: "Watch an ad to become Prime suspect" | This drive's damages count twice towards your wanted level, not your score | 5 a day. A bot sees it once or twice in its first ten drives, then every few days |
 | `try` | On a look you don't own | Three drives in it | None |
 
 Say what is given before the ad plays. If no ad is ready, don't show the button. Closing the ad early gives nothing.
@@ -44,7 +45,7 @@ After the ticket, on the way to the next drive: first after drive 6, then at mos
 after any other ad, 15 a day. Skipped after a record, a new car or a new paint. Early and regular because AppsFlyer finds
 63% of a hypercasual game's 60-day ad income arrives on the first day. Loosen or tighten in `RULES` once there are real numbers.
 
-Immunity only makes sense with three paid looks on sale: with one, No ads and that look come to $5.98, less than $7.99. Don't open the store with fewer.
+Immunity only makes sense with three paid looks on sale, as now ($9.96 bought separately). With two it would cost more than buying them.
 
 **Offers** (`shop.offer`): one a day at most. The early price on a ticket with anything new on it (a record, car, paint, charge, warrant or level), never straight after an ad; *No ads* straight after the 2nd ad and every
 5th after that. Each closes with one tap.
@@ -52,11 +53,13 @@ Immunity only makes sense with three paid looks on sale: with one, No ads and th
 ## 4. Why you come back
 
 - **Wanted level.** 22 levels, filled by lifetime damages, so even a bad drive moves the bar. Levels bring 11 paints. A bot with
-  a casual thumb, driving 10 times a day, passes 7 levels on the first day and the last one on day 18; a good one takes 11 days. People will be slower.
+  a casual thumb, driving 10 times a day, passes 6 levels on the first day and the last one around day 21; a good one takes 11 days. People will be slower.
 - **Three warrants a day**, the same for everyone: one easy, one decent, one hard. All three are worth 40% of a level.
 - **Days at large.** Drive today's road each day. Paints at 3, 7, 14 and 30 days. One missed day a week is forgiven by itself; saving a streak is never sold.
 - **Rush hour.** Saturday and Sunday, damages count twice towards the wanted level.
-- **So close.** One line on the ticket, only when it's true: "$100,000 short of your worst".
+- **So close.** Only when it's true: "$100,000 short of your worst".
+
+The ticket shows one of these at a time, the best one: record, car, paint, level, days at large, warrant, so close, charge. The rest is under Details.
 
 One reminder a day needs the phone app. Ask only after the second day on today's road.
 
@@ -74,8 +77,8 @@ const shop = makeShop({ provider, box: box('shop'), looks: LOOKS, today }); shop
 
 - `ask(kind, text)` puts up a panel and resolves true or false. `'buy'` is yes or no. `'ad'` is a 3 second stand-in with a close button. Both must say *Test*.
 - **Dead:** `if (shop.canContinue(s, save.runs))` show Keep driving before the ticket; `if (await shop.continueRun()) revive(s)`. Otherwise finish.
-- **Finish:** `const got = settle(save.rewards, s, today())` after `book(s)`, then `soClose(s, save)`, then `const tried = shop.tried()` (the look, on the drive that ends a try). The ticket animates from `got.from` to `got.to`.
-- **Double:** `if (shop.canDouble(save.runs) && await shop.double()) again(save.rewards, s, today())`.
+- **Finish:** `const got = settle(save.rewards, s, today())` after `book(s)`, then `soClose(s, save)`, then `const tried = shop.tried()` (the look, on the drive that ends a try). 
+- **Double:** `if (s.pay >= got.to.left && shop.canDouble(save.runs) && await shop.double()) again(save.rewards, s, today())`.
 - **Leaving the ticket:** `const good = result.best || result.cars.length || got.paints.length; const afterAd = await shop.between(save.runs, { good }); const o = shop.offer(save.runs, { glad, afterAd, tried })`. When a try has just ended, pass `good: true` to `between` so the question comes instead of an ad. It asks whether to keep the look, and doesn't count against the one a day.
 - **Shop screen:** `shop.list()`. A null price means the store hasn't answered: show the row greyed out, never a guessed price. For the early row show `usual` struck through and `left` counting down. A Restore button is required by Apple.
 - `Start over` in Settings must keep `save.shop` and `save.testShop`.
@@ -84,7 +87,7 @@ const shop = makeShop({ provider, box: box('shop'), looks: LOOKS, today }); shop
 
 | Works in tomorrow's build | Waits on the stores |
 | --- | --- |
-| The whole shop, offers, ads timing and rewards, with a test shop that charges nothing and stand-in ads | Real charges: the app's record and the five products in App Store Connect, with the Paid Apps agreement, bank and tax forms in place |
+| The whole shop, offers, ads timing and rewards, with a test shop that charges nothing and stand-in ads | Real charges: the app's record and the six products in App Store Connect, with the Paid Apps agreement, bank and tax forms in place |
 | Restore, ownership, trying a look | Real ads: an AdMob account, the app live in a store, and an `app-ads.txt` on the website named in the listing |
 
 Before submitting: the listing draft says "No ads. No purchases" and "Data Not Collected". Both stop being true with ads.

@@ -11,7 +11,7 @@ export const PRODUCTS = [
   // the same thing as immunity, at the price a new player gets for two days, once. Shown only while that's true.
   { id: 'early', gives: 'immunity', sku: 'wrongway.immunity.early', usd: 4.99, name: 'Diplomatic immunity', line: 'No ads. Every look, including new ones. Bought once, yours for good.' },
   { id: 'immunity', sku: 'wrongway.immunity', usd: 7.99, name: 'Diplomatic immunity', line: 'No ads. Every look, including new ones. Bought once, yours for good.' },
-  { id: 'noads', sku: 'wrongway.noads', usd: 3.99, name: 'No ads', line: 'Nothing between drives. Keep driving, and count one twice, without watching anything.' },
+  { id: 'noads', sku: 'wrongway.noads', usd: 3.99, name: 'No ads', line: 'Nothing between drives, and nothing to watch to keep driving.' },
 ]; // and one per look with a `shop` id: see lookProduct
 export const LOOK_USD = 1.99;
 export const lookProduct = (look) => ({ id: look.shop, sku: `wrongway.${look.shop.replace(/[^a-z0-9]+/g, '.')}`, usd: LOOK_USD, name: look.name, line: look.line, look: look.id });
