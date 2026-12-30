@@ -8,7 +8,7 @@ on:
     inputs:
       what: { description: 'store-check, testflight or store-fill', type: choice, options: [store-check, testflight, store-fill], default: store-check }
 permissions: { contents: read }
-concurrency: { group: store, cancel-in-progress: false }
+concurrency: { group: 'store-${{ github.sha }}', cancel-in-progress: false }
 env:
   WHAT: ${{ inputs.what && format('[{0}]', inputs.what) || github.event.head_commit.message }}
 jobs:
@@ -31,8 +31,7 @@ jobs:
           "$PY" store/connect/store_listing.py store/connect/listing.json --apply
           mkdir -p slides/APP_IPHONE_67; n=1; for f in store/[0-9]-*.png; do cp "$f" "slides/APP_IPHONE_67/$n.png"; n=$((n+1)); done
           "$PY" store/connect/store_screenshots_upload.py slides --upload --replace all
-  testflight:
-    needs: check
+  testflight: # doesn't wait for `check`: each job queues for its own machine, sometimes for an hour
     if: inputs.what == 'testflight' || contains(github.event.head_commit.message, '[testflight]')
     runs-on: xcode-27
     timeout-minutes: 45
@@ -43,6 +42,9 @@ jobs:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       ARCHIVE: build/App.xcarchive
     steps:
+      - name: The four secrets are here
+        env: { ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}' }
+        run: for n in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do [ -n "${!n}" ] || { echo "::error::$n is missing"; exit 1; }; done
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
