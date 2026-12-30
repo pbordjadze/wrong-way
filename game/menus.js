@@ -44,13 +44,17 @@ const clock = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor((s % 3
 
 // ctx: { look(), wear(id), show(name) }
 export function makeMenus(ctx) {
-  const picture = (to, L, car, paint, extras = extrasNow()) => { const cv = mk('canvas', null, '', to, { width: 186, height: 240 }); try { L.portrait(cv.getContext('2d'), car, 186, 240, paint, extras); } catch (e) { console.warn(e); } return cv; };
+  const picture = (to, L, car, paint, extras = extrasNow()) => { const cv = mk('canvas', null, '', to, { width: 186, height: 240 }); cv.draw = () => { if (!cv.isConnected) return; try { L.portrait(cv.getContext('2d'), car, 186, 240, paint, extras); } catch (e) { console.warn(e); } }; soon(cv); return cv; };
   const scene = (to, id) => mk('img', null, 'scene', to, { src: SCENES[id] || SCENES.tour, alt: '' });
   // an extra's picture: drawn once, when it first scrolls into view, and kept until you change look, car or paint
-  let shots = {}, shotsOf = ''; const eye = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { eye.unobserve(e.target); e.target.draw(); } }, { rootMargin: '200px' });
+  let shots = {}, shotsOf = ''; 
+  const line = []; // pictures wait their turn: only what a frame can spare, so an old phone stays smooth
+  const some = () => { const t = performance.now(); while (line.length && performance.now() - t < 5) line.shift().draw(); if (line.length) requestAnimationFrame(some); };
+  const soon = (cv) => { if (line.push(cv) === 1) requestAnimationFrame(some); };
+  const eye = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { eye.unobserve(e.target); soon(e.target); } }, { rootMargin: '120px' });
   function shot(to, x) {
     const L = ctx.look(), car = save.car, paint = paintNow(), of = `${L.id} ${car} ${paint}`; if (of !== shotsOf) { shotsOf = of; shots = {}; }
-    let cv = shots[x.id]; if (!cv) { cv = shots[x.id] = mk('canvas', null, '', null, { width: 186, height: 240 }); cv.draw = () => { try { L.portrait(cv.getContext('2d'), car, 186, 240, paint, { [x.slot]: x.id }); } catch (e) { console.warn(e); } }; eye.observe(cv); }
+    let cv = shots[x.id]; if (!cv) { cv = shots[x.id] = mk('canvas', null, '', null, { width: 186, height: 240 }); cv.draw = () => { if (shots[x.id] !== cv) return; try { L.portrait(cv.getContext('2d'), car, 186, 240, paint, { [x.slot]: x.id }); } catch (e) { console.warn(e); } }; eye.observe(cv); }
     to.append(cv);
   }
   const along = {}; let tab = 'cars'; // how far along each shelf you'd got
