@@ -11,7 +11,8 @@
 // Only the copy on main counts: the lab page is served from main.
 
 export const TREE = [
-  { id: 'main', name: 'Wrong Way', line: 'The stable game, the one Wicked plays.', parent: null, branches: [] },
+  { id: 'main', name: 'Wrong Way', line: 'The stable game, the one Wicked plays. Pileup since 2026-12-30.', parent: null, branches: [] },
+  { id: 'old-endless', name: 'The old game', line: 'What main was until 2026-12-30: Endless, races and the safe grain, kept whole.', parent: 'main', branches: ['idea/old-endless'] },
 
   { id: 'pileup', name: 'Pileup', line: 'Paul, 2026-12-29 ET: "Game just isn\'t that fun anymore tbh want to just rework it to be way more fun from scratch, take it all the way to the finish line". He picked "Cause pileups". A new game from the ground up: point at a self-driving car and it swerves into the others; five places, police walls, an ending, a daily road, duels, six cars.', parent: 'main', branches: ['idea/pileup'] },
 
