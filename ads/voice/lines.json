@@ -1,0 +1,22 @@
+{
+  "right1": ["af_heart", 1.15, "You're absolutely right!"],
+  "right2": ["am_puck", 1.15, "You're absolutely right!"],
+  "right3": ["bf_emma", 1.15, "You're absolutely right."],
+  "question": ["am_michael", 1.15, "Great question!"],
+  "sorry": ["af_bella", 1.2, "I apologize for the confusion."],
+  "catch": ["am_fenrir", 1.15, "Good catch!"],
+  "rethink": ["af_sarah", 1.15, "Let me rethink that."],
+  "happy": ["am_puck", 1.15, "Happy to help!"],
+  "perspective": ["bm_george", 1.15, "I see your perspective."],
+  "lorry": ["am_onyx", 1.0, "I'm a large lorry model. I can't turn."],
+  "c1": ["bf_emma", 1.05, "Welcome to Courteous. Every car drives itself now."],
+  "c2": ["bf_emma", 1.08, "It has been one thousand and ninety six days without an incident."],
+  "c3": ["bf_emma", 1.05, "Excuse me. You are going the wrong way."],
+  "c4": ["bf_emma", 1.05, "Please stop pointing at them."],
+  "c5": ["bf_emma", 1.05, "They are very polite. They will move."],
+  "c6": ["bf_emma", 1.05, "Please stop."],
+  "c7": ["bf_emma", 1.05, "We have called someone."],
+  "c8": ["bf_emma", 0.98, "Wrong Way. Please do not download this."],
+  "c9": ["bf_emma", 1.0, "Oh dear."],
+  "pick": ["am_puck", 1.12, "You can only scare one. Pick."]
+}

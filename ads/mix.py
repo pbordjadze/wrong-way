@@ -6,7 +6,9 @@ v = np.zeros((n, 2), 'f4'); duck = np.ones(n, 'f4')
 for l in p['voice']:
     a, sr = sf.read(l['file'], dtype='f4'); a = a if a.ndim == 1 else a[:, 0]
     a = np.interp(np.arange(0, len(a), sr / SR), np.arange(len(a)), a).astype('f4') * (0.2 / max(1e-4, np.sqrt(np.mean(a[np.abs(a) > .01] ** 2)))) * l.get('vol', 1)
-    i = int(l['t'] * SR); a = a[:max(0, n - i)]; pan = l.get('pan', 0); v[i:i + len(a), 0] += a * min(1, 1 - pan); v[i:i + len(a), 1] += a * min(1, 1 + pan); duck[max(0, i - 2400):i + len(a) + 2400] = l.get('duck', .3)
+    i = int(l['t'] * SR); a = a[:max(0, n - i)]
+    if 'stop' in l: a = a[:max(1, int((l['stop'] - l['t']) * SR))]
+    pan = l.get('pan', 0); v[i:i + len(a), 0] += a * min(1, 1 - pan); v[i:i + len(a), 1] += a * min(1, 1 + pan); duck[max(0, i - 2400):i + len(a) + 2400] = l.get('duck', .3)
 k = np.exp(-1 / (SR * .05)); b = np.convolve(duck, np.ones(4800) / 4800, 'same')
 for t0, t1, vol in p['cues']: # [from, to, volume]: the game's level over a stretch
     b[int(t0 * SR):int(t1 * SR)] *= vol

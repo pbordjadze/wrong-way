@@ -19,6 +19,8 @@
     if (!AD.wrapped) { AD.wrapped = true; const ev = snd.event, fr = snd.frame;
       snd.event = (s, e) => { AD.events.push(e); AD.log.push(['e', AD.t, { chain: s.chain }, e]); ev && ev(s, e); };
       snd.frame = (st) => { AD.log.push(['f', AD.t, { ...st }]); fr && fr(st); }; }
+    AD.vars = shot.vars || {}; AD.ghost = 0;
+    if (!w.look.__g) { w.look.__g = 1; const l = w.look, fr = l.frame; l.frame = (s, dt, ui) => { if (!AD.ghost || !s) return fr(s, dt, ui); const x = s.me.x; s.me.x = x - AD.ghost * 330; fr(s, dt, ui); s.me.x = x; }; }
     w.play(shot.mode || 'drive', shot.seed); w.look.title('');
     let r = (shot.rseed || 7) * 9301 + 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     AD.bot = window.__wwbot.thumb({ react: 0.12, jit: 4, ...(shot.bot || {}), rnd });
@@ -28,9 +30,11 @@
     const w = window.__ww, s = w.s, dt = rate / 60; AD.events = [];
     if (s && !s.over) { const tx = s.me.tx; AD.bot(s); AD.goal = s.me.tx; s.me.tx = tx;
       if (AD.hand) { const g = AD.hand(s, AD.fi / 60, AD); if (g !== undefined && g !== null) AD.goal = g; }
+      if (AD.shot.aimAt !== undefined && AD.fi / 60 >= AD.shot.aimFrom - 1e-6) AD.goal = AD.shot.aimAt;
       s.me.tx += (AD.goal - s.me.tx) * (1 - Math.exp(-dt * (AD.shot.grip || 24))); }
     AD.tick(dt); AD.fi++;
   };
+  AD.voice = (id, pan = 0, vol = 1) => AD.log.push(['v', AD.t, id, pan, vol]); AD.cut = (id) => AD.log.push(['c', AD.t, id]); AD.sfx = (id) => AD.log.push(['x', AD.t, id]);
   AD.skip = (n) => { // get to a moment without drawing it
     const l = window.__ww.look, f = l.frame; l.frame = () => {}; for (let i = 0; i < n; i++) AD.step(1); l.frame = f; };
 
@@ -73,6 +77,9 @@
     const a = O.back(t / 0.28); g.save(); g.translate(540, 640); g.scale(a, a); g.translate(-540, -640); O.sign(540, 640, 170, O.ease((t - 0.55) / 0.22)); g.restore();
     if (t > 0.18) { const b = O.back((t - 0.18) / 0.25); g.save(); g.translate(540, 930); g.scale(b, b); g.translate(-540, -930); O.panel('WRONG WAY', 930, 142); g.restore(); }
     O.say(tag, 1096, { size: 62, k: (t - 0.75) / 0.2, edge: 0 }); if (line) O.say(line, 1196, { size: 46, w: 700, col: GOLD, k: (t - 1.05) / 0.2, edge: 0 }); };
+  O.tag = (x, y, l, k) => { if (k <= 0) return; g.save(); g.translate(x, y); g.scale(Math.min(k, 1.2), Math.min(k, 1.2)); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 20; g.fillStyle = GOLD; g.beginPath(); g.arc(0, 0, 66, 0, 7); g.fill(); g.shadowColor = 'transparent'; g.fillStyle = BLACK; g.font = O.font(88); g.textAlign = 'center'; g.fillText(l, 0, 32); g.restore(); };
+  // charges, stamped as they happen, newest at the bottom
+  O.list = (L, t, y0 = 330) => { const show = L.slice(-6); show.forEach((l, i) => { const k = O.clamp((t - l.t) / 0.14, 0, 1), y = y0 + i * 92, z = 1.7 - 0.7 * O.ease(k); g.save(); g.font = O.font(60); const w = g.measureText(l.name).width + 56; g.globalAlpha = k; g.translate(540, y); g.scale(z, z); g.rotate(((l.name.length * 7) % 5 - 2) * 0.008); g.fillStyle = 'rgba(12,8,9,.82)'; g.strokeStyle = RED; g.lineWidth = 6; g.beginPath(); g.roundRect(-w / 2, -39, w, 78, 12); g.fill(); g.stroke(); g.fillStyle = INK; g.textAlign = 'center'; g.fillText(l.name, 0, 22); g.restore(); }); };
   O.finger = (s) => { const [x] = O.at(s.me.tx, 0), y = 1700; g.save(); g.fillStyle = 'rgba(242,239,230,.28)'; g.strokeStyle = 'rgba(242,239,230,.75)'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 50, 0, 7); g.fill(); g.stroke(); g.restore(); };
   AD.paint = (t) => { g.setTransform(innerWidth / 1080, 0, 0, innerWidth / 1080, 0, 0); g.clearRect(0, 0, 2000, 4000); if (AD.draw) AD.draw(O, t, window.__ww.s, AD); };
 })();
