@@ -8,7 +8,6 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'node
 import { execFileSync, spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { cpus } from 'node:os';
-import { SPOTS } from './spots.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const draft = process.argv.includes('--draft'), LOOK = arg('look', 'film'), OUT = resolve(arg('out', 'dist/ads')), FPS = draft ? 30 : 60, STILL = arg('still');
@@ -19,21 +18,21 @@ export function build() { // the game's own one-file build, with the sound hande
   const was = h; h = h.replace('window.__ww = {', 'window.__ww = { sound,'); if (h === was) throw new Error('the ?stage hook has moved');
   h = h.replace(/H \* 0\.25\)/g, 'H * 0.335)'); writeFileSync(HTML, h);
 }
-export const open = async (browser, { car = 'hatch', charges: had, w = 1080, h = 1920, scale = 1, look = LOOK } = {}) => {
+export const open = async (browser, { car = 'hatch', charges: had, w = 432, h = 768, scale = 1, look = LOOK } = {}) => {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale }), page = await ctx.newPage();
   page.on('pageerror', (e) => { console.error('page:', e.message); process.exitCode = 1; });
   const charges = had || Object.fromEntries([...readFileSync('game/charges.js', 'utf8').matchAll(/^\s+\['(\w+)'/gm)].map((m) => [m[1], 1]));
   await page.addInitScript((save) => { localStorage.setItem('wrongway.v2', save); }, JSON.stringify({ lesson: false, wall: false, place: 4, car, charges, runs: 41, look, settings: { sound: true } }));
   await page.addInitScript({ path: 'ads/page.js' });
   await page.goto(`file://${HTML}?stage&look=${look}`);
-  await page.addStyleTag({ content: `#bar{display:none!important} body>div[style*="safe-area"]{height:${Math.round(175 * w / 1080)}px!important} *{animation-duration:0s!important}` });
+  await page.addStyleTag({ content: `#bar{display:none!important} body>div[style*="safe-area"]{height:${70}px!important} *{animation-duration:0s!important}` });
   await page.evaluate(() => Promise.all(['900 40px Overpass', '700 40px Overpass', '400 40px Overpass', "700 40px 'Overpass Mono'", "400 40px 'Overpass Mono'"].map((f) => document.fonts.load(f))));
   return page;
 };
 
 async function film(browser, spot, i, base, dir, only) { // one shot, into numbered pictures; hands back what it sounded like
   const shot = spot.shots[i], w = draft ? 540 : 1080, h = spot.h ? Math.round(spot.h * w / 1080) : w * 16 / 9;
-  const page = await open(browser, { car: shot.car, charges: shot.charges, w: 1080, h: spot.h || 1920, scale: w / 1080 });
+  const page = await open(browser, { car: shot.car, charges: shot.charges, h: spot.h ? spot.h / 2.5 : 768, scale: w / 432 });
   const n = Math.round(shot.dur * FPS), pre = Math.min(shot.start || 0, 1.5);
   await page.evaluate(([sh, src, pre]) => { AD.t = -1; AD.draw = null; AD.begin(sh); AD.skip(Math.round(((sh.start || 0) - pre) * 60)); for (let k = 0; k < Math.round(pre * 60); k++) AD.step(1); AD.log = []; AD.draw = src ? new Function('O', 't', 's', 'AD', `return (${src})(O, t, s, AD)`) : null; AD.rate = sh.rate ? new Function('t', `return (${sh.rate})(t)`) : () => 1; },
     [{ ...shot, draw: 0, charges: 0, rate: shot.rate?.toString(), hand: shot.hand?.toString() }, shot.draw?.toString(), pre]);
@@ -78,8 +77,11 @@ async function make(browser, name) {
   if (r.status) throw new Error('ffmpeg'); if (!process.argv.includes('--keep')) rmSync(dir, { recursive: true, force: true });
   console.log(`${file}  ${(at / FPS).toFixed(1)} s, made in ${Math.round((Date.now() - t0) / 1000)} s`);
 }
-if (process.argv[1]?.endsWith('record.mjs')) {
-  build(); const browser = await chromium.launch(), which = process.argv[2] === 'all' ? Object.keys(SPOTS) : process.argv[2].split(',');
+let SPOTS;
+async function main() {
+  ({ SPOTS } = await import('./spots.mjs')); if (!process.argv.includes('--built')) build();
+  const browser = await chromium.launch(), which = process.argv[2] === 'all' ? Object.keys(SPOTS) : process.argv[2].split(',');
   for (const n of which) { if (!SPOTS[n]) throw new Error(`no spot called ${n}: ${Object.keys(SPOTS)}`); await make(browser, n); }
   await browser.close();
 }
+if (process.argv[1]?.endsWith('record.mjs')) main(); // not awaited here: spots.mjs, through takes.mjs, imports this file

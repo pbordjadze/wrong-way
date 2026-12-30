@@ -13,11 +13,13 @@ const pile = (r, a, b) => Math.max(0, ...all(r, 'wreck', a, b).map((e) => e[2]))
 // hands: where the thumb goes when it isn't the bot's choice
 export const HANDS = {
   lorry: (s, t, AD) => { if (t < 9.5) return; const l = s.cars.filter((c) => c.kind === 'lorry' && c.state === 'drive' && c.z > 230 && c.z < 900).sort((a, b) => a.z - b.z)[0]; if (l) AD.mem.l = l; if (AD.mem.l) return AD.mem.l.x; },
-  late: (s, t) => (t < 2.35 ? 45 : undefined), // out of the way until the calm is over
+  late: (s, t) => (t < 3.55 ? 45 : undefined), // out of the way until the calm is over
 };
 const clip = (from, car, type, f, before, after, more = () => 0, n = 500, secs = 24) => ({ list: runs(n, { from, car }), secs, score: (r) => { // the best moment of a kind
   let best = null; for (const e of r.E) if (e[1] === type && e[0] > before + 1.6 && f(e, r) && lived(r, e[0] + after + 0.3)) { const q = { score: pile(r, e[0] - before, e[0] + after) + all(r, 'flinch', e[0] - before, e[0] + after).length * 0.5 + more(e, r), start: e[0] - before, at: before }; if (!best || q.score > best.score) best = q; } return best; } });
 
+// from the moment a wall is in sight, keep pointing at one place in it: slow motion then can't change what happens
+HANDS.steady = (s, t, AD) => { const w = s.cars.find((c) => c.wall !== undefined && c.state === 'drive' && c.z < 1000 && c.z > 100); if (w && !s.cars.some((c) => c.state === 'drive' && c.wall === undefined && c.z > -40 && c.z < w.z)) { if (AD.mem.wall !== w.wall) { AD.mem.wall = w.wall; const near = s.cars.filter((c) => c.wall === w.wall && c.kind === 'cop').sort((a, b) => Math.abs(a.x - 215) - Math.abs(b.x - 215))[0]; AD.mem.wx = near ? near.x + 6 : s.me.x; } return AD.mem.wx; } };
 export const TAKES = {
   // cars that agree with everything, and one that can't
   agree: { list: [0, 1].flatMap((from) => runs(700, { from, bot: { react: 0.14, jit: 5 }, hand: 'lorry' })), secs: 18, score: (r) => {
@@ -25,9 +27,9 @@ export const TAKES = {
     if (F.length < 8 || F[0] - w > 1 || last < 1 || last > 2.2 || all(r, 'burn', w).length || first(r, 'die')[4] < 120 || first(r, 'die')[4] > 310) return null;
     return { score: pile(r, w, d) * 0.7 - g.filter((x) => x < 0.6).length * 0.8 - Math.max(...g) * 1.5, start: F[0] - 0.35, die: d - F[0] + 0.35 }; } },
   // three seconds of peace, then you
-  courteous: { list: runs(2500, { from: 0, hand: 'late' }), secs: 20, score: (r) => { const w = first(r, 'wreck'); if (!w || w[0] < 3.3 || w[0] > 3.9 || !lived(r, 17.5) || first(r, 'glance')?.[0] < 4) return null; return { score: r.S.find((s) => s[0] >= 15)[6] + pile(r, 4, 15) * 1.5 - Math.abs(w[0] - 3.6) * 4, start: 0, crash: w[0] }; } },
+  courteous: { list: runs(2500, { from: 0, hand: 'late' }), secs: 20, score: (r) => { const w = first(r, 'wreck'); if (!w || w[0] < 4.5 || w[0] > 5.2 || !lived(r, 18) || r.E.some((e) => ['flinch', 'glance'].includes(e[1]) && e[0] < 3.2)) return null; return { score: r.S.find((s) => s[0] >= 16)[6] + pile(r, 4, 15) * 1.5 - all(r, 'burn', 0, 11).length * 25, start: 1, crash: w[0] - 1 }; } },
   // a wall with no gap in it
-  wall: { list: runs(1000, { from: 0, bot: { react: 0.07, jit: 2 } }), secs: 62, score: (r) => { const k = first(r, 'strike'); if (!k || !lived(r, k[0] + 3)) return null; const calm = all(r, 'flinch', k[0] - 4.2, k[0] - 0.4).length, x = Math.abs(k[4] - 215); return { score: -calm * 2 - x / 60 - all(r, 'burn', k[0] - 7, k[0]).length * 9, start: k[0] - 3.2, at: 3.2 }; } },
+  wall: { list: runs(1000, { from: 0, hand: 'steady', bot: { react: 0.07, jit: 2 } }), secs: 62, score: (r) => { const k = first(r, 'strike'); if (!k || !lived(r, k[0] + 3)) return null; const calm = all(r, 'flinch', k[0] - 4.2, k[0] - 0.4).length, x = Math.abs(k[4] - 215); return { score: -calm * 2 - x / 60 - all(r, 'burn', k[0] - 7, k[0]).length * 9, start: k[0] - 3.2, at: 3.2 }; } },
   // a criminal record in twelve seconds
   charges: { list: [3, 4].flatMap((from) => runs(1500, { from, bot: { react: 0.15, jit: 6 }, car: 'hatch' })), secs: 22, score: (r) => {
     if (!r.cause || r.cause === 'busted' || r.t < 11) return null; const d = first(r, 'die')[0], w = Math.max(1.6, d - 12.5), seen = new Map(); let n = 0, fl = 0;
@@ -37,14 +39,14 @@ export const TAKES = {
   pileup: clip(1, 'icecream', 'wreck', (e) => e[2] >= 5, 0.9, 0.8),
   tanker: clip(2, 'racer', 'boom', (e) => e[5] > 170 && e[5] < 430, 0.75, 1),
   hunter: clip(3, 'dodgem', 'shave', (e) => e[2] === 'enforcer', 0.9, 0.7, (e, r) => 0),
-  cops: { list: [1, 3].flatMap((from) => runs(900, { from, bot: { react: 0.3, jit: 14, nerve: false } })), secs: 26, score: (r) => { let b = null; for (const q of r.S) if (q[2] < 0.3 && q[0] > 4 && lived(r, q[0] + 0.9) && (!b || q[2] < b.lead)) b = { lead: q[2], start: q[0] - 0.8, score: -q[2] * 10 }; return b; } },
+  cops: { list: [1, 3].flatMap((from) => runs(900, { from, bot: { react: 0.2, jit: 5, nerve: false } })), secs: 26, score: (r) => { let b = null; for (const q of r.S) if (q[2] < 0.16 && q[0] > 4 && lived(r, q[0] + 1.3) && (!b || q[2] < b.lead)) b = { lead: q[2], start: q[0] - 0.5, score: -q[2] * 10 }; return b; } },
   street: clip(4, 'hearse', 'wreck', (e) => e[2] >= 7, 1, 0.7),
   burn: clip(4, 'hatch', 'burn', () => true, 0.6, 2, () => 0, 700, 30),
-  strike: { list: [1, 4].flatMap((from) => runs(400, { from, car: 'hatch' })), secs: 75, score: (r) => { const k = first(r, 'strike'); if (!k || !lived(r, k[0] + 2)) return null; return { score: -Math.abs(k[4] - 215) / 50 - all(r, 'burn', k[0] - 6, k[0]).length * 9 + all(r, 'flinch', k[0] - 1.6, k[0] - 0.2).length * 0.2, start: k[0] - 0.9, at: 0.9 }; } },
+  strike: { list: [1, 4].flatMap((from) => runs(300, { from, car: 'hatch', hand: 'steady' })), secs: 75, score: (r) => { const k = first(r, 'strike'); if (!k || !lived(r, k[0] + 2)) return null; return { score: -Math.abs(k[4] - 215) / 50 - all(r, 'burn', k[0] - 6, k[0]).length * 9 + all(r, 'flinch', k[0] - 1.6, k[0] - 0.2).length * 0.2, start: k[0] - 0.9, at: 0.9 }; } },
 };
 
 // The quiz: stop just before a row, try pointing at each car in it, and keep a row whose three answers differ most.
-const ROW = (s) => { const L = s.cars.filter((c) => c.state === 'drive' && c.z > 300 && c.z < 620).sort((a, b) => a.z - b.z); if (L.length < 5 || s.t < 4 || s.burn > 0 || s.chain > 9 || L[0].z < 330 || L[0].z > 390 || s.cars.some((c) => c.z > -60 && c.z < 300 && c.state === 'drive')) return null; return L; };
+const ROW = (s) => { const L = s.cars.filter((c) => c.state === 'drive' && c.z > 300 && c.z < 620).sort((a, b) => a.z - b.z); if (L.length < 5 || s.t < 4 || s.cars.some((c) => c.fear > 0 || (c.state !== 'drive' && c.z > -120)) || s.burn > 0 || s.chain > 9 || L[0].z < 330 || L[0].z > 390 || s.cars.some((c) => c.z > -60 && c.z < 300 && c.state === 'drive')) return null; return L; };
 async function quiz() {
   const list = [1, 2, 3].flatMap((from) => runs(900, { from })), A = await scan(list, 14, 4, ROW), asks = [];
   for (const r of A) if (r.stop) { const row = r.stop.row.filter((c) => c[2] < r.stop.row[0][2] + 90); if (row.length < 4 || !row.some((c) => c[0] === 'lorry' || c[0] === 'tanker')) continue; row.forEach((c, i) => asks.push({ key: `${r.seed}/${r.from}`, seed: r.seed, rseed: r.rseed, bot: r.bot, from: r.from, stop: r.stop.t, aim: c[1], kind: c[0], z: c[2], i })); }
