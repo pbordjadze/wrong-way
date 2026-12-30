@@ -5,7 +5,7 @@
 //  - burning (a long chain): the film turns negative and you go through everything
 import { W, ROAD_L, ROAD_R, LANE, LANES, KINDS, T, PLACES, PX_PER_M } from './tune.js';
 import { half, mult, clamp } from './sim.js';
-import { sprite, setScale, INK, BLUE, RED, GOLD, ORANGE } from './cars.js';
+import { sprite, setScale, dropSprites, INK, BLUE, RED, GOLD, ORANGE } from './cars.js';
 import { write, width } from './letters.js';
 import { trace } from './shapes.js';
 import { makeWear } from './extras.js';
@@ -30,13 +30,13 @@ const WORDS = {
 export function makeLook(canvas) {
   const screen = canvas.getContext('2d', { alpha: false }); let g = screen; // g is wherever the needle is: the screen, or a small canvas being kept
   let quality = 1, glows = new Map(); // glow: a soft light painted once and kept
-  const kept = new Map(), px = () => sc * dpr / quality;
+  let solo = true; const letters = new Map(), kept = new Map(), px = () => sc * dpr / quality;
   // draw once, keep, reuse: w by hh with 0,0 at (ax, ay) inside it
-  const keep = (key, w, hh, ax, ay, k, draw, max = 150) => {
-    let c = kept.get(key); if (c) { kept.delete(key); kept.set(key, c); return c; }
-    c = kept.size >= max ? kept.get(kept.keys().next().value) : document.createElement('canvas'); if (kept.size >= max) kept.delete(kept.keys().next().value);
-    c.width = Math.ceil(w * k); c.height = Math.ceil(hh * k); c.w = c.width / k; c.hh = c.height / k; c.ax = ax; c.ay = ay;
-    g = c.getContext('2d'); g.setTransform(k, 0, 0, k, ax * k, ay * k); g.lineCap = 'round'; g.lineJoin = 'round'; draw(); g = screen; kept.set(key, c); return c;
+  const keep = (key, w, hh, ax, ay, k, draw, from = kept, max = 400) => {
+    let c = from.get(key); if (c) { if (from === letters) { from.delete(key); from.set(key, c); } return c; }
+    if (from.size >= max) { const old = from.keys().next().value; c = from.get(old); from.delete(old); } else c = document.createElement('canvas');
+    const cw = Math.ceil(w * k), ch = Math.ceil(hh * k), q = c.getContext('2d'); if (c.width < cw || c.height < ch) { c.width = Math.max(cw, c.width); c.height = Math.max(ch, c.height); } else { q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, c.width, c.height); }
+    c.w = c.width / k; c.hh = c.height / k; c.ax = ax; c.ay = ay; g = q; g.setTransform(k, 0, 0, k, ax * k, ay * k); g.lineCap = 'round'; g.lineJoin = 'round'; g.globalAlpha = 1; draw(); g = screen; from.set(key, c); return c;
   };
   const glow = (col, x, y, r, a) => { const key = `${col}|${a}`; let c = glows.get(key); if (!c) { c = document.createElement('canvas'); c.width = c.height = 96; const q = c.getContext('2d'), k = q.createRadialGradient(48, 48, 5, 48, 48, 48); k.addColorStop(0, `rgba(${col},${a})`); k.addColorStop(1, `rgba(${col},0)`); q.fillStyle = k; q.fillRect(0, 0, 96, 96); glows.set(key, c); } g.drawImage(c, x - r, y - r, r * 2, r * 2); };
   let dpr = 1, sc = 1, vw = 0, vh = 0, ox = 0, H = 860, youY = 640, night = null, grain = [];
@@ -50,7 +50,7 @@ export function makeLook(canvas) {
     vw = innerWidth; vh = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2.5) * quality;
     sc = Math.min(vw / W, vh / 740); H = vh / sc; ox = (vw / sc - W) / 2;
     youY = H - Math.max(188, H * 0.25);
-    canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); setScale(sc * dpr / quality); wear.scale(sc * dpr / quality); kept.clear(); lands.clear(); todo = null;
+    canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); canvas.style.imageRendering = ''; setScale(sc * dpr / quality); wear.scale(sc * dpr / quality); release();
     grain = [0, 1, 2].map((k) => { const c = document.createElement('canvas'); c.width = c.height = 220; const q = c.getContext('2d'); for (let i = 0; i < 420; i++) { q.fillStyle = h(i * 3 + k * 997) > 0.4 ? 'rgba(242,239,230,.20)' : 'rgba(0,0,0,.5)'; const r = h(i + k * 31) > 0.97 ? 1.8 : 0.8; q.fillRect(h(i * 7 + k) * 220, h(i * 13 + k) * 220, r, r); } return g.createPattern(c, 'repeat'); });
     night = null;
   }
@@ -95,21 +95,32 @@ export function makeLook(canvas) {
   // the road and what stands beside it, scratched three times over and kept; the three take turns, so it still boils
   const LEN = 864, lands = new Map();
   function land(id, reel, dist, boil) {
-    const b = boil % 3, key = `${id}|${b}`, k = Math.min(px(), 2), w = vw / sc + 44; let c = lands.get(key);
+    const b = boil % 3, key = `${id}|${b}`, k = Math.min(px(), 1.6), w = vw / sc + 44; let c = lands.get(key);
     if (!c) {
-      if (lands.size >= 6) lands.delete(lands.keys().next().value);
+      if (lands.size >= 18) lands.delete(lands.keys().next().value);
       c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.round(LEN * k); g = c.getContext('2d', { alpha: false }); g.setTransform(k, 0, 0, k, (ox + 22) * k, 0); road(reel); verge(id === 'home' ? 'suburbs' : id, b); g = screen; lands.set(key, c);
     }
     const o = Math.round((youY + dist % LEN) * sc * dpr) / (sc * dpr); for (let y = o - LEN * Math.ceil((o + 22) / LEN); y < H + 22; y += LEN) g.drawImage(c, -ox - 22, y, w, LEN + 0.6);
   }
-  let todo = null, wait = 0;
-  function ready(id) { if (id) for (const b of [0, 1, 2]) if (!lands.has(`${id}|${b}`)) { land(id, REEL[id], 0, b); return true; } return false; }
-  function warm(s) { // cars cut ahead of time, one a frame, so none is cut in the middle of a drive
-    const id = PLACES[s.place].id; if (!todo || todo.id !== id) { todo = []; todo.id = id; for (const dead of [false, true]) for (const b of [0, 1, 2]) { for (const d of REEL[id].dyes) todo.push(['pod', d, b, dead]); todo.push(['jumpy', '#e9d7a0', b, dead]); for (const q of ['enforcer', 'vip', 'cop']) todo.push([q, '', b, dead]); if (!dead) todo.push(['lorry', '', b, false], ['tanker', '', b, false]); } }
-    const n = todo.shift(); if (n) sprite(...n);
+  // everything cut ahead of time, behind the menus, a few milliseconds a frame
+  let todo = [], planned = '', gap = 0;
+  function release() { for (const m of [kept, lands, letters]) { for (const c of m.values()) c.width = c.height = 0; m.clear(); } wear.release(); dropSprites(); todo = []; planned = ''; }
+  let theirs = null; // the run they'll drive, once someone's said; until then, whichever is on
+  const prepare = (s, spend = 4) => { theirs = s; return ready(s, undefined, spend); };
+  function ready(s, ids = Object.keys(REEL), spend = 4) {
+    const key = `${s.car.id}|${s.paint}|${ids}|${JSON.stringify(Object.entries(s.extras || {}).filter((x) => x[1]))}`;
+    if (key !== planned) {
+      planned = key; todo = []; const me = `me:${s.car.id}`; for (let i = letters.size; i < 44; i++) todo.push(() => { if (letters.size < 44) letters.set(`blank ${letters.size}`, document.createElement('canvas')); });
+      for (const id of ids) { for (const b of [0, 1, 2]) todo.push(Object.assign(() => land(id, REEL[id], 0, b), { big: true })); for (const w of [...WORDS[id] || [], 'DRIVE AT THEM']) for (const l of w.length > 9 && w.includes(' ') ? split(w) : [w]) for (const b of [0, 1]) todo.push(() => roadWord(l, b)); }
+      for (const dead of [false, true]) for (const b of [0, 1, 2]) { todo.push(() => sprite(me, s.paint || '', b, dead, s.extras)); for (const id of ids) for (const d of REEL[id].dyes) todo.push(() => sprite('pod', d, b, dead)); todo.push(() => sprite('jumpy', '#e9d7a0', b, dead)); for (const q of ['enforcer', 'vip', 'cop']) todo.push(() => sprite(q, '', b, dead)); if (!dead) todo.push(() => sprite('lorry', '', b), () => sprite('tanker', '', b)); }
+      for (const v of [0, 1, 2]) { for (const col of [INK, RED]) for (const n of [5, 9]) todo.push(() => beams(0, 0, 1, 9, 50, col, 1, v, 0, n)); for (const [col, n] of [[GOLD, 9], ['#bcd6ff', 9], [BLUE, 6], [RED, 6], [INK, 8]]) todo.push(() => beams(0, 0, -1, 9, 50, col, 1, v, 0, n)); }
+      todo.push(() => { for (const c of ['232,36,47', '61,139,255']) { glow(c, 0, 0, 9, 0.42); glow(c, 0, 0, 9, 0.4); } }, () => { light(); dusk(); edge(0); edge(1); }); wear.ready(s.extras, todo);
+    }
+    if (!todo.length) return false; if (gap > 0) { gap--; return true; }
+    const t0 = performance.now(); g.save(); g.setTransform(1, 0, 0, 1, -9999, -9999); do { const f = todo.shift(); f(); if (f.big) { gap = 3; break; } } while (todo.length && performance.now() - t0 < spend); g.restore(); return true;
   }
-  function cut(x1, y1, x2, y2, seed, amp = 1) { g.moveTo(x1 + (h(seed) - 0.5) * 2 * amp, y1); g.lineTo(x2 + (h(seed + 0.7) - 0.5) * 2 * amp, y2); }
 
+  function cut(x1, y1, x2, y2, seed, amp = 1) { g.moveTo(x1 + (h(seed) - 0.5) * 2 * amp, y1); g.lineTo(x2 + (h(seed + 0.7) - 0.5) * 2 * amp, y2); }
   function road(reel) {
     g.fillStyle = reel.bg; g.fillRect(-ox - 22, 0, vw / sc + 44, LEN); g.fillStyle = reel.road; g.fillRect(ROAD_L, 0, ROAD_R - ROAD_L, LEN);
     // dye soaked in from the edges
@@ -161,10 +172,12 @@ export function makeLook(canvas) {
       w.z -= moved; const y = youY - w.z; if (y < -200 || y > H + 60) continue;
       g.strokeStyle = INK; g.globalAlpha = 0.5;
       const parts = w.text.length > 9 && w.text.includes(' ') ? split(w.text) : [w.text];
-      parts.forEach((p, i) => { const size = Math.min(40, 330 / width(p, 1)); const c = keep(`road|${p}|${boil % 2}`, 380, 150, 190, 25, px(), () => { g.strokeStyle = INK; write(g, p, 0, 0, size, { seed: 3 + (boil % 2), sy: 96 / size, line: 0.11, wobble: 0.035 }); }); g.drawImage(c, W / 2 - c.ax, y - (parts.length - 1 - i) * 128 - 100 - c.ay, c.w, c.hh); });
+      parts.forEach((p, i) => { const c = roadWord(p, boil % 2); g.drawImage(c, W / 2 - c.ax, y - (parts.length - 1 - i) * 128 - 100 - c.ay, c.w, c.hh); });
       g.globalAlpha = 1;
     }
   }
+  function roadWord(p, b) { const size = Math.min(40, 330 / width(p, 1)); return keep(`road|${p}|${b}`, 380, 150, 190, 25, px() * 0.6, () => { g.strokeStyle = INK; write(g, p, 0, 0, size, { seed: 3 + (b), sy: 96 / size, line: 0.11, wobble: 0.035 }); }); }
+  const light = () => keep('light', 64, 300, 32, 0, 1, () => { const q = g.createLinearGradient(0, 300, 0, 0); q.addColorStop(0, 'rgba(120,170,255,.24)'); q.addColorStop(1, 'rgba(120,170,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(-10, 300); g.lineTo(10, 300); g.lineTo(30, 0); g.lineTo(-30, 0); g.fill(); }), dusk = () => keep('dark', 4, 200, 0, 0, 1, () => { const q = g.createLinearGradient(0, 0, 0, 200); q.addColorStop(0, 'rgba(0,6,4,.8)'); q.addColorStop(0.55, 'rgba(0,6,4,.45)'); q.addColorStop(1, 'rgba(0,6,4,0)'); g.fillStyle = q; g.fillRect(0, 0, 4, 200); }), edge = (side) => keep(`edge|${side}`, 64, 4, 0, 0, 1, () => { const l = g.createLinearGradient(side ? 64 : 0, 0, side ? 0 : 64, 0); l.addColorStop(0, `rgba(${side ? '61,139,255' : '232,36,47'},1)`); l.addColorStop(1, `rgba(${side ? '61,139,255' : '232,36,47'},0)`); g.fillStyle = l; g.fillRect(0, 0, 64, 4); });
   function split(t) { const a = t.split(' '), m = Math.ceil(a.length / 2); return [a.slice(0, m).join(' '), a.slice(m).join(' ')]; }
 
   function beams(x, y, dir, w, len, col, a, boil, seed, n = 7) { // light as a spray of scratches
@@ -209,7 +222,7 @@ export function makeLook(canvas) {
     const me = s.me, id = `me:${s.car.id}`, sp = sprite(id, s.paint || '', boil % 3, me.dead && s.overT > 0.15, s.extras);
     if (!me.dead) {
       const len = 250 + Math.min(120, s.chain * 7), col = s.burn > 0 ? GOLD : '#bcd6ff';
-      const lc = keep('light', 64, 300, 32, 0, 1, () => { const q = g.createLinearGradient(0, 300, 0, 0); q.addColorStop(0, 'rgba(120,170,255,.24)'); q.addColorStop(1, 'rgba(120,170,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(-10, 300); g.lineTo(10, 300); g.lineTo(30, 0); g.lineTo(-30, 0); g.fill(); }); g.drawImage(lc, x - 32, y - len, 64, len - 24);
+      const lc = light(); g.drawImage(lc, x - 32, y - len, 64, len - 24);
       beams(x, y - me.h / 2, -1, 15, len * 0.7, col, 0.42, boil, 5, 9);
       // the chain: flames of dye behind you, one more for each few links
       const n = 2 + Math.min(9, s.chain * 0.6), L = 18 + Math.min(80, s.chain * 5) * (0.75 + 0.25 * h(clock * 30));
@@ -230,13 +243,17 @@ export function makeLook(canvas) {
   }
   function pays(s, dt, moved, boil) {
     fx.pays = fx.pays.filter((p) => (p.t += dt) < 0.95);
-    for (const p of fx.pays) { p.z += dt * 40 - moved * 0.55; const k = p.t / 0.95, y = clamp(youY - p.z, 96, H - 40), pop = 1 + Math.max(0, 0.16 - p.t) * 3, size = clamp(9 + Math.log10(Math.max(10, p.got)) * 2.4, 12, 27) * pop; if (fx.pile && fx.pile.n >= 3 && Math.abs(y - (youY - fx.pile.z - 44)) < 46) continue; g.globalAlpha = k > 0.65 ? (1 - k) / 0.35 : 1; const hw = width(money(p.got), size) / 2 + 8; ink(money(p.got), clamp(p.x, hw, W - hw), y, size, p.what === 'late' ? GOLD : INK, boil); }
+    for (const p of fx.pays) { p.z += dt * 40 - moved * 0.55; const k = p.t / 0.95, y = clamp(youY - p.z, 96, H - 40), pop = 1 + Math.max(0, 0.16 - p.t) * 3, size0 = clamp(9 + Math.log10(Math.max(10, p.got)) * 2.4, 12, 27), size = size0 * pop; if (fx.pile && fx.pile.n >= 3 && Math.abs(y - (youY - fx.pile.z - 44)) < 46) continue; g.globalAlpha = k > 0.65 ? (1 - k) / 0.35 : 1; const hw = width(money(p.got), size) / 2 + 8; ink(money(p.got), clamp(p.x, hw, W - hw), y, size, p.what === 'late' ? GOLD : INK, boil, 0.5, size0); }
     g.globalAlpha = 1;
-    if (fx.pile) { const p = fx.pile; p.t += dt; p.z -= moved * 0.6; if (p.t > 1.1) fx.pile = null; else if (p.n >= 3) { g.globalAlpha = p.t > 0.8 ? (1.1 - p.t) / 0.3 : 1; const y = clamp(youY - p.z - 44, 130, H * 0.62); const say = `${p.n} CAR PILEUP`; let size = 19 + Math.min(16, p.n * 1.6) + Math.max(0, 0.15 - p.t) * 60; size *= Math.min(1, (W - 36) / width(say, size)); ink(say, W / 2, y, size, p.n >= 6 ? GOLD : INK, boil); g.globalAlpha = 1; } }
+    if (fx.pile) { const p = fx.pile; p.t += dt; p.z -= moved * 0.6; if (p.t > 1.1) fx.pile = null; else if (p.n >= 3) { g.globalAlpha = p.t > 0.8 ? (1.1 - p.t) / 0.3 : 1; const y = clamp(youY - p.z - 44, 130, H * 0.62); const say = `${p.n} CAR PILEUP`; let size = 19 + Math.min(16, p.n * 1.6) + Math.max(0, 0.15 - p.t) * 60; size *= Math.min(1, (W - 36) / width(say, size)); ink(say, W / 2, y, size, p.n >= 6 ? GOLD : INK, boil, 0.5, 19 + Math.min(16, p.n * 1.6)); g.globalAlpha = 1; } }
   }
-  function ink(text, x, y, size, col, boil, align = 0.5) { // dark bed first so it reads over anything
-    const z = Math.max(12, Math.ceil(size / 6) * 6), wd = width(text, z), b = boil % 3, s = size / z, c = keep(`${text}|${z}|${col}|${b}`, wd + z * 1.4, z * 2, z * 0.7, z * 0.5, px(), () => {
-      g.strokeStyle = 'rgba(0,0,0,.72)'; write(g, text, 0, 0, z, { align: 0, seed: b, line: 0.42, passes: 1, wobble: 0.02 }); g.strokeStyle = col; write(g, text, 0, 0, z, { align: 0, seed: b + 1, line: 0.13 }); });
+  // dark bed first so it reads over anything. base: its size at rest, so a line that pops isn't cut again. One new cutting a
+  // frame is plenty: until its turn comes, a line shows one it already has
+  let cutAt = -1;
+  function ink(text, x, y, size, col, boil, align = 0.5, base = size) {
+    const z = Math.max(12, Math.ceil(base / 6) * 6), wd = width(text, z), s = size / z, has = (v) => letters.has(`${text}|${z}|${col}|${v}`); let b = boil % 3; if (!has(b)) { const v = [0, 1, 2].find(has); if (v !== undefined && cutAt === clock) b = v; else cutAt = clock; }
+    const c = keep(`${text}|${z}|${col}|${b}`, wd + z * 1.4, z * 2, z * 0.7, z * 0.5, px(), () => {
+      g.strokeStyle = 'rgba(0,0,0,.72)'; write(g, text, 0, 0, z, { align: 0, seed: b, line: 0.42, passes: 1, wobble: 0.02 }); g.strokeStyle = col; write(g, text, 0, 0, z, { align: 0, seed: b + 1, line: 0.13 }); }, letters, 44);
     g.drawImage(c, x - (align * wd + c.ax) * s, y - c.ay * s, c.w * s, c.hh * s);
   }
 
@@ -249,7 +266,7 @@ export function makeLook(canvas) {
 
   // ---- one frame ----
   function frame(s, dt, ui = {}) {
-    clock += dt; const boil = Math.floor(clock * 12), alive = !ui.still;
+    if (solo) ready(ui.bare && theirs || s, undefined, ui.bare || s.over || s.home ? 4 : 0); clock += dt; const boil = Math.floor(clock * 12);
     g.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); g.translate(ox, 0); g.globalAlpha = 1;
     fx.trauma = Math.max(0, fx.trauma - dt * 1.7); const tr = fx.trauma ** 2;
     const weave = calm ? 0 : 0.6;
@@ -268,9 +285,9 @@ export function makeLook(canvas) {
 
   function scene(s, dt, boil, ui) {
     const P = PLACES[s.place], reel = REEL[P.id], moved = s.v * dt, dark = P.id === 'tunnel';
-    land(P.id, reel, s.dist, boil); dashes(s.dist, boil, s.v); if (!ui.bare) warm(s); else if (++wait > 20) { wait = 0; ready(PLACES[0].id); } words(dt, moved, boil, reel);
+    land(P.id, reel, s.dist, boil); dashes(s.dist, boil, s.v); words(dt, moved, boil, reel);
     fx.skids = fx.skids.filter((k) => k.d - s.dist > -260); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 3; g.beginPath(); for (const k of fx.skids) { const y = youY - (k.d - s.dist); g.moveTo(k.x - 11, y); g.lineTo(k.x0 - 11, y + k.dy); g.moveTo(k.x + 11, y); g.lineTo(k.x0 + 11, y + k.dy); } g.stroke();
-    if (dark) { const c = keep('dark', 4, 200, 0, 0, 1, () => { const q = g.createLinearGradient(0, 0, 0, 200); q.addColorStop(0, 'rgba(0,6,4,.8)'); q.addColorStop(0.55, 'rgba(0,6,4,.45)'); q.addColorStop(1, 'rgba(0,6,4,0)'); g.fillStyle = q; g.fillRect(0, 0, 4, 200); }); g.drawImage(c, 1, 0, 2, 200, -ox, 0, vw / sc, youY); }
+    if (dark) { const c = dusk(); g.drawImage(c, 1, 0, 2, 200, -ox, 0, vw / sc, youY); }
     wear.under(g, s, dt, moved, youY, calm);
     for (const big of [false, true]) for (const c of s.cars) if (c.state === 'wreck' && KINDS[c.kind].mass > 3 === big) car(s, c, boil, reel, dark);
     for (const c of s.cars) if (c.state !== 'wreck') car(s, c, boil, reel, dark);
@@ -281,7 +298,7 @@ export function makeLook(canvas) {
     const near = s.mode === 'duel' || s.me.dead && s.cause !== 'busted' ? 0 : clamp((0.55 - s.lead) / 0.55, 0, 1);
     if (near > 0) {
       const beat = calm ? 0.5 : Math.floor(clock * (3 + near * 4)) % 2;
-      for (const side of [0, 1]) { const col = side === beat || calm ? (side ? '61,139,255' : '232,36,47') : null; if (!col) continue; const x = side ? W + ox : -ox, top = H * (1 - near * 1.05), wide = 60 + 70 * near, q = keep(`edge|${side}`, 64, 4, 0, 0, 1, () => { const l = g.createLinearGradient(side ? 64 : 0, 0, side ? 0 : 64, 0); l.addColorStop(0, `rgba(${side ? '61,139,255' : '232,36,47'},1)`); l.addColorStop(1, `rgba(${side ? '61,139,255' : '232,36,47'},0)`); g.fillStyle = l; g.fillRect(0, 0, 64, 4); }); for (let k = 0; k < 8; k++) { g.globalAlpha = (k + 1) / 8 * (0.35 + near * 0.5); const y0 = lerp(top, H, k / 14), y1 = k === 7 ? H + 20 : lerp(top, H, (k + 1) / 14); g.drawImage(q, 0, 1, 64, 2, side ? x - wide : x, y0, wide, y1 - y0); } g.globalAlpha = 1; }
+      for (const side of [0, 1]) { const col = side === beat || calm ? (side ? '61,139,255' : '232,36,47') : null; if (!col) continue; const x = side ? W + ox : -ox, top = H * (1 - near * 1.05), wide = 60 + 70 * near, q = edge(side); for (let k = 0; k < 8; k++) { g.globalAlpha = (k + 1) / 8 * (0.35 + near * 0.5); const y0 = lerp(top, H, k / 14), y1 = k === 7 ? H + 20 : lerp(top, H, (k + 1) / 14); g.drawImage(q, 0, 1, 64, 2, side ? x - wide : x, y0, wide, y1 - y0); } g.globalAlpha = 1; }
       for (const [i, x] of [ROAD_L + 34, ROAD_R - 34].entries()) { const y = lerp(H + 90, youY + 44, near) + Math.sin(clock * 5 + i * 2) * 4, sp = sprite('cop', '', boil % 3); g.save(); g.translate(x, y); g.rotate(Math.PI); g.drawImage(sp, -sp.ww / 2, -sp.hh / 2, sp.ww, sp.hh); g.restore(); beams(x, y - 32, -1, 16, 70, i ? BLUE : RED, 0.6, boil, i, 6); }
     }
   }
@@ -289,7 +306,7 @@ export function makeLook(canvas) {
   function hud(s, dt, boil, ui) {
     const top = (ui.safeTop || 0) / sc + 18;
     fx.hud = Math.max(0, fx.hud - dt * 5);
-    ink(money(s.pay), 18, top, 23 + fx.hud * 3, s.beat ? GOLD : INK, boil, 0);
+    ink(money(s.pay), 18, top, 23 + fx.hud * 3, s.beat ? GOLD : INK, boil, 0, 23);
     if (s.best > 0 && !s.beat && s.pay > s.best * 0.5) { const k = s.pay / s.best; g.strokeStyle = GOLD; g.lineWidth = 2; g.globalAlpha = 0.45 + 0.55 * k; g.beginPath(); g.moveTo(18, top - 7); g.lineTo(18 + width(money(s.pay), 23) * (k * 2 - 1), top - 7); g.stroke(); g.globalAlpha = 1; }
     const m = mult(s); if (s.chain > 1) { // the chain: its multiplier, and a scratch that burns down as it runs out
       const y = top + 36; if (m > 1) ink(`x${m}`, 18, y, 18, m >= 6 ? GOLD : BLUE, boil, 0);
@@ -330,5 +347,5 @@ export function makeLook(canvas) {
 
   // your car, nose up, for the garage
   function portrait(q, id, w, h, paint, on) { const sp = sprite(`me:${id}`, paint || '', 0, false, on), k = Math.min(w / sp.ww, h / sp.hh) * (wear.wide(on) ? 0.62 : 1); q.drawImage(sp, (w - sp.ww * k) / 2, (h - sp.hh * k) / 2, sp.ww * k, sp.hh * k); if (on) { q.save(); q.translate(w / 2, h / 2); q.scale(k, k); wear.show(q, on, k); q.restore(); } }
-  return { portrait, resize, frame, event, reset, ready, title, paint, toWorld, set calm(v) { calm = v; }, get calm() { return calm; }, get quality() { return quality; }, set quality(v) { if (v === quality) return; quality = v; dpr = Math.min(devicePixelRatio || 1, 2.5) * v; canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); }, get H() { return H; }, get youY() { return youY; } };
+  return { portrait, resize, frame, event, reset, prepare, ready, release, lend() { solo = false; }, get prepared() { return !!planned && !todo.length; }, title, paint, toWorld, set calm(v) { calm = v; }, get calm() { return calm; }, get quality() { return quality; }, set quality(v) { if (v === quality) return; quality = v; dpr = Math.min(devicePixelRatio || 1, 2.5) * v; canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); }, get H() { return H; }, get youY() { return youY; } };
 }

@@ -86,10 +86,10 @@ export const wrapOf = (x) => (WRAP[key(x, 'wrap')] ? key(x, 'wrap') : '');
 export function wrapOn(q, id, body, fill) { q.save(); trace(q, body); q.clip(); for (const [c, p] of WRAP[id]) fill(q, p, c); q.restore(); }
 
 // what a look keeps to draw them. piece(q, points, colour, k): one piece, this look's way; k: pixels per unit.
-// soft: how strongly the lights tint the road (0..1)
-export function makeWear({ piece, soft = 0.3 }) {
+// finish(q, canvas): a last pass over each finished piece. soft: how strongly the lights tint the road (0..1)
+export function makeWear({ piece, soft = 0.3, finish }) {
   let made = new Map(), k = 2, trail = [], things = [], since = 0, clock = 0;
-  const art = (name, list_, r) => { let c = made.get(name); if (c) return c; c = document.createElement('canvas'); c.width = c.height = Math.ceil(r * 2 * k); c.r = r; const q = c.getContext('2d'); q.scale(k, k); q.translate(r, r); for (const [col, p] of list_) piece(q, p, col, k); made.set(name, c); return c; };
+  const art = (name, list_, r) => { let c = made.get(name); if (c) return c; c = document.createElement('canvas'); c.width = c.height = Math.ceil(r * 2 * k); c.r = r; const q = c.getContext('2d'); q.scale(k, k); q.translate(r, r); for (const [col, p] of list_) piece(q, p, col, k); finish?.(q, c); made.set(name, c); return c; };
   const put = (g, c, x, y, a = 0, s = 1, sx = 1) => { g.save(); g.translate(x, y); if (a) g.rotate(a); g.scale(s * sx, s); g.drawImage(c, -c.r, -c.r, c.r * 2, c.r * 2); g.restore(); };
   const thing = (g, id, n, x, y, a, s) => { const v = THING[id]; put(g, art(`${id}${n % v.length}`, v[n % v.length], 13), x, y, a, s); };
   function roof(g, id, still) {
@@ -98,8 +98,10 @@ export function makeWear({ piece, soft = 0.3 }) {
     if (t.glint && !still) { g.fillStyle = '#ffffff'; for (let i = 0; i < 3; i++) { const n = Math.floor(clock * 6) + i * 7; trace(g, star((h(n) - 0.5) * 18, 6 + (h(n + 0.5) - 0.5) * 18, 4, 4, 1)); g.fill(); } }
   }
   return {
-    scale(v) { if (Math.abs(v - k) > 0.01) { k = v; made = new Map(); } },
+    scale(v) { if (Math.abs(v - k) > 0.01) { k = v; this.release(); } },
     reset() { trail = []; things = []; since = 0; },
+    release() { for (const c of made.values()) c.width = c.height = 0; made.clear(); },
+    ready(x, todo) { const t = TOP[key(x, 'topper')]; if (t) { const id = key(x, 'topper'); todo.push(() => { art(`top ${id}`, t.art, 20); if (t.over) art(`over ${id}`, t.over, 20); }); } for (const slot of ['trail', 'wreck']) { const id = key(x, slot), v = THING[id]; if (v) v.forEach((a, i) => todo.push(() => art(`${id}${i}`, a, 13))); } },
     // in a shop window: around a car already drawn nose up at 0,0
     wide: (x) => !!(x && (x.trail || x.wreck || x.lights)),
     show(g, x, scale) {

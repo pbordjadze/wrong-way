@@ -9,7 +9,8 @@ export const INK = '#f2efe6', BLUE = '#3d8bff', RED = '#e8242f', GOLD = '#ffc83c
 const h = (n) => { const x = Math.sin(n * 91.7) * 43758.5453; return x - Math.floor(x); };
 
 let S = 2, cache = new Map();
-export function setScale(px) { if (Math.abs(px - S) > 0.01) { S = px; cache = new Map(); } }
+export function dropSprites() { for (const c of cache.values()) c.width = c.height = 0; cache.clear(); }
+export function setScale(px) { if (Math.abs(px - S) > 0.01) { S = px; dropSprites(); } }
 
 // tools: all in the body's own space, centre 0,0, the nose toward +y
 function pen(g, seed) {
