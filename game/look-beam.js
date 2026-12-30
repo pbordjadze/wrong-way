@@ -2,7 +2,9 @@
 // scan lines pushed about by a voltage, and the vector monitor of Asteroids (1979), whose beam draws like a pen.
 // The road is one long scan. Everything on it is a lump in the signal with a guess drawn round it, and the guesses
 // about you are not going well.
-import { makeKit, parts, trace, size, ell, box, h, lerp, TAU } from './look-kit.js';
+import { makeKit, parts, size } from './look-kit.js';
+import { trace, ell, box, h, lerp, TAU } from './shapes.js';
+import { wrapOn } from './extras.js';
 import { W, ROAD_L, ROAD_R, LANE, LANES } from './tune.js';
 import { clamp } from './sim.js';
 
@@ -25,9 +27,10 @@ function glow(q, pts, col, k, w = 1.5, open = false) { // the beam: a halo, then
 }
 function bake(q, what, dye, wrecked, K, k) {
   const me = what.startsWith('me') || what.startsWith('rival'), big = what === 'lorry' || what === 'tanker', own = dye || FLAT[what] || (me ? BLUE : '#54f0b4'), z = size(what);
-  const list = parts(what), jit = (p, i) => (wrecked ? p.map(([x, y], j) => [x + (h(i * 13 + j * 3.1) - 0.5) * 7, y + (h(i * 7 + j * 5.3) - 0.5) * 7]) : p);
+  const list = parts(what, K.wear), jit = (p, i) => (wrecked ? p.map(([x, y], j) => [x + (h(i * 13 + j * 3.1) - 0.5) * 7, y + (h(i * 7 + j * 5.3) - 0.5) * 7]) : p);
   q.save();
-  for (const [i, [m, raw]] of list.entries()) {
+  for (const [i, [m, raw, w]] of list.entries()) {
+    if (m === 'wrap') { if (!wrecked) wrapOn(q, w, raw, (g, p, c) => { trace(g, p); g.fillStyle = c === '#2b2230' ? '#07133a' : c; g.globalAlpha = 0.8; g.fill(); g.globalAlpha = 1; }); continue; }
     const p = jit(raw, i); if (m === 'trim' && !me && !big) continue;
     if (wrecked) q.globalAlpha = 0.72;
     if (me) { trace(q, p); q.fillStyle = m === 'body' ? own : m === 'disc' ? dye || RED : { pale: '#ffffff', skin: '#ffd2a8', gold: GOLD, red: RED, pink: '#ffb5cf', blue: BLUE }[m] || '#07133a'; q.fill(); if (m === 'body' || (m === 'dark' && z.h > 40 && i > 3)) glow(q, p, m === 'body' ? own : BLUE, k, 1.6); continue; }
@@ -55,7 +58,8 @@ function ground(K, s, id, r, dist) {
   g.fillStyle = r.bg; g.fillRect(l - 40, -40, right - l + 80, K.H + 80);
   // no signal: a long chain and all the road can do is put up its test card
   if (b > 0) { const C = ['#c9ccd2', '#cfc53a', '#2fbfcb', '#37b653', '#b93fbd', '#cf3f3f']; g.globalAlpha = b * (K.calm ? 0.4 : 0.78); for (let i = 0; i < LANES; i++) { g.fillStyle = C[i]; g.fillRect(ROAD_L + i * LANE, -40, LANE + 0.5, K.H + 80); } g.globalAlpha = 1; }
-  const bumps = [], me = s.me; if (!s.home) { for (const c of s.cars) { const z = size(c.kind); bumps.push([c.x, c.z, z.w * 0.62 + 9, z.h / 2 + 12, 17 + (c.fear || 0) * 12]); } bumps.push([me.x, 0, 26, 40, 14]); }
+  const bumps = [], me = s.me; if (!s.home) { for (const c of s.cars) { const z = size(c.kind), big = c.kind === 'lorry' || c.kind === 'tanker'; if (big || c.state !== 'wreck') bumps.push([c.x, c.z, z.w * 0.62 + 9, z.h / 2 + 12, (big ? 26 : 17) + (c.fear || 0) * 12]); } // a dead car leaves no mark on the scan: nothing there to hit
+    bumps.push([me.x, 0, 26, 40, 14]); }
   const rings = K.fx.rings.slice(-4), dim = [], hot = [], n0 = Math.ceil((dist - (K.H - K.youY) - 30) / STEP), n1 = Math.floor((dist + K.youY + 40) / STEP), col = Math.ceil((K.ox + 40) / 9);
   g.lineWidth = 1.15; const flat = new Path2D(), lit = new Path2D();
   for (let n = n0; n <= n1; n++) {
@@ -84,6 +88,7 @@ function brackets(g, a, b, n, col, w) { g.beginPath(); for (const [x, y] of [[-1
 function label(K, t, x, y, col, free = false) { const { g } = K; g.font = LABEL; const w = g.measureText(t).width + 8, xx = free ? x - w / 2 : clamp(x - w / 2, 4 - K.ox, W + K.ox - w - 4); g.fillStyle = col; g.fillRect(xx, y - 15, w, 17); g.fillStyle = '#05060d'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(t, xx + 4, y - 2.6); }
 
 const S = {
+  piece: (q, p, col, k) => { const c = col === '#2b2230' ? '#8fa3b0' : col; trace(q, p); q.fillStyle = '#05070e'; q.fill(); q.globalAlpha = 0.45; q.fillStyle = c; q.fill(); q.globalAlpha = 1; glow(q, p, c, k, 1.1); }, soft: 0.34,
   reels: REELS, words: WORDS, dyes: { jumpy: FLAT.jumpy }, bake, ground, skid: 'rgba(210,235,255,.3)', barBack: 'rgba(8,12,24,.86)',
   colours: { ink: '#dffcf0', pale: '#ffffff', blue: '#5b9dff', red: RED, gold: GOLD, orange: ORANGE, scraps: ['#ffffff', '#7dffd2', '#ff7ad9', '#6fdcff'] },
   car(K, s, c, d) {
@@ -97,16 +102,16 @@ const S = {
     if (kind === 'cop' && !d.wrecked) { g.fillStyle = Math.floor(K.clock * 5 + c.x * 0.02) % 2 ? RED : BLUE; g.globalAlpha = 0.34; g.fillRect(-27, -34, 54, 68); g.globalAlpha = 1; }
     const im = K.body(kind, dye, d.wrecked);
     if (d.f > 0.12 && !K.calm) { const e = d.f * 5 * (K.boil % 2 ? 1 : 0.4); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6; K.put(K.flat(kind, false, 'rgba(255,40,70,.6)'), -e, 0); K.put(K.flat(kind, false, 'rgba(40,190,255,.6)'), e, 0); g.restore(); }
-    g.globalAlpha = d.asleep ? 0.38 : 1; K.put(im); g.globalAlpha = 1;
+    g.globalAlpha = d.asleep ? 0.38 : d.wrecked ? 0.6 : 1; K.put(im); g.globalAlpha = 1;
     if (!d.wrecked && !d.asleep && soft) { g.fillStyle = col; const y = z.h / 2 - 7, r = 3 + d.f * 2.4; for (const e of [-1, 1]) { g.beginPath(); g.arc(e * (z.w / 2 - 6), y, r, 0, TAU); g.fill(); } g.fillStyle = '#fff'; for (const e of [-1, 1]) { g.beginPath(); g.arc(e * (z.w / 2 - 6), y, r * 0.5, 0, TAU); g.fill(); } }
     const up = d.home ? Math.PI : 0;
-    if (d.wrecked) { if (c.state === 'wreck' && c.id % 2 === 0) { g.save(); g.rotate((d.a || 0) + up); g.font = K.font(24); g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = BG; g.strokeText('?', 0, 9); g.fillStyle = '#fff'; g.fillText('?', 0, 9); g.restore(); } return; }
+    if (d.wrecked) { if (c.state === 'wreck' && c.id % 4 === 0) { g.save(); g.rotate((d.a || 0) + up); g.font = K.font(24); g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = BG; g.strokeText('?', 0, 9); g.fillStyle = '#fff'; g.fillText('?', 0, 9); g.restore(); } return; }
     g.save(); g.rotate((d.a || 0) + up); // the guess, level with the picture however the car is turned
     if (d.home) label(K, d.f > 0.2 ? 'OH' : 'YOU', 0, 56, PALE, true);
     else if (kind === 'lorry' || kind === 'tanker') { label(K, 'NO', 0, 8, kind === 'tanker' ? GOLD : '#fff', true); }
     g.restore();
   },
-  nerve(K, x, y, f, c) { const { g } = K, z = size(c.kind), k = 1 - f, col = f > 0.62 ? '#ffffff' : c.kind === 'cop' ? '#ffffff' : K.burn > 0.3 ? '#fff' : K.reel.hot; g.save(); g.translate(x, y); g.globalAlpha = Math.min(1, 0.5 + f); brackets(g, z.w / 2 + 6 + k * 30, z.h / 2 + 5 + k * 30, 13, col, 2 + f * 1.6); g.restore(); g.globalAlpha = 1; if (f > 0.2 && c.kind !== 'cop') label(K, WORRY[Math.abs(c.id * 5 + c.seed) % WORRY.length], x, y - z.h / 2 - 12 - k * 30, '#ffffff'); },
+  nerve(K, x, y, f, c) { const { g } = K, z = size(c.kind), k = 1 - f, col = f > 0.62 ? '#ffffff' : c.kind === 'cop' ? '#ffffff' : K.burn > 0.3 ? '#fff' : K.reel.hot; g.save(); g.translate(x, y); g.globalAlpha = Math.min(1, 0.5 + f); brackets(g, z.w / 2 + 6 + k * 30, z.h / 2 + 5 + k * 30, 13, col, 2 + f * 1.6); g.restore(); g.globalAlpha = 1; if (f > 0.35 && c.kind !== 'cop') label(K, WORRY[Math.abs(c.id * 5 + c.seed) % WORRY.length], x, y - z.h / 2 - 12 - k * 30, '#ffffff'); },
   wheel(K, x, y, part) { const { g } = K; y -= 4; g.fillStyle = BG; g.beginPath(); g.arc(x, y, 14, 0, TAU); g.fill(); g.lineWidth = 3.4; g.strokeStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.arc(x, y, 10, 0, TAU); g.stroke(); g.strokeStyle = '#fff'; const a = part < 0 ? K.clock * 8 : -1.57; g.beginPath(); g.arc(x, y, 10, a, a + (part < 0 ? 1.7 : TAU * part)); g.stroke(); },
   you(K, s, what, d) {
     const { g } = K, on = K.burn > 0.3, paint = s.paint || BLUE;

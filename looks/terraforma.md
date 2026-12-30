@@ -41,4 +41,8 @@ easier than another. `game/look.js`, Scratched Film, stands alone (scratched-fil
 Expressway and suburbs in Cut Paper, city in Scratched Film, tunnel in Machine Vision, bridge in Stained Light, the way
 home in Cut Paper. Going through a wall tears one picture off the next, from the hole you made.
 
+**The rule every look must say:** a wrecked car can't hurt you, so it's faded, flat and broken; a lorry or tanker can in any
+state, so it's never drawn as a wreck: it stays solid, with red lamps at its corners when it's been hit. Shoving a wreck is a
+small knock; a lorry's corner is a shower of sparks.
+
 **Drawn, not sourced:** all colours, the faces, the words, the rings, the tear.
