@@ -8,12 +8,12 @@ import { clamp } from './sim.js';
 
 const INK = '#1f1b18', CREAM = '#fff7e2', RED = '#d8322a', BLUE = '#1f62e6', GOLD = '#ffc22e', ORANGE = '#f27a1a';
 const REELS = {
-  expressway: { bg: '#d9992f', verge: '#dc9d34', deco: '#c07f1f', deco2: '#efbd5c', road: '#eadcb9', road2: '#e4d3aa', edge: CREAM, dash: '#fffaf0', word: '#c9ae78', shade: 'rgba(90,60,20,.13)', dyes: ['#2b8186', '#8b9a3a', '#7d5a8c', '#b9684a'] },
-  city: { bg: '#8e3b35', verge: '#a34a3e', deco: '#7f2f2c', deco2: '#d58a5c', road: '#e3bda4', road2: '#dbb197', edge: '#f7e4cc', dash: '#fbeede', word: '#c08d72', shade: 'rgba(80,20,30,.15)', dyes: ['#33596b', '#5d7d57', '#8a5270', '#d9a441'] },
-  tunnel: { bg: '#10201f', verge: '#142726', deco: '#0c1817', deco2: '#24433f', road: '#38524f', road2: '#324a47', edge: '#e6c65a', dash: '#a9c0b4', word: '#567672', shade: 'rgba(0,0,0,.2)', dyes: ['#8fc0ab', '#d8c48c', '#a8b0cf', '#d79a86'] },
-  bridge: { bg: '#1d6d94', verge: '#1f7299', deco: '#175b7e', deco2: '#7fc4d6', road: '#dfe6de', road2: '#d5ddd5', edge: '#d8322a', dash: '#ffffff', word: '#aebfb9', shade: 'rgba(20,50,70,.14)', dyes: ['#d07b52', '#6d7f3f', '#7a5b93', '#357f79'] },
-  suburbs: { bg: '#4b7a52', verge: '#4f8056', deco: '#3d6845', deco2: '#e58f6b', road: '#d3b7c4', road2: '#caabba', edge: '#fff0e4', dash: '#fff4ec', word: '#ab8a9b', shade: 'rgba(60,20,70,.17)', dyes: ['#4d6a94', '#a35c5c', '#7f8a45', '#8a6a4b'] },
-  home: { bg: '#e6a13f', verge: '#7d9a4c', deco: '#688740', deco2: '#f0c66a', road: '#f3d9a2', road2: '#edcf92', edge: CREAM, dash: '#fffaf0', word: '#d3ac63', shade: 'rgba(120,60,10,.15)', dyes: ['#8b9a3a', '#2b8186', '#b9684a', '#7d5a8c'] },
+  expressway: { bg: '#d9992f', verge: '#dc9d34', deco: '#c07f1f', deco2: '#efbd5c', road: '#eadcb9', road2: '#e4d3aa', edge: CREAM, dash: '#fffaf0', word: '#b8965a', shade: 'rgba(90,60,20,.13)', dyes: ['#2b8186', '#8b9a3a', '#7d5a8c', '#b9684a'] },
+  city: { bg: '#8e3b35', verge: '#a34a3e', deco: '#7f2f2c', deco2: '#d58a5c', road: '#e3bda4', road2: '#dbb197', edge: '#f7e4cc', dash: '#fbeede', word: '#ad7458', shade: 'rgba(80,20,30,.15)', dyes: ['#33596b', '#5d7d57', '#8a5270', '#d9a441'] },
+  tunnel: { bg: '#10201f', verge: '#142726', deco: '#0c1817', deco2: '#24433f', road: '#38524f', road2: '#324a47', edge: '#e6c65a', dash: '#a9c0b4', word: '#6f938e', shade: 'rgba(0,0,0,.2)', dyes: ['#8fc0ab', '#d8c48c', '#a8b0cf', '#d79a86'] },
+  bridge: { bg: '#1d6d94', verge: '#1f7299', deco: '#175b7e', deco2: '#7fc4d6', road: '#dfe6de', road2: '#d5ddd5', edge: '#d8322a', dash: '#ffffff', word: '#93aaa4', shade: 'rgba(20,50,70,.14)', dyes: ['#d07b52', '#6d7f3f', '#7a5b93', '#357f79'] },
+  suburbs: { bg: '#4b7a52', verge: '#4f8056', deco: '#3d6845', deco2: '#e58f6b', road: '#d3b7c4', road2: '#caabba', edge: '#fff0e4', dash: '#fff4ec', word: '#96708a', shade: 'rgba(60,20,70,.17)', dyes: ['#4d6a94', '#a35c5c', '#7f8a45', '#8a6a4b'] },
+  home: { bg: '#e6a13f', verge: '#7d9a4c', deco: '#688740', deco2: '#f0c66a', road: '#f3d9a2', road2: '#edcf92', edge: CREAM, dash: '#fffaf0', word: '#c0954a', shade: 'rgba(120,60,10,.15)', dyes: ['#8b9a3a', '#2b8186', '#b9684a', '#7d5a8c'] },
 };
 const WORDS = { expressway: ['WRONG WAY', 'TURN AROUND', 'SIR THIS IS A ROAD'], city: ['FULLY DRIVERLESS', 'NEXT YEAR', 'TURN AROUND'], tunnel: ['HANDS OFF THE WHEEL', 'THEY TRUST US'], bridge: ['PLEASE STOP', "THEY'RE LATE", 'ALMOST HOME'], suburbs: ['SLOW DOWN', 'THEY LIVE HERE', 'DO YOU'] };
 const MAT = { dark: '#2a2623', pale: '#fbf0d6', window: '#26333d', red: RED, blue: BLUE, gold: GOLD, trim: '#8d8272', skin: '#f0b48a', steel: '#7f8c93', pink: '#f7b9c4' };
