@@ -47,6 +47,7 @@ export const trace = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i 
 // ---- the look itself ----
 // S, the materials: { reels, words, tile(q, id, reel, api) or ground(K, s, id, reel, dist), bake(q, what, dye, wrecked, K),
 //   car(K, s, c, d), you(K, s, x, y, d), bit(K, b, k), ring, boom, text, roadWords, police, back, front, homeEnd, dyes }
+const heavy = (c) => KINDS[c.kind].mass > 3;
 export function makeKit(canvas, S) {
   const g = canvas.getContext('2d', { alpha: false });
   const K = { g, W, dpr: 1, sc: 1, ox: 0, H: 860, youY: 640, vw: W, clock: 0, boil: 0, calm: false, burn: 0, fx: null, S, h };
@@ -105,7 +106,10 @@ export function makeKit(canvas, S) {
       case 'scrape': for (let i = 0; i < 8; i++) bit(e.x, e.z + (Math.random() - 0.5) * 50, (e.x < W / 2 ? 1 : -1) * (80 + Math.random() * 180), Math.random() * 300 - 100, C.gold, 0.35, 2); break;
       case 'boom': shake(0.7); flash(0.45); burst(e.x, e.z, 36, 520, [C.gold, C.orange, C.pale, C.red], 5); litter(s, e.x, e.z, 14, [C.ink, C.red, C.gold], 6); fx.booms.push({ x: e.x, z: e.z, t: 0, seed: Math.floor(e.x) }); ring(e.x, e.z, 34, 560, 0.5, C.pale); break;
       case 'strike': shake(0.9); flash(0.5); burst(e.x, e.z, 50, 560, [C.pale, C.red, C.blue], 5); ring(e.x, e.z, 30, 760, 0.6, C.ink); break;
-      case 'glance': shake(0.25); burst(e.x, 10, 10, 300, [C.pale, C.gold]); break;
+      case 'glance': { // a dead car is nothing much: a knock, and it hops aside. A lorry's corner is a scrape you got away with
+        const c = s.cars.find((q) => q.glanced && !q.popAt && Math.abs(q.z) < 110); if (c) c.popAt = K.clock;
+        if (c && heavy(c)) { shake(0.4); burst(e.x, 10, 16, 380, [C.gold, C.red, C.pale]); } else { shake(0.12); for (let i = 0; i < 7; i++) bit(e.x, (Math.random() - 0.5) * 40, e.side * (120 + Math.random() * 260), 40 + Math.random() * 160, i % 3 ? C.scraps[i % C.scraps.length] : C.pale, 0.4, 3); ring(e.x, 30, 8, 210, 0.16, C.pale); }
+        break; }
       case 'ram': shake(0.3); burst(e.x, e.z, 16, 460, C.scraps, 4); break;
       case 'bounce': shake(0.8); burst(e.x, 20, 30, 420, [C.pale, C.blue], 4); break;
       case 'die': shake(1); flash(0.7); burst(e.x, 0, 46, 480, [C.pale, C.blue, C.ink], 5); break;
@@ -153,7 +157,7 @@ export function makeKit(canvas, S) {
     const P = PLACES[s.place], moved = s.v * dt, fx = K.fx;
     K.id = P.id; K.reel = S.reels[P.id]; ground(s, P.id, s.dist); if (K.burn) S.back?.(K, s);
     words(moved); marks(s);
-    for (const pass of ['wreck', 'live']) for (const c of s.cars) if ((c.state === 'wreck') === (pass === 'wreck')) car(s, c);
+    for (const pass of [0, 1, 2]) for (const c of s.cars) if ((c.state !== 'wreck' ? 2 : heavy(c) ? 1 : 0) === pass) car(s, c); // the harmless at the bottom
     if (ui.rival) { const r = ui.rival, y = K.youY - clamp(r.z || 0, -90, 260); g.save(); g.globalAlpha = 0.72; g.translate(r.x, y); S.rival(K, r); g.restore(); }
     you(s);
     air(dt, moved); if (ui.bare) { fx.pays.length = 0; fx.pile = null; } else pays(dt, moved);
@@ -179,15 +183,20 @@ export function makeKit(canvas, S) {
   }
   function car(s, c) {
     const y = K.youY - c.z; if (y < -150 || y > K.H + 150) return;
-    const f = c.fear || 0, wrecked = c.state === 'wreck' && c.looseT > 0.12; let x = c.x, a = c.a;
+    // a wrecked car can't hurt you and looks it: faded, flat, broken. A lorry can in any state, so it's never drawn as a wreck
+    const f = c.fear || 0, big = heavy(c), down = big && c.state === 'wreck', wrecked = !big && c.state === 'wreck' && c.looseT > 0.12; let x = c.x, a = c.a;
     if (f > 0) { x += (h(K.clock * 60 + c.id) - 0.5) * 5 * f; a += (h(K.clock * 70 + c.id) - 0.5) * 0.16 * f; }
-    g.save(); g.translate(x, y); S.under?.(K, s, c, { x, y, a, f, wrecked }); g.rotate(-a); if (f > 0) g.scale(1 + f * 0.05, 1 - f * 0.07);
+    const since = K.clock - c.popAt, pop = since >= 0 && since < 0.2 ? 1 - since / 0.2 : 0; if (pop) a += pop * 0.22 * Math.sign(c.vx || 1);
+    g.save(); g.translate(x, y); if (pop) g.scale(1 + pop * 0.2, 1 + pop * 0.2); if (!wrecked) S.under?.(K, s, c, { x, y, a, f, wrecked, down }); else g.globalAlpha = S.faded ?? 0.66; g.rotate(-a); if (f > 0) g.scale(1 + f * 0.05, 1 - f * 0.07);
     // installing the update: it can't break until it's done. The one in each row that never got it stays wide awake
     const upd = s.upd, could = upd && upd.phase !== 'after' && c.state === 'drive' && KINDS[c.kind].yields && !c.old && c.wall === undefined, asleep = could && upd.phase === 'on';
-    S.car(K, s, c, { x, y, a, f, wrecked, asleep }); g.restore();
+    S.car(K, s, c, { x, y, a, f, wrecked, asleep, down }); if (down) hazards(c); g.restore();
     if (could && y < K.youY + 40) S.wheel(K, x, y, asleep ? 1 - upd.t / upd.len : -1);
     if (f > 0.04 && c.state === 'drive') S.nerve(K, x, y, f, c); // closes in as it loses its nerve
     if (c.state !== 'drive' && Math.abs(c.vx) > 90 && K.fx.skids.length < 260) { const d = s.dist + c.z; if (c.skX !== undefined && Math.abs(c.skX - c.x) < 60) K.fx.skids.push({ x: c.x, x0: c.skX, d, dy: d - c.skD }); c.skX = c.x; c.skD = d; }
+  }
+  function hazards(c) { // a lorry on its side is still a lorry
+    if (!K.calm && Math.floor(K.clock * 5 + c.id) % 2) return; const z = size(c.kind), pts = [[-1, -1], [1, -1], [-1, 1], [1, 1]]; for (const [r, col] of [[10, 'rgba(255,40,40,.4)'], [5, S.colours.pale], [3.8, '#ff2b2b']]) { g.fillStyle = col; g.beginPath(); for (const [i, j] of pts) { const px = i * (z.w / 2 - 3), py = j * (z.h / 2 - 5); g.moveTo(px + r, py); g.arc(px, py, r, 0, TAU); } g.fill(); }
   }
   function you(s) {
     const me = s.me, y = K.youY, dead = me.dead && s.overT > 0.15, a = me.dead ? me.spin : clamp(me.vx / 1050, -1, 1) * 0.3;
