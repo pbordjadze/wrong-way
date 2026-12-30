@@ -24,10 +24,10 @@ import COURTEOUS from './game/courteous.js' with { type: 'text' };
 import LOOKS from './game/looks.js' with { type: 'text' };
 import SHOP from './game/shop.js' with { type: 'text' };
 import REWARDS from './game/rewards.js' with { type: 'text' };
-import MENUS from './game/menus.js' with { type: 'text' };
-import SHAPES from './game/shapes.js' with { type: 'text' };
 import EXTRAS from './game/extras.js' with { type: 'text' };
+import MENUS from './game/menus.js' with { type: 'text' };
 import SCENES from './game/scenes.js' with { type: 'text' };
+import SHAPES from './game/shapes.js' with { type: 'text' };
 import LOOKKIT from './game/look-kit.js' with { type: 'text' };
 import LOOKPAPER from './game/look-paper.js' with { type: 'text' };
 import LOOKBEAM from './game/look-beam.js' with { type: 'text' };
@@ -65,11 +65,11 @@ const FILES = {
   'game/phone.js': PHONE,
   'game/shop.js': SHOP,
   'game/rewards.js': REWARDS,
+  'game/extras.js': EXTRAS,
   'game/menus.js': MENUS,
   'game/scenes.js': SCENES,
   'game/main.js': MAIN,
   'game/shapes.js': SHAPES,
-  'game/extras.js': EXTRAS,
   'game/look-kit.js': LOOKKIT,
   'game/look-paper.js': LOOKPAPER,
   'game/look-beam.js': LOOKBEAM,

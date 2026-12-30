@@ -11,18 +11,25 @@ import IDS from './ids.json';
 
 const platform = Capacitor.getPlatform(), ids = IDS[platform] || IDS.android, IOS = platform === 'ios';
 
-// ---- the shop: Apple's and Google's own, one-time purchases only ----
+// ---- the shop: Apple's and Google's own. Things bought once, and coins, which can be bought again ----
+// Nothing is finished by the plugin itself (capacitor.config.json too, for what arrives before this runs): a coin pack is
+// finished only once the game has saved the coins, so a crash in between hands them over at the next launch instead.
+const coins = (id) => /\.coins\./.test(id || ''), ready = NativePurchases.configure({ autoFinishTransactions: false }).catch(() => {});
+const finish = (t) => NativePurchases.finishTransaction({ transactionId: t }).catch(() => {}), use = (t) => (IOS ? NativePurchases.finishTransaction({ transactionId: t }) : NativePurchases.consumePurchase({ purchaseToken: t }));
+const waiting = async () => { await ready; return (await NativePurchases.getUnfinishedTransactions()).transactions; };
 const paid = (t) => (IOS ? !t.revocationDate : t.purchaseState === undefined || t.purchaseState === 'PURCHASED' || t.purchaseState === '1');
-const owned = async () => [...new Set((await NativePurchases.getPurchases({ productType: PURCHASE_TYPE.INAPP, onlyCurrentEntitlements: true })).purchases.filter(paid).map((t) => t.productIdentifier))];
+const owned = async () => [...new Set((await NativePurchases.getPurchases({ productType: PURCHASE_TYPE.INAPP, onlyCurrentEntitlements: true })).purchases.filter((t) => paid(t) && !coins(t.productIdentifier)).map((t) => t.productIdentifier))];
 const listeners = [];
 NativePurchases.addListener('transactionUpdated', () => listeners.forEach((f) => f()));
 const shop = {
   async products(list) { return (await NativePurchases.getProducts({ productIdentifiers: list, productType: PURCHASE_TYPE.INAPP })).products.map((p) => ({ id: p.identifier, price: p.priceString })); },
   async buy(id) {
-    try { const t = await NativePurchases.purchaseProduct({ productIdentifier: id, productType: PURCHASE_TYPE.INAPP }); return paid(t) ? 'bought' : 'pending'; }
+    try { await ready; const t = await NativePurchases.purchaseProduct({ productIdentifier: id, productType: PURCHASE_TYPE.INAPP, isConsumable: coins(id), autoAcknowledgePurchases: false }); if (paid(t) && !coins(id)) await finish(t.transactionId); return paid(t) ? 'bought' : 'pending'; }
     catch (e) { const s = `${e?.code || ''} ${e?.message || e}`; if (/cancel/i.test(s)) return 'cancelled'; if (/pending|deferred/i.test(s)) return 'pending'; if (/already_owned/i.test(s)) return 'bought'; throw e; }
   },
   owned,
+  async collect() { const got = []; for (const t of await waiting()) { if (!paid(t)) continue; if (coins(t.productIdentifier)) got.push({ sku: t.productIdentifier, tx: t.transactionId }); else await finish(t.transactionId); } return got; },
+  async finish(tx) { await new Promise((r) => setTimeout(r, 400)); await use(tx); }, // a moment for the phone to write the coins down
   async restore() { await NativePurchases.restorePurchases(); return owned(); },
   onChange(f) { listeners.push(f); },
 };

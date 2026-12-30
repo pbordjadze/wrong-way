@@ -6,7 +6,7 @@ import { LOOKS, lookOf } from './looks.js';
 import { sound } from './sound.js';
 import { save, keep, wipe, book, today, unlocked } from './save.js';
 import { settle, again, wanted, atLarge, rushHour, soClose } from './rewards.js';
-import { mk, shop, makeMenus, lookNow, paintNow, closePanel } from './menus.js';
+import { mk, shop, makeMenus, lookNow, paintNow, extrasNow, closePanel } from './menus.js';
 import { statement } from './courteous.js';
 import { thumb } from './driver.js';
 import { joinRoom, logRun } from './net.js';
@@ -47,7 +47,7 @@ function play(mode, seed) {
   if (mode === 'drive' && from === PLACES.length) mode = 'forever'; // no home at the end of it
   const place = mode === 'drive' ? from : 0, lesson = mode === 'drive' && save.lesson && place === 0;
   const twist = mode === 'daily' ? TWISTS[hash(`twist ${today()}`) % TWISTS.length] : null;
-  s = newRun({ mode, place, lesson, twist: twist?.id, best: bestOf(mode), paint: paintNow(), car: unlocked(CARS.find((c) => c.id === save.car)) ? save.car : 'hatch', seed: mode === 'daily' ? hash(`wrong-way ${today()}`) : seed ?? Math.floor(Math.random() * 2 ** 31) });
+  s = newRun({ mode, place, lesson, twist: twist?.id, best: bestOf(mode), paint: paintNow(), extras: extrasNow(), car: unlocked(CARS.find((c) => c.id === save.car)) ? save.car : 'hatch', seed: mode === 'daily' ? hash(`wrong-way ${today()}`) : seed ?? Math.floor(Math.random() * 2 ** 31) });
   bot = null; look.reset(); paused = false; slow = 1; slowT = 0; stop = 0; endT = 0; result = null; acc = 0;
   if (lesson) look.paint('DRIVE AT THEM', 470); else if (mode !== 'duel') look.title((twist?.name || (mode === 'forever' ? 'No way home' : PLACES[place].name)).toUpperCase());
   sound.start(); goFullscreen(); show('play');
@@ -106,11 +106,11 @@ async function keepOn() {
   if (!ok) return finish();
   revive(s); endT = 0; stop = 0; slow = 1; slowT = 0; acc = 0; show('play'); count3 = 3; look.title('3');
 }
-let settled = null, tryOver = null, leaving = false, runDone = null;
+let settled = null, coined = 0, tryOver = null, leaving = false, runDone = null;
 function finish() {
   if (result) return;
   if (s.mode === 'drive' && s.lesson !== null && (s.lesson >= 4 || s.flinches >= 6)) save.lesson = false;
-  s.booked = true; result = book(s); result.tally = { flinches: s.flinches, wrecks: s.wrecks, bestPile: s.bestPile, bestChain: s.bestChain }; settled = settle(save.rewards, s, today()); tryOver = shop.tried(); keep(); result.close = soClose(s, save); result.says = statement(s); if (s.finished) from = PLACES.length, save.from = from, keep(); // you've been home. now there's a road that never gets there
+  s.booked = true; result = book(s); result.tally = { flinches: s.flinches, wrecks: s.wrecks, bestPile: s.bestPile, bestChain: s.bestChain }; settled = settle(save.rewards, s, today()); coined = shop.earn({ wrecks: s.wrecks, warrants: settled.warrants.length }); tryOver = shop.tried(); keep(); result.close = soClose(s, save); result.says = statement(s); if (s.finished) from = PLACES.length, save.from = from, keep(); // you've been home. now there's a road that never gets there
   if (s.mode === 'duel' && duel) { duel.room.send({ t: 'end', pay: s.pay }); duel.done = true; }
   if (ONLINE && save.settings.share) logRun({ mode: s.mode, seconds: Math.round(s.t), metres: Math.round(metres(s)), cause: s.cause || '', closeCalls: s.shaves, bestStreak: s.bestChain, crashes: s.crashes, runNo: save.runs, pay: s.pay, flinches: s.flinches, wrecks: s.wrecks, pile: s.bestPile, burns: s.burns, place: s.startPlace + s.placesDone, from: s.startPlace, car: s.car.id });
   if (settled.atLarge) laid(); details = false; $('details').textContent = 'Details'; ticket(); fillDouble(); show('end'); if (runDone !== null && save.runs >= 2) native?.ads.warm(); runDone = s;
@@ -136,7 +136,7 @@ function ticket() {
   put('div', them === null ? STAMP[s.cause] || 'WRECKED' : s.pay >= them ? 'YOU WIN' : 'YOU LOSE', `stamp${fresh && !calm ? ' slam' : ''}`, h);
   if (details) {
     const n = result.tally, dl = put('dl'), line = (x, y) => { put('dt', x, '', dl); put('dd', y, '', dl); };
-    line('Damages', money(s.pay)); if (bestOf(s.mode)) line('Your worst', money(bestOf(s.mode))); line('Made to flinch', n.flinches); line('Vehicles wrecked', n.wrecks); line('Biggest pileup', n.bestPile); line('Longest chain', n.bestChain); if (s.closest < 1) line('Closest call', `${s.closest.toFixed(2)} s`);
+    line('Damages', money(s.pay)); if (bestOf(s.mode)) line('Your worst', money(bestOf(s.mode))); line('Made to flinch', n.flinches); line('Vehicles wrecked', n.wrecks); line('Coins', `+${coined.toLocaleString('en-US')}`); line('Biggest pileup', n.bestPile); line('Longest chain', n.bestChain); if (s.closest < 1) line('Closest call', `${s.closest.toFixed(2)} s`);
     if (settled) line('Wanted', settled.to.name); for (const c of result.charges.slice(0, 3)) line('New charge', c.name);
     return;
   }
@@ -145,7 +145,7 @@ function ticket() {
   if (them !== null) { put('p', `${money(them)} for them.`, 'one'); return; }
   put('p', result.says, 'says');
   const { cars, charges } = result, up = settled.to.n > settled.from.n, day = settled.atLarge;
-  const one = result.best ? (s.mode === 'daily' ? "Today's best." : 'Your worst yet.') : cars.length ? `New in the garage: ${cars[0].name}` : settled.paints.length ? `New paint: ${settled.paints[0].name}` : up ? `Now wanted as: ${settled.to.name}` : day ? `${day} day${day === 1 ? '' : 's'} at large` : settled.warrants.length ? `Warrant served: ${settled.warrants[0]}` : result.close || (charges.length ? `New charge: ${charges[0].name}` : '');
+  const one = result.best ? (s.mode === 'daily' ? "Today's best." : 'Your worst yet.') : cars.length ? `New in the garage: ${cars[0].name}` : settled.paints.length ? `New paint: ${settled.paints[0].name}` : up ? `Now wanted as: ${settled.to.name}` : day ? `${day} day${day === 1 ? '' : 's'} at large` : settled.warrants.length ? `Warrant served: ${settled.warrants[0]}` : result.close || menus.canGet(coined) || (charges.length ? `New charge: ${charges[0].name}` : '');
   if (one) put('p', one, 'one');
 }
 

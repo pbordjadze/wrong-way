@@ -26,7 +26,7 @@ export function newRun({ mode = 'drive', seed = 1, car = 'hatch', place = 0, les
     lead: 1, chain: 0, chainT: 0, bestChain: 0, burn: 0, burnAt: T.BURN_AT, burns: 0,
     pay: 0, wrecks: 0, flinches: 0, shaves: 0, bestPile: 0, piles: new Map(), pileN: 0, byKind: {}, longest: 0, closest: 9, boomN: 0, wallsDown: 0,
     lesson: lesson ? 0 : null, finished: false, over: false, cause: null, overT: 0, stall: 0, home: null, crashes: 0, placesDone: 0,
-    best, beat: false, paint, extras, revived: 0, upd: null, updAt: T.UPDATE.first, vipIn: T.VIP_EVERY[0], rowN: 0, updates: 0, twist: TWISTS.find((w) => w.id === twist) || null,
+    best, beat: false, paint, extras: extras || {}, revived: 0, upd: null, updAt: T.UPDATE.first, vipIn: T.VIP_EVERY[0], rowN: 0, updates: 0, twist: TWISTS.find((w) => w.id === twist) || null,
   };
   if (mode === 'duel') { s.place = 1; s.gapPx = 520; }
   if (s.twist?.updates) s.updAt *= s.twist.updates;

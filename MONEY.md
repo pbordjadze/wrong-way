@@ -4,7 +4,8 @@ The design, the numbers in it, and why. The code is `game/shop.js` (what's for s
 `game/rewards.js` (why you come back). `node test/money.mjs` checks every rule below. Prices were checked on
 December 29, 2026 ET.
 
-**The shape:** free to download. Ads between some drives, ads you choose to watch, and three kinds of one-time purchase.
+**The shape:** free to download. Ads between some drives, ads you choose to watch, full looks to buy once, and
+a long list of small things to get with coins, which you earn by wrecking cars or buy in packs.
 It's the standard plan for a small arcade game, with one line held: every price, countdown and number shown is true.
 
 ## 1. For sale
@@ -12,11 +13,13 @@ It's the standard plan for a small arcade game, with one line held: every price,
 | Product | Store id | Price | What you get |
 | --- | --- | --- | --- |
 | No ads | `wrongway.noads` | $3.99 | No ads between drives; Keep driving and moving up a level need no watching |
-| A look | `wrongway.look.<id>` | $1.99 each | That art style, for good |
-| Diplomatic immunity | `wrongway.immunity` | $7.99 | No ads, and every look, including ones made later |
-| The same, early price | `wrongway.immunity.early` | $4.99 | Identical. Offered once, for 48 real hours, from drive 8. Then never again on that phone |
+| A full look | `wrongway.look.<id>` | $2.99 each, or 35,000 coins | That art style, for good |
+| Diplomatic immunity | `wrongway.immunity` | $9.99 | No ads, every full look, including ones made later, and double coins from every drive. Not the extras: those stay something to collect |
+| The same, early price | `wrongway.immunity.early` | $5.99 | Identical. Offered once, for 48 real hours, from drive 8. Then never again on that phone |
 
-All are non-consumable, so Restore works and nothing expires. PAKO Forever, a close cousin, sells the same shape:
+| 10,000 / 35,000 / 60,000 coins | `wrongway.coins.<n>` | $0.99 / $2.99 / $4.99 | Consumable. 10,000 is about a dollar, so any coin price can be read as money |
+
+All but the coins are non-consumable, so Restore works and nothing expires. PAKO Forever, a close cousin, sells the same shape:
 remove ads $2.99, everything $6.99, car packs $1.99. Traffic Rider asks $3.99 to remove ads.
 
 **Looks:** The Grand Tour (a different style in every place) is free and the default, so everyone tastes what's for sale.
@@ -26,8 +29,19 @@ sells by its world, and the car alone looks much the same in all of them. Run it
 
 **Left out on purpose**
 - *A subscription or monthly pass.* It needs something new every month to be worth renewing. Come back to it if people are still playing on day 30.
-- *Coins and packs of continues.* A currency needs a second economy to balance, for a game whose best version came from taking things out.
-- *Random boxes.* Apple requires published odds, and with five looks there isn't enough to put in one.
+- *Random boxes.* Both stores require published odds, and picking the duck yourself is more fun.
+
+## Coins and extras
+
+- **Earning:** every car you wreck is one coin, whatever the mode. A warrant pays 300. An ad pays 500, five a day. Someone who played before coins starts with one per car wrecked, up to 5,000.
+- **Spending:** extras (`game/extras.js`: patterns, roof toppers, trails, wreckage, headlights; one of each worn) cost 1,500, 3,500 or 7,500 by tier. A full look costs 35,000, the same as the pack that buys it.
+- **Pace, from bots at ten drives a day:** a weak player makes about 2,100 a day, a casual one 3,200, a good one 6,600. So a first extra takes a few drives, a big one two to four days, and a full look one to three weeks. The prices are in `COINS`.
+- **Always said:** the price, what you'd have left, and when you're short, exactly how short. Buying with coins always asks first. No random boxes, nothing that expires, no countdowns on coins.
+- **Earned things stay earned:** cars (charges), paints (wanted level, days at large) and Scratched Film can't be bought.
+- **Coins live on the phone.** The stores don't restore a used-up pack, and there are no accounts, so the shop says "stay on this phone". A look bought with money does come back with Restore; one bought with coins doesn't.
+- **A pack can't get lost on the way:** `collect()` hands over anything paid for, the game saves the coins and the receipt number, and only then does `finish()` tell the store. A crash in between pays out at the next launch, once.
+
+Store rules, checked December 29, 2026 ET: Apple says bought currency may not expire (3.1.1), and allows rewards for watching an ad (3.2.2). Google says it may be used only in the app it was bought in.
 
 ## 2. Ads you choose
 
@@ -36,6 +50,7 @@ sells by its world, and the car alone looks much the same in all of them. Run it
 | `continue` | After a crash or an arrest on a normal drive of 15 s or more, from the third drive on | Carry on from where you were | Once a drive. Never on today's road or in a duel |
 | `double` | On the ticket from the third drive on, only when it would really take you up a level: "Watch an ad to become Prime suspect" | This drive's damages count twice towards your wanted level, not your score | 5 a day. A bot sees it once or twice in its first ten drives, then every few days |
 | `try` | On a look you don't own | Three drives in it | None |
+| `coins` | In the shop, and when one ad covers what you're short | 500 coins | 5 a day |
 
 Say what is given before the ad plays. If no ad is ready, don't show the button. Closing the ad early gives nothing.
 
@@ -45,7 +60,7 @@ After the ticket, on the way to the next drive: first after drive 6, then at mos
 after any other ad, 15 a day. Skipped after a record, a new car or a new paint. Early and regular because AppsFlyer finds
 63% of a hypercasual game's 60-day ad income arrives on the first day. Loosen or tighten in `RULES` once there are real numbers.
 
-Immunity only makes sense with three paid looks on sale, as now ($9.96 bought separately). With two it would cost more than buying them.
+Immunity only makes sense with three paid looks on sale, as now: No ads and three looks come to $12.96. With two, buying them separately costs less.
 
 **Offers** (`shop.offer`): one a day at most. The early price on a ticket with anything new on it (a record, car, paint, charge, warrant or level), never straight after an ad; *No ads* straight after the 2nd ad and every
 5th after that. Each closes with one tap.
@@ -87,7 +102,7 @@ const shop = makeShop({ provider, box: box('shop'), looks: LOOKS, today }); shop
 
 | Works in tomorrow's build | Waits on the stores |
 | --- | --- |
-| The whole shop, offers, ads timing and rewards, with a test shop that charges nothing and stand-in ads | Real charges: the app's record and the six products in App Store Connect, with the Paid Apps agreement, bank and tax forms in place |
+| The whole shop, offers, ads timing and rewards, with a test shop that charges nothing and stand-in ads | Real charges: the app's record and the products above in App Store Connect, with the Paid Apps agreement, bank and tax forms in place |
 | Restore, ownership, trying a look | Real ads: an AdMob account, the app live in a store, and an `app-ads.txt` on the website named in the listing |
 
 Before submitting: the listing draft says "No ads. No purchases" and "Data Not Collected". Both stop being true with ads.
