@@ -11,7 +11,7 @@ export const PRODUCTS = [
   // the same thing as immunity, at the price a new player gets for two days, once. Shown only while that's true.
   { id: 'early', gives: 'immunity', sku: 'wrongway.immunity.early', usd: 4.99, name: 'Diplomatic immunity', line: 'No ads. Every look, including new ones. Bought once, yours for good.' },
   { id: 'immunity', sku: 'wrongway.immunity', usd: 7.99, name: 'Diplomatic immunity', line: 'No ads. Every look, including new ones. Bought once, yours for good.' },
-  { id: 'noads', sku: 'wrongway.noads', usd: 3.99, name: 'No ads', line: 'No ads between drives. Keep driving and double damages without watching anything.' },
+  { id: 'noads', sku: 'wrongway.noads', usd: 3.99, name: 'No ads', line: 'Nothing between drives. Keep driving, and count one twice, without watching anything.' },
 ]; // and one per look with a `shop` id: see lookProduct
 export const LOOK_USD = 1.99;
 export const lookProduct = (look) => ({ id: look.shop, sku: `wrongway.${look.shop.replace(/[^a-z0-9]+/g, '.')}`, usd: LOOK_USD, name: look.name, line: look.line, look: look.id });
@@ -19,13 +19,14 @@ export const lookProduct = (look) => ({ id: look.shop, sku: `wrongway.${look.sho
 export const RULES = {
   CONTINUE_MIN_S: 15,     // a run shorter than this isn't worth an offer; Again is quicker
   CONTINUE_FROM_RUN: 3,   // the first two runs end the plain way, so the game is understood first
+  DOUBLE_FROM_RUN: 3,     // the first two tickets have no ad on them at all
   DOUBLE_A_DAY: 5,
   TRY_DRIVES: 3,          // drives in a look you don't own, for one watched ad
   AD_FROM_RUN: 6,         // no ad between runs before this many finished runs
   AD_EVERY: 3,            // finished runs between two of them
   AD_GAP_S: 120,          // seconds since any ad, a watched one included
   AD_A_DAY: 15,
-  EARLY_FROM_RUN: 8,      // the early price starts here, on a ticket with something to be pleased about, and lasts
+  EARLY_FROM_RUN: 8,      // the early price starts here, on a ticket with anything new on it, and lasts
   EARLY_S: 48 * 3600,     // this long. Then it's gone from this phone for good
   NOADS_AFTER_ADS: 2,     // the No ads offer follows this ad between drives, and every fifth one after it
 };
@@ -68,21 +69,24 @@ export function makeShop({ provider, box, looks = [], now = () => Date.now() / 1
     canContinue: (s, runs) => s.mode === 'drive' && !!s.cause && !s.finished && !s.revived && s.t >= RULES.CONTINUE_MIN_S && runs >= RULES.CONTINUE_FROM_RUN - 1 && canWatch('continue'),
     continueRun: () => watch('continue'),
     // Double this ticket's wanted progress. Not the score, not a best.
-    canDouble: () => { roll(); return m.doubles < RULES.DOUBLE_A_DAY && canWatch('double'); },
+    canDouble: (runs = Infinity) => { roll(); return runs >= RULES.DOUBLE_FROM_RUN && m.doubles < RULES.DOUBLE_A_DAY && canWatch('double'); },
     async double() { roll(); if (m.doubles >= RULES.DOUBLE_A_DAY || !(await watch('double'))) return false; m.doubles++; keep(); return true; },
 
-    // Drive a few times in a look you don't own. startTry() then runs down with tried(), once per finished run.
+    // Drive a few times in a look you don't own. startTry() then runs down with tried(), once per
+    // finished run, which returns the look on the drive that used up the last one.
     canTry: (look) => !!look.shop && !has(look.shop) && !has('immunity') && canWatch('try'),
     async startTry(look) { if (!(await watch('try'))) return false; m.trying = look.id; m.tries = RULES.TRY_DRIVES; keep(); return true; },
     trying: () => (m.tries > 0 ? { look: m.trying, left: m.tries } : null),
-    tried() { if (m.tries > 0) { m.tries--; if (!m.tries) m.trying = null; keep(); } },
+    tried() { if (!(m.tries > 0)) return null; const l = looks.find((x) => x.id === m.trying); m.tries--; if (!m.tries) m.trying = null; keep(); return !m.tries && l?.shop && !has(l.shop) && !has('immunity') ? l : null; },
 
     // One offer to put up as a panel after a ticket, or null. At most one a day, and only where it makes sense:
-    // { kind: 'early', left } on a good ticket, or { kind: 'noads' } straight after an ad between drives.
-    offer(runs, { good = false, afterAd = false } = {}) {
-      roll(); if (has('immunity') || m.offered === m.day) return null;
+    // { kind: 'early', left } on a ticket with anything new on it (glad), never straight after an ad, or { kind: 'noads' }
+    // straight after an ad between drives. The end of a try they asked for is the exception: { kind: 'look', id } always comes.
+    offer(runs, { glad = false, afterAd = false, tried = null } = {}) {
+      roll(); if (tried && !has(tried.shop) && !has('immunity') && price[lookProduct(tried).sku]) { m.offered = m.day; keep(); return { kind: 'look', id: tried.shop, look: tried.id }; }
+      if (has('immunity') || m.offered === m.day) return null;
       const say = (o) => { m.offered = m.day; keep(); return o; };
-      if (good && runs >= RULES.EARLY_FROM_RUN && !m.earlyAt && price['wrongway.immunity.early'] && price['wrongway.immunity']) { m.earlyAt = now(); return say({ kind: 'early', left: RULES.EARLY_S }); }
+      if (glad && !afterAd && runs >= RULES.EARLY_FROM_RUN && !m.earlyAt && price['wrongway.immunity.early'] && price['wrongway.immunity']) { m.earlyAt = now(); return say({ kind: 'early', left: RULES.EARLY_S }); }
       if (afterAd && !has('noads') && price['wrongway.noads'] && m.allAds >= RULES.NOADS_AFTER_ADS && (m.allAds - RULES.NOADS_AFTER_ADS) % 5 === 0) return say({ kind: 'noads' });
       return null;
     },

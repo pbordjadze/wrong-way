@@ -44,7 +44,9 @@ After the ticket, on the way to the next drive: first after drive 6, then at mos
 after any other ad, 15 a day. Skipped after a record, a new car or a new paint. Early and regular because AppsFlyer finds
 63% of a hypercasual game's 60-day ad income arrives on the first day. Loosen or tighten in `RULES` once there are real numbers.
 
-**Offers** (`shop.offer`): one a day at most. The early price on a good ticket; *No ads* straight after the 2nd ad and every
+Immunity only makes sense with three paid looks on sale: with one, No ads and that look come to $5.98, less than $7.99. Don't open the store with fewer.
+
+**Offers** (`shop.offer`): one a day at most. The early price on a ticket with anything new on it (a record, car, paint, charge, warrant or level), never straight after an ad; *No ads* straight after the 2nd ad and every
 5th after that. Each closes with one tap.
 
 ## 4. Why you come back
@@ -72,9 +74,9 @@ const shop = makeShop({ provider, box: box('shop'), looks: LOOKS, today }); shop
 
 - `ask(kind, text)` puts up a panel and resolves true or false. `'buy'` is yes or no. `'ad'` is a 3 second stand-in with a close button. Both must say *Test*.
 - **Dead:** `if (shop.canContinue(s, save.runs))` show Keep driving before the ticket; `if (await shop.continueRun()) revive(s)`. Otherwise finish.
-- **Finish:** `const got = settle(save.rewards, s, today())` after `book(s)`, then `soClose(s, save)`, then `shop.tried()`. The ticket animates from `got.from` to `got.to`.
-- **Double:** `if (shop.canDouble() && await shop.double()) again(save.rewards, s, today())`.
-- **Leaving the ticket:** `const good = result.best || result.cars.length || got.paints.length; const afterAd = await shop.between(save.runs, { good }); const o = shop.offer(save.runs, { good, afterAd })`.
+- **Finish:** `const got = settle(save.rewards, s, today())` after `book(s)`, then `soClose(s, save)`, then `const tried = shop.tried()` (the look, on the drive that ends a try). The ticket animates from `got.from` to `got.to`.
+- **Double:** `if (shop.canDouble(save.runs) && await shop.double()) again(save.rewards, s, today())`.
+- **Leaving the ticket:** `const good = result.best || result.cars.length || got.paints.length; const afterAd = await shop.between(save.runs, { good }); const o = shop.offer(save.runs, { glad, afterAd, tried })`. When a try has just ended, pass `good: true` to `between` so the question comes instead of an ad. It asks whether to keep the look, and doesn't count against the one a day.
 - **Shop screen:** `shop.list()`. A null price means the store hasn't answered: show the row greyed out, never a guessed price. For the early row show `usual` struck through and `left` counting down. A Restore button is required by Apple.
 - `Start over` in Settings must keep `save.shop` and `save.testShop`.
 
@@ -87,7 +89,7 @@ const shop = makeShop({ provider, box: box('shop'), looks: LOOKS, today }); shop
 
 Before submitting: the listing draft says "No ads. No purchases" and "Data Not Collected". Both stop being true with ads.
 The app needs a privacy policy linked inside it and in the listing, the ad network declared in the privacy answers, and a way
-to report a bad ad (guideline 2.5.18). Tell App Review how to reach the early price: finish 8 drives, the 8th with a record or a new paint.
+to report a bad ad (guideline 2.5.18). Tell App Review how to reach the early price: finish 8 drives, the 8th with anything new on the ticket.
 Fees: Apple takes 15% in its Small Business Program (one enrolment covers every app). Google Play takes 20% plus 5% for billing in the US, UK and Europe since June 30, 2026.
 
 ## 7. What it could earn
