@@ -69,6 +69,12 @@ const DRAW = {
     p.dye(o, '#15161c', 1); p.cut(o, RED, 2, 3, true); p.cut([[-a + 7, b - 18], [0, b - 12], [a - 7, b - 18]], RED, 1.6, 2);
     p.dot(0, -3, 11, RED); p.cut([[-6, -3], [6, -3]], INK, 3.4, 2); p.cut([[-a + 5, -b + 7], [a - 5, -b + 7]], RED, 1.2, 2);
   },
+  vip(g, p, a, b) { // the chief executive's: long, gold, flags on the wings
+    p.dye(shell(a, b, 8, 7), GOLD, 1); p.dust(a * 2, b * 2, 5, '#7a5200'); p.cut(shell(a, b, 8, 7), INK, 1.6, 3, true);
+    p.dye([[-a + 5, -b + 14], [a - 5, -b + 14], [a - 6, b - 26], [-a + 6, b - 26]], '#1a150a', 1, 0, 0); p.cut([[-a + 6, 0], [a - 6, 0]], GOLD, 1.4, 2);
+    p.ring(0, -13, 6, GOLD, 1.6); p.cut([[-3, -13], [0, -10], [4, -17]], GOLD, 1.5, 2);
+    p.cut([[-a + 1, b - 12], [-a - 6, b - 20]], INK, 1.3, 2); p.cut([[a - 1, b - 12], [a + 6, b - 20]], INK, 1.3, 2);
+  },
   cop(g, p, a, b) {
     p.dye(shell(a, b, 9, 6), '#e6e2d6', 1); p.dye([[-a + 1, -b + 20], [a - 1, -b + 20], [a - 1, b - 24], [-a + 1, b - 24]], '#14161d', 1, 0, 0);
     p.cut(shell(a, b, 9, 6), INK, 1.5, 3, true); p.cut([[-a + 6, b - 15], [a - 6, b - 15]], '#07080c', 1.6, 2);
@@ -84,35 +90,36 @@ const MINE = {
     p.cut([[-3, -b + 1], [-3, -b + 12]], INK, 1.1, 1); p.cut([[3, -b + 1], [3, -b + 12]], INK, 1.1, 1);
     p.cut([[-a - 1, b - 2], [a + 1, b - 2]], INK, 2, 2);
   },
-  icecream(g, p, a, b) {
-    p.dye(shell(a, b, 3, 5), '#5aa2ff', 1); p.cut(shell(a, b, 3, 5), INK, 1.5, 3, true);
+  icecream(g, p, a, b, dye = '#5aa2ff') {
+    p.dye(shell(a, b, 3, 5), dye, 1); p.cut(shell(a, b, 3, 5), INK, 1.5, 3, true);
     for (let i = 0; i < 4; i++) p.dye([[-a + 2, -b + 26 + i * 8], [a - 2, -b + 26 + i * 8], [a - 2, -b + 30 + i * 8], [-a + 2, -b + 30 + i * 8]], INK, 0.8, 0, 0);
     p.cut([[-a + 5, -b + 10], [a - 5, -b + 10]], INK, 1.6, 2);
     p.dye([[-7, 2], [7, 2], [0, 20]], '#d9a066', 1, 0, 0); p.cut([[-7, 2], [0, 20], [7, 2]], '#07080c', 1, 2); p.dot(0, -3, 8, '#ffd3dc'); p.ring(0, -3, 8, '#07080c', 1); p.dot(0, -10, 2.6, RED);
   },
-  dodgem(g, p, a, b) {
+  dodgem(g, p, a, b, dye = BLUE) {
     const o = [[-a + 9, -b], [a - 9, -b], [a, -b + 10], [a, b - 10], [a - 9, b], [-a + 9, b], [-a, b - 10], [-a, -b + 10]];
-    p.dye(o, '#20242e', 1); p.cut(o, INK, 3.2, 3, true); p.dye(o.map(([x, y]) => [x * 0.7, y * 0.74]), BLUE, 1, 0, 0); p.cut(o.map(([x, y]) => [x * 0.7, y * 0.74]), INK, 1.1, 2, true);
+    p.dye(o, '#20242e', 1); p.cut(o, INK, 3.2, 3, true); p.dye(o.map(([x, y]) => [x * 0.7, y * 0.74]), dye, 1, 0, 0); p.cut(o.map(([x, y]) => [x * 0.7, y * 0.74]), INK, 1.1, 2, true);
     p.ring(0, 0, 5, INK, 1.3); p.cut([[0, 4], [0, b + 6]], INK, 1.4, 2); p.dot(0, b + 6, 2, GOLD);
   },
-  racer(g, p, a, b) {
+  racer(g, p, a, b, dye = BLUE) {
     const o = [[-4, -b], [4, -b], [8, -b + 18], [a - 2, b - 18], [6, b], [-6, b], [-a + 2, b - 18], [-8, -b + 18]];
-    p.dye(o, BLUE, 1); p.cut(o, INK, 1.5, 3, true);
+    p.dye(o, dye, 1); p.cut(o, INK, 1.5, 3, true);
     for (const [x, y] of [[-a + 1, -b + 13], [a - 1, -b + 13], [-a, b - 12], [a, b - 12]]) p.dye([[x - 3, y - 7], [x + 3, y - 7], [x + 3, y + 7], [x - 3, y + 7]], INK, 0.9, 0, 0);
     p.dot(0, 1, 6.5, INK); p.cut([[-1.5, -2], [0.5, -3], [0.5, 5]], '#07080c', 1.5, 1); p.ring(0, 16, 4.5, INK, 1.4);
   },
-  hearse(g, p, a, b) {
+  hearse(g, p, a, b, dye = BLUE) {
     const o = [[-a + 5, -b], [a - 5, -b], [a, -b + 8], [a, b - 3], [a - 3, b], [-a + 3, b], [-a, b - 3], [-a, -b + 8]];
-    p.dye(o, '#0f1830', 1); p.cut(o, INK, 1.4, 3, true); p.cut([[-a + 5, -b + 22], [a - 5, -b + 22]], BLUE, 2, 2);
-    p.cut([[-6, -8], [6, -8], [9, 0], [5, b - 9], [-5, b - 9], [-9, 0]], BLUE, 1.6, 3, true); p.cut([[0, -2], [0, 14]], INK, 1.3, 2); p.cut([[-4, 3], [4, 3]], INK, 1.3, 2);
+    p.dye(o, '#0f1830', 1); p.cut(o, INK, 1.4, 3, true); p.cut([[-a + 5, -b + 22], [a - 5, -b + 22]], dye, 2, 2);
+    p.cut([[-6, -8], [6, -8], [9, 0], [5, b - 9], [-5, b - 9], [-9, 0]], dye, 1.6, 3, true); p.cut([[0, -2], [0, 14]], INK, 1.3, 2); p.cut([[-4, 3], [4, 3]], INK, 1.3, 2);
   },
-  sign(g, p, a, b) {
-    p.dot(0, 0, a, RED); p.ring(0, 0, a - 1, INK, 1.8); p.ring(0, 0, a - 1.5, INK, 0.9);
+  sign(g, p, a, b, dye = RED) {
+    p.dot(0, 0, a, dye); p.ring(0, 0, a - 1, INK, 1.8); p.ring(0, 0, a - 1.5, INK, 0.9);
     p.cut([[-11, 1], [4, 1], [9, -1], [12, -7]], INK, 5.5, 3); for (const x of [-a + 2, a - 2]) { p.cut([[x, -8], [x, 8]], BLUE, 3.4, 2); }
   },
 };
 
 // what: a kind, or 'me:<car id>', or 'rival:<car id>'. boil 0..2.
+// dye: a pod's colour, or your paint job.
 export function sprite(what, dye, boil, wrecked = false) {
   const key = `${what}|${dye}|${boil}|${wrecked}`;
   let c = cache.get(key);
@@ -123,7 +130,7 @@ export function sprite(what, dye, boil, wrecked = false) {
   c.ww = K.w + pad * 2; c.hh = K.h + pad * 2;
   const g = c.getContext('2d'); g.scale(S, S); g.translate(K.w / 2 + pad, K.h / 2 + pad);
   const p = pen(g, boil * 7 + key.length + (dye ? dye.charCodeAt(2) : 0));
-  if (own) MINE[id](g, p, K.w / 2, K.h / 2);
+  if (own) MINE[id](g, p, K.w / 2, K.h / 2, dye || undefined);
   else DRAW[what](g, p, K.w / 2, K.h / 2, dye);
   if (who === 'rival') { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.72; g.fillStyle = ORANGE; g.fillRect(-60, -90, 120, 180); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   if (wrecked) { // scribbled out

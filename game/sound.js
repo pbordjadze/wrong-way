@@ -78,6 +78,10 @@ function event(s, e) {
     case 'bounce': noise(0.5, 'lowpass', 3000, 120, 0.8); tone(300, 90, 0.4, 0.4, 'square'); break;
     case 'die': noise(1, 'lowpass', 5000, 80, 0.9); tone(130, 30, 0.8, 0.8, 'triangle'); for (let i = 0; i < 9; i++) noise(0.03, 'highpass', 1800, 1500, 0.22, 0, t + 0.5 + i * (0.05 + i * 0.012), master); break; // the reel flaps out
     case 'burn': noise(0.7, 'highpass', 600, 7000, 0.4); [0, 1, 2, 3, 4, 5].forEach((n) => tone(note(220, n + 3), note(220, n + 3), 0.3, 0.13, 'sawtooth', 0, t + n * 0.045)); break;
+    case 'update': if (e.phase === 'after') [0, 2, 4].forEach((n, i) => tone(note(392, n), note(392, n), 0.25, 0.1, 'sine', 0, t + i * 0.09)); else if (e.phase) { tone(660, 660, 0.12, 0.1, 'sine'); tone(495, 495, 0.2, 0.1, 'sine', 0, t + 0.13); } break;
+    case 'beat': [0, 2, 4, 5, 7, 9].forEach((n, i) => tone(note(330, n), note(330, n), 0.3, 0.11, 'square', 0, t + i * 0.06)); break;
+    case 'vip': [7, 5, 7].forEach((n, i) => tone(note(330, n), note(330, n), 0.12, 0.08, 'triangle', 0, t + i * 0.1)); break;
+    case 'revive': noise(0.6, 'bandpass', 300, 5000, 0.4); tone(110, 440, 0.5, 0.3, 'sawtooth'); break;
     case 'burnEnd': noise(0.5, 'bandpass', 5000, 300, 0.3); break;
     case 'chainLost': tone(330, 110, 0.35, 0.16, 'triangle'); break;
     case 'wall': tone(196, 196, 0.5, 0.16, 'sawtooth'); tone(185, 185, 0.5, 0.16, 'sawtooth'); break;

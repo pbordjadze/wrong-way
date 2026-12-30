@@ -1,6 +1,6 @@
 // Something that can drive: the bots in test/ and the demo behind the home screen.
-import { T, KINDS, W, ROAD_L, ROAD_R } from './tune.js';
-import { half, clamp } from './sim.js';
+import { T, W, ROAD_L, ROAD_R } from './tune.js';
+import { half, clamp, yields } from './sim.js';
 
 // What happens to someone who goes to x and stays: the first thing that isn't going to break, and when.
 export function hits(s, x, hold) {
@@ -12,7 +12,7 @@ export function hits(s, x, hold) {
     if (t0 > 1.9) continue;
     const at = c.x + c.vx * Math.min(t0, 0.5) * 0.6, reach = w + me.w / 2 - 3;
     if (Math.abs(at - x) < reach) { // it's where you'd sit
-      const breaks = c.state === 'drive' && KINDS[c.kind].yields && t0 - need > hold * (c.wall !== undefined ? 2.4 : 1) * (1 - c.fear) + 0.1;
+      const breaks = c.state === 'drive' && yields(s, c) && t0 - need > hold * (c.wall !== undefined ? 2.4 : c.kind === 'vip' ? 1.9 : 1) * (1 - c.fear) + 0.1;
       if (!breaks) worst = Math.min(worst, t0);
     } else if (dir && t0 < need && (at - me.x) * dir > 0 && (x - at) * dir > 0) { // it's in the way across
       const tc = (Math.abs(at - me.x) - reach) / T.STEER, tc2 = (Math.abs(at - me.x) + reach) / T.STEER;
@@ -27,7 +27,7 @@ export function pick(s, nerve) {
   for (let x = ROAD_L + 16; x <= ROAD_R - 16; x += 9) {
     const d = hits(s, x, nerve ? T.HOLD : 9);
     let v = -Math.abs(x - s.me.x) * 0.12; if (d < 9) v -= 300 / (0.12 + d);
-    if (nerve) for (const c of s.cars) if (c.state === 'drive' && KINDS[c.kind].yields && c.z > 60) {
+    if (nerve) for (const c of s.cars) if (c.state === 'drive' && yields(s, c) && c.z > 60) {
       const t = c.z / (s.v + c.own), o = Math.abs(c.x - x); if (t < 0.45 || t > 1.3 || o > c.w * 0.7) continue;
       const dir = Math.sign(c.x - x) || 1;
       v += 30 + 25 * s.cars.filter((k) => k !== c && Math.abs(k.z - c.z) < 90 && (k.x - c.x) * dir > 0).length;

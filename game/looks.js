@@ -2,9 +2,11 @@
 // game/look-<id>.js, add it here and to FILES in server.js.
 //
 // make(canvas) returns { resize(), frame(s, dt, ui), event(s, e), reset(), title(text), paint(text, z), toWorld(clientX),
-//   portrait(g, carId, w, h), calm (get/set), H, youY }  (look.js is the reference).
+//   portrait(g, carId, w, h, paint), calm (get/set), H, youY }  (look.js is the reference).
 //   s: the run (sim.js). dt: seconds since the last drawing, 0 while frozen. ui: { bare (behind the menu: no numbers, no
 //   flashes), safeTop (px), rival, rivalPay (in a duel) }. portrait draws your car nose up into a w x h box.
+//   s.paint: your car's paint job as a hex colour, or null for its own. s.upd: { phase: 'warn' | 'on' | 'after', t, len } while
+//   the update runs: in 'on', every yielding car but the ones marked c.old (and the wall) is frozen and must look it.
 // theme: CSS variables for the menus. need: charges that unlock it (0: from the start); shop: an id the store sells.
 import { makeLook } from './look.js';
 

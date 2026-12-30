@@ -1,5 +1,5 @@
 // Screens, input and the loop. The rules are in sim.js, the picture in look.js.
-import { T, CARS, PLACES, RELEASE, W } from './tune.js';
+import { T, CARS, PLACES, TWISTS, RELEASE, W } from './tune.js';
 import { newRun, step, metres } from './sim.js';
 import { money } from './look.js';
 import { LOOKS, lookOf } from './looks.js';
@@ -41,9 +41,10 @@ function attract() { // the demo behind the menu
 const hash = (str) => { let a = 2166136261; for (const ch of str) a = Math.imul(a ^ ch.charCodeAt(0), 16777619); return a >>> 0; };
 function play(mode, seed) {
   const place = mode === 'drive' ? from : 0, lesson = mode === 'drive' && save.lesson && place === 0;
-  s = newRun({ mode, place, lesson, car: unlocked(CARS.find((c) => c.id === save.car)) ? save.car : 'hatch', seed: mode === 'daily' ? hash(`wrong-way ${today()}`) : seed ?? Math.floor(Math.random() * 2 ** 31) });
+  const twist = mode === 'daily' ? TWISTS[hash(`twist ${today()}`) % TWISTS.length] : null;
+  s = newRun({ mode, place, lesson, twist: twist?.id, best: mode === 'daily' ? (save.daily.day === today() ? save.daily.best : 0) : save.best, car: unlocked(CARS.find((c) => c.id === save.car)) ? save.car : 'hatch', seed: mode === 'daily' ? hash(`wrong-way ${today()}`) : seed ?? Math.floor(Math.random() * 2 ** 31) });
   bot = null; look.reset(); paused = false; slow = 1; slowT = 0; stop = 0; endT = 0; result = null; acc = 0;
-  if (lesson) look.paint('DRIVE AT THEM', 470); else if (mode !== 'duel') look.title(PLACES[place].name.toUpperCase());
+  if (lesson) look.paint('DRIVE AT THEM', 470); else if (mode !== 'duel') look.title((twist?.name || PLACES[place].name).toUpperCase());
   sound.start(); goFullscreen(); show('play');
 }
 function heard(e) { // the sim's events, on their way to the picture and the speakers
@@ -143,7 +144,7 @@ function duelTick(dt) {
 // ---- screens ----
 function fillHome() {
   const d = save.daily.day === today() ? save.daily.best : 0;
-  $('daily-line').textContent = d ? money(d) : 'same for everyone'; $('garage-line').textContent = CARS.find((c) => c.id === save.car).name.replace('The ', ''); $('sheet-line').textContent = `${count()} of ${CHARGES.length}`;
+  $('daily-line').textContent = d ? money(d) : TWISTS[hash(`twist ${today()}`) % TWISTS.length].name; $('garage-line').textContent = CARS.find((c) => c.id === save.car).name.replace('The ', ''); $('sheet-line').textContent = `${count()} of ${CHARGES.length}`;
   $('best-line').textContent = save.best ? `Your worst: ${money(save.best)}` : ''; $('best-line').style.alignSelf = 'center';
   $('duel').hidden = !ONLINE; $('daily').style.gridColumn = ONLINE ? '' : '1 / -1';
   $('from').hidden = save.place < 1; $('from').innerHTML = ''; $('from').append('Start from ', Object.assign(document.createElement('b'), { textContent: PLACES[from].name }), save.place ? ' (tap to change)' : '');
@@ -203,4 +204,4 @@ setInterval(checkVersion, 60e3);
 // for tests and screenshots: ?stage lets a script hold and step the game
 if (/[?&]stage/.test(location.search)) window.__wwbot = { thumb, step }, window.__ww = { get s() { return s; }, set s(v) { s = v; bot = null; }, get screen() { return screen; }, play, get look() { return look; }, wear, finish, hold(v) { held = v; }, setBot(o) { bot = null; const t = thumb(o); setInterval(() => { if (screen === 'play' && !s.over) t(s); }, 16); }, from(v) { from = v; } };
 
-wear(save.look); apply(); show('home'); requestAnimationFrame(frame);
+wear(/[?&]look=([a-z]+)/.exec(location.search)?.[1] || save.look); apply(); show('home'); requestAnimationFrame(frame);

@@ -1,7 +1,7 @@
 // The rules, with no DOM and no clock: main.js and the bots in test/ call step(s, dt) with a fixed dt.
 // z is distance ahead of you; everything oncoming moves toward z = 0. The road is laid from its own seeded
 // generator, so the same seed gives everyone the same formations however they drive.
-import { T, KINDS, PAY, PLACES, FORMS, CARS, ROAD_L, ROAD_R, LANES, LANE, laneX, W, PX_PER_M } from './tune.js';
+import { T, KINDS, PAY, PLACES, TWISTS, FORMS, CARS, ROAD_L, ROAD_R, LANES, LANE, laneX, W, PX_PER_M } from './tune.js';
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * clamp(k, 0, 1);
@@ -15,8 +15,8 @@ export function seeded(seed) {
   };
 }
 
-// mode: 'drive' (five places, then on for ever), 'daily' (the same road for everyone that day), 'duel' (75 seconds).
-export function newRun({ mode = 'drive', seed = 1, car = 'hatch', place = 0, lesson = false } = {}) {
+// mode: 'drive' (five places, then home), 'forever' (no home, once you've been), 'daily' (the same road for everyone that day), 'duel' (75 seconds).
+export function newRun({ mode = 'drive', seed = 1, car = 'hatch', place = 0, lesson = false, best = 0, twist = null, paint = null } = {}) {
   const k = CARS.find((c) => c.id === car) || CARS[0];
   const s = {
     mode, seed, car: k, rng: seeded(seed), phys: seeded(seed ^ 0x5bd1e995), t: 0, dist: 0, startPlace: place,
@@ -26,8 +26,10 @@ export function newRun({ mode = 'drive', seed = 1, car = 'hatch', place = 0, les
     lead: 1, chain: 0, chainT: 0, bestChain: 0, burn: 0, burnAt: T.BURN_AT, burns: 0,
     pay: 0, wrecks: 0, flinches: 0, shaves: 0, bestPile: 0, piles: new Map(), pileN: 0, byKind: {}, longest: 0, closest: 9, boomN: 0, wallsDown: 0,
     lesson: lesson ? 0 : null, finished: false, over: false, cause: null, overT: 0, stall: 0, home: null, crashes: 0, placesDone: 0,
+    best, beat: false, paint, revived: 0, upd: null, updAt: T.UPDATE.first, vipIn: T.VIP_EVERY[0], rowN: 0, updates: 0, twist: TWISTS.find((w) => w.id === twist) || null,
   };
   if (mode === 'duel') { s.place = 1; s.gapPx = 520; }
+  if (s.twist?.updates) s.updAt *= s.twist.updates;
   s.dist0 = PLACES.slice(0, place).reduce((a, p) => a + p.m, 0); // a later place starts at its own speed
   return s;
 }
@@ -48,17 +50,21 @@ function add(s, kind, x, z, extra = {}) {
 }
 const LETTER = { p: 'pod', j: 'jumpy', L: 'lorry', T: 'tanker', e: 'enforcer', c: 'cop' };
 function layRows(s, rows, flip, z0, rowGap, extra) {
-  let z = z0;
+  let z = z0; const sw = extra ? null : s.twist?.swap, vip = !extra && --s.vipIn <= 0 && s.lesson === null;
   for (let r = rows.length - 1; r >= 0; r--) {
     const row = flip ? [...rows[r]].reverse().join('') : rows[r];
-    let tall = 60;
+    let tall = 60; const id = ++s.rowN;
     for (let i = 0; i < LANES; i++) {
-      const k = LETTER[row[i]];
+      let ch = row[i]; if (sw && ch === sw[0] && s.rng() < sw[1 + 1]) ch = sw[1];
+      let k = LETTER[ch];
       if (!k) continue;
+      if (vip && s.vipIn <= 0 && k === 'pod' && s.rng() < 0.5) { k = 'vip'; s.vipIn = Math.round((T.VIP_EVERY[0] + s.rng() * (T.VIP_EVERY[1] - T.VIP_EVERY[0])) * (s.twist?.vip || 1)); emit(s, 'vip'); }
       tall = Math.max(tall, KINDS[k].h);
       const jig = k === 'cop' ? 0 : (s.rng() - 0.5) * 22;
-      add(s, k, laneX(i), z + KINDS[k].h / 2 + jig, extra);
+      add(s, k, laneX(i), z + KINDS[k].h / 2 + jig, { row: id, ...extra });
     }
+    const able = s.cars.filter((c) => c.row === id && KINDS[c.kind].yields); // the one that never gets the update
+    if (able.length) able[Math.floor(s.rng() * able.length)].old = true;
     z += tall + rowGap;
   }
   return z - rowGap - z0;
@@ -79,7 +85,7 @@ function layRoad(s) {
   if (m < 170) hi = lo; // each place starts with what you already know
   if (s.mode === 'duel') { lo = 0; hi = 1 + Math.floor((s.t / T.DUEL_S) * 4); }
   if (s.loop) { lo = 3; hi = 5; }
-  const tier = s.rng() < 0.2 + 0.4 * k ? hi : lo + Math.floor(s.rng() * (hi - lo + 1));
+  const tier = s.rng() < 0.15 + 0.35 * k ? hi : lo + Math.floor(s.rng() * (hi - lo + 1));
   const pool = FORMS.map((f, i) => [f, i]).filter(([f, i]) => f.tier === tier && !s.last.includes(i));
   const [f, i] = pool[Math.floor(s.rng() * pool.length)];
   s.last = [i, ...s.last].slice(0, 5);
@@ -124,12 +130,13 @@ export function step(s, dt) {
     me.x += clamp(want - me.x, -T.STEER * dt, T.STEER * dt);
     me.vx = (me.x - px) / dt;
     me.inv = Math.max(0, me.inv - dt); s.stall = Math.max(0, s.stall - dt);
-    const goal = (lerp(T.BASE[0], T.BASE[1], hard(s) / T.RAMP_M) + s.loop * 14 + Math.min(T.CHAIN_V_MAX, s.chain * T.CHAIN_V)) * (s.car.speed || 1) * (s.stall > 0 ? 0.35 : 1) * (s.burn > 0 ? 1.12 : 1);
+    const goal = ((lerp(T.BASE[0], T.BASE[1], hard(s) / T.RAMP_M) + s.loop * 14) * (s.twist?.speed || 1) + Math.min(T.CHAIN_V_MAX, s.chain * T.CHAIN_V)) * (s.car.speed || 1) * (s.stall > 0 ? 0.35 : 1) * (s.burn > 0 ? 1.12 : 1);
     s.v += (goal - s.v) * Math.min(1, dt * (goal > s.v ? 1.6 : 2.6));
+    update(s, dt);
     // the chain, the burn, the police
     if (s.burn > 0) { s.burn -= dt; s.chainT = Math.max(s.chainT, 0.9); if (s.burn <= 0) { s.burn = 0; me.inv = 0.5; emit(s, 'burnEnd'); } }
     if (s.chain > 0) { s.chainT -= dt; if (s.chainT <= 0) { if (s.chain >= 5) emit(s, 'chainLost', { n: s.chain }); s.chain = 0; s.burnAt = T.BURN_AT + s.burns * T.BURN_STEP; } }
-    if (s.mode !== 'duel' && s.leg === 'road' && s.burn <= 0 && s.t > T.COPS_FROM_S && !(s.lesson !== null && s.lesson < 4)) {
+    if (s.mode !== 'duel' && s.leg === 'road' && s.burn <= 0 && s.upd?.phase !== 'on' && s.t > T.COPS_FROM_S && !(s.lesson !== null && s.lesson < 4)) {
       const was = s.lead;
       s.lead -= dt * lerp(T.DRAIN[0], T.DRAIN[1], hard(s) / T.DRAIN_M);
       if (was > 0.38 && s.lead <= 0.38) emit(s, 'cops');
@@ -157,6 +164,21 @@ export function step(s, dt) {
   s.cars = s.cars.filter((c) => c.z > -330 && c.z < 2200);
 }
 
+// Would it break if you pointed at it? (Not lorries, nor anyone installing an update.)
+export const yields = (s, c) => s.burn > 0 || (KINDS[c.kind].yields && !(s.upd?.phase === 'on' && !c.old && c.wall === undefined));
+function update(s, dt) {
+  const U = T.UPDATE, u = s.upd;
+  if (!u) {
+    if (s.t < s.updAt || s.leg !== 'road' || s.burn > 0 || s.mode === 'duel' || (s.place === 0 && s.mode === 'drive' && !s.loop) || (s.lesson !== null)) return;
+    s.upd = { phase: 'warn', t: U.warn, len: U.warn }; emit(s, 'update', { phase: 'warn' }); return;
+  }
+  u.t -= dt;
+  if (u.t > 0) return;
+  const next = { warn: 'on', on: 'after', after: null }[u.phase];
+  if (next) { s.upd = { phase: next, t: U[next], len: U[next] }; if (next === 'after') s.updates++; } else { s.upd = null; s.updAt = s.t + (U.every[0] + s.phys() * (U.every[1] - U.every[0])) * (s.twist?.updates || 1); }
+  emit(s, 'update', { phase: next });
+}
+
 function drive(s, c, dt) {
   c.age += dt; c.looseT += dt;
   const me = s.me, K = KINDS[c.kind], rel = Math.max(60, s.v + c.own), ttc = (c.z - (c.h + me.h) / 2) / rel;
@@ -169,19 +191,20 @@ function drive(s, c, dt) {
       if (gap < 46) own = Math.min(own, Math.max(0, o.own));
     }
     c.own += (own - c.own) * Math.min(1, dt * 5);
-    const live = !me.dead && !s.over, burning = s.burn > 0;
-    if (live && (K.yields || burning) && c.z > 0) {
+    const live = !me.dead && !s.over, burning = s.burn > 0, after = s.upd?.phase === 'after';
+    if (s.upd?.phase === 'on' && !c.old && K.yields && c.wall === undefined) { c.own *= Math.exp(-dt * 6); c.fear = 0; }
+    else if (live && (K.yields || burning) && c.z > 0) {
       const wall = c.wall !== undefined;
       const aimed = Math.abs(c.x - me.x) < ((c.w + me.w) / 2) * T.AIM;
       const see = T.SEE * (c.kind === 'jumpy' ? 1.3 : wall ? 1.25 : 1) * (burning ? 1.4 : 1);
       if (aimed && ttc < see) {
-        const hold = T.HOLD * (s.car.hold || 1) * (wall ? 2.4 : c.kind === 'jumpy' ? 0.6 : 1) * (burning ? 0.5 : 1);
+        const hold = T.HOLD * (s.car.hold || 1) * (wall ? 2.4 : c.kind === 'jumpy' ? 0.6 : c.kind === 'vip' ? 1.9 : 1) * (burning || after ? 0.5 : 1);
         c.fear += dt / hold;
         if (c.fear >= 1) bail(s, c, ttc);
       } else c.fear = Math.max(0, c.fear - dt * 2.2);
     }
     if (c.kind === 'enforcer' && live && c.z > 0 && !burning) { // homes in, then can't correct in the last moment
-      if (ttc > 0.42 && c.z < 620) { const want = clamp(me.x - c.x, -1, 1); c.vx += (want * 135 - c.vx) * Math.min(1, dt * 6); } else c.vx *= Math.exp(-dt * 5);
+      if (ttc > 0.42 && c.z < 620) { const want = clamp(me.x - c.x, -1, 1); c.vx += (want * 112 - c.vx) * Math.min(1, dt * 6); } else c.vx *= Math.exp(-dt * 5);
     }
   } else { // bail and wreck both slide
     const grip = c.state === 'bail' ? (c.kind === 'jumpy' ? 1.1 : 2.4) : 2.6;
@@ -214,6 +237,7 @@ function earn(s, amount, c, what) {
   if (s.booked || (s.over && !s.me.dead)) return; // the bill is closed
   const got = Math.round((amount * mult(s) * (s.car.pay || 1)) / 50) * 50;
   s.pay += got;
+  if (s.best > 0 && !s.beat && s.pay > s.best) { s.beat = true; emit(s, 'beat'); }
   emit(s, 'pay', { x: c.x, z: c.z, got, what });
 }
 
@@ -240,7 +264,7 @@ function bail(s, c, ttc) {
     return;
   }
   c.state = 'bail'; c.looseT = 0; c.dir = dir;
-  const wide = c.kind === 'jumpy' ? 1.35 : 1;
+  const wide = c.kind === 'jumpy' || s.upd?.phase === 'after' ? 1.35 : 1;
   // it has to clear your line however late it broke
   const need = ((c.w + me.w) / 2 + 8 - Math.abs(off)) / Math.max(0.1, ttc);
   c.vx = dir * Math.max(T.BAIL_V * wide * (0.8 + 0.4 * late), need * 1.25);
@@ -364,6 +388,13 @@ function crash(s, c, side) {
   c.passed = true;
   die(s, c.kind);
   s.lastPile = c.pile; me.vx = -side * 190; wreck(s, c, c);
+}
+// Back on the road where you stopped, with room to breathe. main.js decides when it's on offer.
+export function revive(s) {
+  const me = s.me;
+  s.over = false; me.dead = false; s.cause = null; s.overT = 0; me.spin = 0; me.vx = 0; me.inv = 0.8; s.burn = 3; me.tx = me.x; s.lead = 1; s.chain = 0; s.v = 240; s.revived++;
+  s.cars = s.cars.filter((c) => c.z > 420 || c.wall !== undefined && c.z > 260); if (s.upd) s.upd = null;
+  emit(s, 'revive');
 }
 function die(s, cause) {
   const me = s.me;
