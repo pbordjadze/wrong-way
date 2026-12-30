@@ -1,11 +1,11 @@
 // Drives the real page from the one-file build in headless Chromium: takes pictures of every screen and place, and
-// fails on any page error or a frame rate that sags. node tools/build.mjs && node test/shots.mjs [dir] [name,name]
+// fails on any page error or a frame rate that sags. node tools/build.mjs && node test/shots.mjs [dir] [name,name] [look]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const DIR = resolve(process.argv[2] || 'shots'), ONLY = process.argv[3]?.split(','); mkdirSync(DIR, { recursive: true });
-const URL_ = `file://${resolve('dist/index.html')}?stage`, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const DIR = resolve(process.argv[2] || 'shots'), ONLY = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : null; mkdirSync(DIR, { recursive: true });
+const URL_ = `file://${resolve('dist/index.html')}?stage${process.argv[4] ? `&look=${process.argv[4]}` : ''}`, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await chromium.launch(), errors = [];
 async function open(save = {}, view = { width: 390, height: 844 }) {
   const ctx = await browser.newContext({ viewport: view, deviceScaleFactor: 1, hasTouch: true, isMobile: view.width < 600 }), page = await ctx.newPage();

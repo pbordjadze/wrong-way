@@ -80,7 +80,7 @@ export function makeMenus(ctx) {
     const t = mk('section', null, '', list); mk('h3', "Today's warrants", '', t);
     for (const x of warrants(r, day)) { const d = mk('div', null, `warrant${x.done ? ' done' : ''}`, t); mk('b', x.text, '', d); if (x.done) mk('span', 'Served', '', d); else bar(d, x.have / x.need); }
     const g = mk('section', null, '', list); mk('h3', `${a.days} day${a.days === 1 ? '' : 's'} at large`, '', g); mk('p', a.alive === 'today' ? `Safe until tomorrow.${a.next ? ` ${a.next[0] - a.days} more for a new paint.` : ''}` : a.days ? "Drive today's road to keep it going." : "Drive today's road, day after day. Paints at 3, 7, 14 and 30.", '', g);
-    const c = mk('section', null, '', list); mk('h3', `${count()} of ${CHARGES.length} charges`, '', c); mk('p', `Charges unlock cars. ${save.wrecks.toLocaleString('en-US')} cars wrecked so far.`, '', c);
+    const c = mk('section', null, '', list); mk('h3', `${count()} of ${CHARGES.length} charges`, '', c); mk('p', `Charges unlock cars. ${save.wrecks.toLocaleString('en-US')} car${save.wrecks === 1 ? '' : 's'} wrecked so far.`, '', c);
     for (const q of [...CHARGES].sort((x, y) => !!save.charges[y.id] - !!save.charges[x.id])) { const has = save.charges[q.id], d = mk('div', null, `charge${has ? '' : ' no'}`, c); mk('i', has ? '×' : '', '', d); const u = mk('div', null, '', d); mk('b', q.name, '', u); mk('span', q.how, '', u); }
   }
 

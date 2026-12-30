@@ -17,8 +17,9 @@ async function open(save, view = { width: 390, height: 844 }) {
 }
 const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wrongway.v2')));
 // a drive that has gone on for `t` seconds and done `pay`, about to hit something
-const crash = (p, t = 20, pay = 900000) => p.evaluate(([a, b]) => { const s = window.__ww.s; s.t = a; s.pay = b; s.v = 300; s.cars = [{ ...s.cars[0], id: 1, kind: 'lorry', x: s.me.x, z: 130, y: 0, w: 43, h: 132, own: -115, vx: 0, va: 0, rot: 0, state: 'drive', fear: 0 }]; s.gapPx = 1e6; const go = () => { if (!window.__ww.s.over) { window.__ww.s.me.tx = window.__ww.s.cars[0]?.x ?? 215; requestAnimationFrame(go); } }; go(); }, [t, pay]);
+const crash = (p, t = 20, pay = 900000) => p.evaluate(([a, b]) => { const s = window.__ww.s; s.t = a; s.pay = b; s.v = 300; s.cars = [{ ...s.cars[0], id: 1, kind: 'lorry', x: s.me.x, z: 130, y: 0, w: 43, h: 132, own: -115, vx: 0, va: 0, rot: 0, state: 'drive', fear: 0 }]; const go = () => { if (!window.__ww.s.over) { window.__ww.s.me.tx = window.__ww.s.cars[0]?.x ?? 215; requestAnimationFrame(go); } }; go(); }, [t, pay]);
 const drive = async (p) => { await p.waitForFunction(() => window.__ww.screen === 'play' && window.__ww.s.cars.length > 0); };
+const WANTED = { total: 60e6, day: '', got: [0, 0, 0], done: [false, false, false], days: 0, bestDays: 0, lastDay: '', pardoned: '', paints: ['plain'], paint: 'plain' };
 async function first() { // keep driving, then the ticket, then twice
   const p = await open({ runs: 4, best: 1500000, pay: 4000000 }); await p.screenshot({ path: `${DIR}/f-home.png` });
   await p.click('#drive'); await drive(p); await crash(p); await p.waitForSelector('#more:not([hidden])'); await wait(700); await p.screenshot({ path: `${DIR}/f-more.png` });
@@ -30,7 +31,7 @@ async function first() { // keep driving, then the ticket, then twice
   await wait(1000); await p.screenshot({ path: `${DIR}/f-twice.png` }); await p.click('#again'); await p.waitForFunction(() => window.__ww.screen === 'play'); ok(true, 'again drives again');
 }
 async function second() { // letting the clock run out, an ad between drives, closing one early
-  const p = await open({ runs: 7, best: 9e9, rewards: undefined }); await p.click('#drive'); await drive(p); await crash(p); await p.waitForSelector('#more:not([hidden])'); await p.waitForSelector('#end:not([hidden])', { timeout: 9000 }); ok(true, 'no answer in six seconds is a no');
+  const p = await open({ runs: 7, best: 9e9, charges: { wrongway: 1, menacing: 1, runs10: 1, d100: 1 }, rewards: WANTED }); await p.click('#drive'); await drive(p); await crash(p); await p.waitForSelector('#more:not([hidden])'); await p.waitForSelector('#end:not([hidden])', { timeout: 9000 }); ok(true, 'no answer in six seconds is a no');
   await p.click('#again'); await p.waitForSelector('#ask:not([hidden])'); ok(/Test ad/.test(await p.textContent('#ask')), 'an ad between drives, marked as a test'); await p.waitForFunction(() => window.__ww.screen === 'play', null, { timeout: 9000 }); ok((await saved(p)).shop.ads === 1, 'and it is counted');
   await drive(p); await crash(p); await p.waitForSelector('#more:not([hidden])'); await p.click('#more-yes'); await p.click('#ask .btn'); await p.waitForSelector('#end:not([hidden])'); ok(await p.evaluate(() => !window.__ww.s.revived), 'closing the ad early gives nothing');
 }
@@ -46,5 +47,6 @@ async function third() { // the early price, buying, restoring, starting over
   await p.click('#set-wipe'); await p.click('#set-wipe'); await wait(900); const z = await saved(p); ok(z.shop.owned.length === 1 && !z.runs, 'starting over keeps what was bought');
 }
 async function small() { const p = await open({ runs: 4, best: 1000, pay: 4e6 }, { width: 360, height: 640 }); await p.screenshot({ path: `${DIR}/f-small-home.png` }); await p.click('#drive'); await drive(p); await crash(p, 12); await p.waitForSelector('#end:not([hidden])'); await wait(1000); await p.screenshot({ path: `${DIR}/f-small-ticket.png` }); ok(await p.evaluate(() => { const r = document.getElementById('ticket').getBoundingClientRect(), q = document.getElementById('share').getBoundingClientRect(); return r.top >= 0 && q.bottom <= innerHeight; }), 'a full ticket fits a small phone'); }
-await Promise.all([first, second, third, small].map((f) => f().catch((e) => { errors.push(`${f.name}: ${e.message.split('\n')[0]}`); })));
+const only = process.argv[3]?.split(',');
+await Promise.all([first, second, third, small].filter((f) => !only || only.includes(f.name)).map((f) => f().catch((e) => { errors.push(`${f.name}: ${e.message.split('\n')[0]}`); })));
 await browser.close(); console.log(errors.length ? `FAIL\n${errors.join('\n')}` : `ok   ${n} checks`); process.exit(errors.length ? 1 : 0);

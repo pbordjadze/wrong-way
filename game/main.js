@@ -109,7 +109,7 @@ let settled = null, leaving = false, runDone = null;
 function finish() {
   if (result) return;
   if (s.mode === 'drive' && s.lesson !== null && (s.lesson >= 4 || s.flinches >= 6)) save.lesson = false;
-  s.booked = true; result = book(s); settled = settle(save.rewards, s, today()); shop.tried(); keep(); result.close = soClose(s, save); result.says = statement(s); if (s.finished) from = PLACES.length, save.from = from, keep(); // you've been home. now there's a road that never gets there
+  s.booked = true; result = book(s); result.tally = { flinches: s.flinches, wrecks: s.wrecks, bestPile: s.bestPile, bestChain: s.bestChain }; settled = settle(save.rewards, s, today()); shop.tried(); keep(); result.close = soClose(s, save); result.says = statement(s); if (s.finished) from = PLACES.length, save.from = from, keep(); // you've been home. now there's a road that never gets there
   if (s.mode === 'duel' && duel) { duel.room.send({ t: 'end', pay: s.pay }); duel.done = true; }
   if (ONLINE && save.settings.share) logRun({ mode: s.mode, seconds: Math.round(s.t), metres: Math.round(metres(s)), cause: s.cause || '', closeCalls: s.shaves, bestStreak: s.bestChain, crashes: s.crashes, runNo: save.runs, pay: s.pay, flinches: s.flinches, wrecks: s.wrecks, pile: s.bestPile, burns: s.burns, place: s.startPlace + s.placesDone, from: s.startPlace, car: s.car.id });
   ticket(); fillDouble(); show('end'); if (runDone !== null && save.runs >= 2) native?.ads.warm(); runDone = s;
@@ -127,9 +127,9 @@ const BY = { lorry: 'Hit a lorry', tanker: 'Hit a tanker', pod: 'Hit a car', jum
 function ticket() {
   const el = $('ticket'); el.textContent = '';
   const put = (tag, text, cls, to = el) => mk(tag, text, cls, to);
-  const h = put('h3', 'Traffic citation'); put('span', `No. ${String(save.runs).padStart(5, '0')}`, '', h);
+  const h = put('h3', 'Traffic citation'); const stamp = put('div', '', 'stamp', h);
   const dl = put('dl'), line = (a, b) => { put('dt', a, '', dl); put('dd', b, '', dl); };
-  line('Made to flinch', s.flinches); line('Vehicles wrecked', s.wrecks); line('Biggest pileup', s.bestPile); line('Longest chain', s.bestChain);
+  const n = result.tally; line('Made to flinch', n.flinches); line('Vehicles wrecked', n.wrecks); line('Biggest pileup', n.bestPile); line('Longest chain', n.bestChain);
   if (s.closest < 1) line('Closest call', `${s.closest.toFixed(2)} s`);
   if (BY[s.cause]) line(BY[s.cause], s.finished ? '' : PLACES[s.place].name);
   const tot = put('div', money(s.pay), 'total');
@@ -138,14 +138,14 @@ function ticket() {
   else if (result.best) note = s.mode === 'daily' ? "total damages. today's best" : 'total damages. your worst yet';
   else if (bestOf(s.mode) > s.pay) note = `total damages. worst: ${money(bestOf(s.mode))}`;
   put('small', note, '', tot);
-  if (s.mode !== 'duel') { const p = put('p', result.says, 'says'); put('span', 'Courteous, the company that drives everyone', '', p); }
+  if (s.mode !== 'duel') { const p = put('p', result.says, 'says'); put('span', 'Courteous. We drive everyone.', '', p); }
   if (settled) { const to = settled.to, up = to.n > settled.from.n; put('div', `Wanted: ${to.name}`, 'lvl'); const i = bar(el, up ? 0 : settled.from.k); requestAnimationFrame(() => requestAnimationFrame(() => { i.style.width = `${Math.max(1, to.k * 100)}%`; })); }
   if (result.close && !settled?.doubled) put('p', result.close, 'close');
   // what's new: the things you can use first, and never more than fits
   const news = [...result.cars.map((c) => [`New in the garage: ${c.name}`, 'won']), ...(settled?.paints || []).map((p) => [`New paint: ${p.name}`, 'won']), ...(settled?.atLarge ? [[`${settled.atLarge} day${settled.atLarge === 1 ? '' : 's'} at large`, 'won']] : []), ...(settled?.warrants || []).map((w) => [`Warrant served: ${w}`]), ...result.charges.map((c) => [`+ ${c.name}`])];
   if (news.length) { const ul = put('ul', undefined, 'new'); for (const [t, c] of news.slice(0, news.length > 4 ? 3 : 4)) put('li', t, c, ul); if (news.length > 4) put('li', `+ ${news.length - 3} more on your rap sheet`, '', ul); }
   let st = STAMP[s.cause] || 'WRECKED'; if (s.mode === 'duel' && duel) st = s.pay >= (duel.rival.final ?? duel.rival.pay ?? 0) ? 'YOU WIN' : 'YOU LOSE';
-  const b = put('div', st, 'stamp'); b.style.position = 'static'; b.style.cssText += ';width:max-content;margin:12px 0 0 auto';
+  stamp.textContent = st;
 }
 
 // ---- duel: 75 seconds of the same road, most damage wins ----
