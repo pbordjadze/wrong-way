@@ -66,7 +66,6 @@ const FILES = {
   'game/scenes.js': SCENES,
   'game/main.js': MAIN,
   'game/shapes.js': SHAPES,
-  'game/extras.js': EXTRAS,
   'game/look-kit.js': LOOKKIT,
   'game/look-paper.js': LOOKPAPER,
   'game/look-beam.js': LOOKBEAM,
