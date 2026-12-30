@@ -23,7 +23,7 @@ All but the coins are non-consumable, so Restore works and nothing expires. PAKO
 remove ads $2.99, everything $6.99, car packs $1.99. Traffic Rider asks $3.99 to remove ads.
 
 **Looks:** The Grand Tour (a different style in every place) is free and the default, so everyone tastes what's for sale.
-Scratched Film is earned with charges. Cut Paper, Machine Vision and Stained Light are for sale. Give a paid look in
+Scratched Film is earned with charges. Seven are for sale: Cut Paper, Machine Vision, Stained Light, Big Pixels, Ink Wash, Pen Plotter and Wet Oil Paint. Give a paid look in
 `LOOKS` a `shop: 'look.<id>'`; the shop adds its row by itself. Its picture is a real moment on the road, baked by `tools/scenes.mjs`: a look
 sells by its world, and the car alone looks much the same in all of them. Run it again when a look changes. A look must never play better.
 
@@ -60,7 +60,7 @@ After the ticket, on the way to the next drive: first after drive 6, then at mos
 after any other ad, 15 a day. Skipped after a record, a new car or a new paint. Early and regular because AppsFlyer finds
 63% of a hypercasual game's 60-day ad income arrives on the first day. Loosen or tighten in `RULES` once there are real numbers.
 
-Immunity only makes sense with three paid looks on sale, as now: No ads and three looks come to $12.96. With two, buying them separately costs less.
+Immunity only makes sense with three or more paid looks on sale. With the seven there are, buying everything it covers one by one comes to $24.92.
 
 **Offers** (`shop.offer`): one a day at most. The early price on a ticket with anything new on it (a record, car, paint, charge, warrant or level), never straight after an ad; *No ads* straight after the 2nd ad and every
 5th after that. Each closes with one tap.
@@ -102,7 +102,7 @@ const shop = makeShop({ provider, box: box('shop'), looks: LOOKS, today }); shop
 
 | Works in tomorrow's build | Waits on the stores |
 | --- | --- |
-| The whole shop, offers, ads timing and rewards, with a test shop that charges nothing and stand-in ads | Real charges: the app's record and the products above in App Store Connect, with the Paid Apps agreement, bank and tax forms in place |
+| The whole shop, offers, ads timing and rewards, with a test shop that charges nothing and stand-in ads | Real charges: the app's record and the 13 products above in App Store Connect (No ads, immunity twice, seven looks, three coin packs), with the Paid Apps agreement, bank and tax forms in place |
 | Restore, ownership, trying a look | Real ads: an AdMob account, the app live in a store, and an `app-ads.txt` on the website named in the listing |
 
 Before submitting: the listing draft says "No ads. No purchases" and "Data Not Collected". Both stop being true with ads.
