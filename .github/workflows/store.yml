@@ -1,5 +1,6 @@
 # The iPhone app's way to Apple (store/connect/README.md). Runs only when the head commit's message asks:
 # [store-check], [testflight] or [store-fill], or by hand.
+# GitHub reads the secrets when a run is queued: after changing one, start a new run.
 name: Store
 on:
   push:
