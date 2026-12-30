@@ -2,7 +2,9 @@
 // black card on a lit table (The Adventures of Prince Achmed, 1926). Whatever yields is glass: light comes through it,
 // falls on the road ahead of it in its own colour, and it breaks. Whatever doesn't yield is black card, and lets
 // nothing through but a slit.
-import { makeKit, parts, trace, size, ell, box, rr, h, lerp, TAU } from './look-kit.js';
+import { makeKit, parts, size } from './look-kit.js';
+import { trace, ell, box, rr, h, lerp, TAU } from './shapes.js';
+import { wrapOn } from './extras.js';
 import { W, ROAD_L, ROAD_R, LANE, LANES } from './tune.js';
 import { clamp } from './sim.js';
 
@@ -26,8 +28,8 @@ function pane(q, pts, col, lead = 2.4, lit = 0.55) { // one piece of glass: brig
 }
 const card = (q, pts) => { trace(q, pts); q.fillStyle = INK; q.fill(); };
 function bake(q, what, dye, wrecked, K) {
-  const me = what.startsWith('me') || what.startsWith('rival'), list = parts(what), own = dye || (what === 'jumpy' ? '#ffd21f' : me ? BLUE : '#12a08c'), z = size(what), a = z.w / 2, b = z.h / 2;
-  if (me) for (const [m, p] of list.filter(([n]) => n !== 'skin')) { trace(q, p); q.strokeStyle = '#ffffff'; q.lineWidth = 7; q.lineJoin = 'round'; q.stroke(); }
+  const me = what.startsWith('me') || what.startsWith('rival'), list = parts(what, K.wear), own = dye || (what === 'jumpy' ? '#ffd21f' : me ? BLUE : '#12a08c'), z = size(what), a = z.w / 2, b = z.h / 2;
+  if (me) for (const [m, p] of list.filter(([n]) => n !== 'skin' && n !== 'wrap')) { trace(q, p); q.strokeStyle = '#ffffff'; q.lineWidth = 7; q.lineJoin = 'round'; q.stroke(); }
   if (what === 'lorry' || what === 'tanker') { // card: nothing gets through
     const cab = b - (what === 'lorry' ? 34 : 32); for (const [m, p] of list) if (m === 'pale' || m === 'red' || m === 'steel' || m === 'dark') if (!(m === 'pale' && what === 'tanker')) card(q, p);
     if (what === 'lorry') { for (const k of [0.18, 0.36, 0.54, 0.72]) pane(q, box(-a + 6, lerp(-b, cab, k), a * 2 - 12, 4), '#ffe9a8', 0, 0.6); }
@@ -35,7 +37,7 @@ function bake(q, what, dye, wrecked, K) {
     pane(q, [[-a + 6, b - 13], [a - 6, b - 13], [a - 8, b - 20], [-a + 8, b - 20]], '#ffe9a8', 0, 0.4);
   } else if (what === 'enforcer') { for (const [m, p] of list) if (m === 'dark') card(q, p); for (const [m, p] of list) if (m === 'red') pane(q, p, RED, 1.4, 0.35); card(q, box(-7.5, -9.4, 15, 4.8)); }
   else if (what === 'cop') { card(q, rr(-a, -b, a * 2, b * 2, 7, 11)); pane(q, rr(-a + 4, -b + 4, a * 2 - 8, 13, 4, 2), '#ffffff', 0, 0.8); pane(q, rr(-a + 4, b - 18, a * 2 - 8, 14, 2, 8), '#ffffff', 0, 0.8); pane(q, box(-15, -8, 14.5, 13), RED, 0, 0.4); pane(q, box(0.5, -8, 14.5, 13), BLUE, 0, 0.4); }
-  else for (const [m, p] of list) { if (m === 'dark' || m === 'trim') { if (m === 'dark' && what === 'me:hearse' && p === list[4]?.[1]) pane(q, p, '#4a3a78', 2.4, 0.2); else card(q, p); continue; } pane(q, p, m === 'body' ? own : m === 'disc' ? dye || RED : GEL[m] || '#fff4cf', m === 'body' || m === 'disc' ? 2.8 : m === 'gold' && what === 'vip' ? 2.4 : 1.5, m === 'body' ? 0.5 : 0.65); }
+  else for (const [m, p, w] of list) { if (m === 'wrap') { wrapOn(q, w, p, (g, pts, col) => pane(g, pts, col, 1.3, 0.35)); trace(q, p); q.strokeStyle = INK; q.lineWidth = 2.8; q.stroke(); continue; } if (m === 'dark' || m === 'trim') { if (m === 'dark' && what === 'me:hearse' && p === list[4]?.[1]) pane(q, p, '#4a3a78', 2.4, 0.2); else card(q, p); continue; } pane(q, p, m === 'body' ? own : m === 'disc' ? dye || RED : GEL[m] || '#fff4cf', m === 'body' || m === 'disc' ? 2.8 : m === 'gold' && what === 'vip' ? 2.4 : 1.5, m === 'body' ? 0.5 : 0.65); }
   if (wrecked) { // it broke. light comes through the cracks now
     q.save(); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(23,11,28,.26)'; q.fillRect(-60, -90, 120, 180); q.globalCompositeOperation = 'destination-out'; q.lineCap = 'round'; const cx = (h(what.length) - 0.5) * 10, cy = (h(what.length + 3) - 0.5) * 20;
     for (let i = 0; i < 7; i++) { const g1 = (i / 7) * TAU + h(i) * 0.6; q.lineWidth = 3 - (i % 3) * 0.7; q.beginPath(); q.moveTo(cx, cy); q.lineTo(cx + Math.cos(g1) * 18, cy + Math.sin(g1) * 22); q.lineTo(cx + Math.cos(g1 + 0.25) * 90, cy + Math.sin(g1 + 0.25) * 110); q.stroke(); }
@@ -83,6 +85,7 @@ function eyes(g, c, d) { // two holes in the card, and how wide they are is how 
 const petals = (g, R, n, inner, cols, turn, lead) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU + turn, w = Math.PI / n; g.beginPath(); g.moveTo(Math.cos(a - w) * inner, Math.sin(a - w) * inner); g.quadraticCurveTo(Math.cos(a - w) * R, Math.sin(a - w) * R, Math.cos(a) * R * 1.1, Math.sin(a) * R * 1.1); g.quadraticCurveTo(Math.cos(a + w) * R, Math.sin(a + w) * R, Math.cos(a + w) * inner, Math.sin(a + w) * inner); g.closePath(); g.fillStyle = cols[i % cols.length]; g.fill(); g.strokeStyle = INK; g.lineWidth = lead; g.stroke(); } };
 
 const S = {
+  piece: (q, p, col) => pane(q, p, col, 1.1, 0.45), soft: 0.5,
   reels: REELS, words: WORDS, dyes: { jumpy: '#ffd21f' }, bake, tile, skid: 'rgba(23,11,28,.42)', barBack: 'rgba(23,11,28,.85)',
   colours: { ink: INK, pale: '#ffffff', blue: '#5a9bff', red: RED, gold: GOLD, orange: ORANGE, scraps: ['#12a08c', '#f0202e', '#7a2fb0', '#ffc928', '#ff7a1a'] },
   back(K, s) { // a long chain: nothing between you and the lamp

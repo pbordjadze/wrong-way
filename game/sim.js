@@ -16,7 +16,7 @@ export function seeded(seed) {
 }
 
 // mode: 'drive' (five places, then home), 'forever' (no home, once you've been), 'daily' (the same road for everyone that day), 'duel' (75 seconds).
-export function newRun({ mode = 'drive', seed = 1, car = 'hatch', place = 0, lesson = false, best = 0, twist = null, paint = null } = {}) {
+export function newRun({ mode = 'drive', seed = 1, car = 'hatch', place = 0, lesson = false, best = 0, twist = null, paint = null, extras = null } = {}) {
   const k = CARS.find((c) => c.id === car) || CARS[0];
   const s = {
     mode, seed, car: k, rng: seeded(seed), phys: seeded(seed ^ 0x5bd1e995), t: 0, dist: 0, startPlace: place,
@@ -26,7 +26,7 @@ export function newRun({ mode = 'drive', seed = 1, car = 'hatch', place = 0, les
     lead: 1, chain: 0, chainT: 0, bestChain: 0, burn: 0, burnAt: T.BURN_AT, burns: 0,
     pay: 0, wrecks: 0, flinches: 0, shaves: 0, bestPile: 0, piles: new Map(), pileN: 0, byKind: {}, longest: 0, closest: 9, boomN: 0, wallsDown: 0,
     lesson: lesson ? 0 : null, finished: false, over: false, cause: null, overT: 0, stall: 0, home: null, crashes: 0, placesDone: 0,
-    best, beat: false, paint, revived: 0, upd: null, updAt: T.UPDATE.first, vipIn: T.VIP_EVERY[0], rowN: 0, updates: 0, twist: TWISTS.find((w) => w.id === twist) || null,
+    best, beat: false, paint, extras, revived: 0, upd: null, updAt: T.UPDATE.first, vipIn: T.VIP_EVERY[0], rowN: 0, updates: 0, twist: TWISTS.find((w) => w.id === twist) || null,
   };
   if (mode === 'duel') { s.place = 1; s.gapPx = 520; }
   if (s.twist?.updates) s.updAt *= s.twist.updates;

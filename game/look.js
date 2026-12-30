@@ -7,6 +7,8 @@ import { W, ROAD_L, ROAD_R, LANE, LANES, KINDS, T, PLACES, PX_PER_M } from './tu
 import { half, mult, clamp } from './sim.js';
 import { sprite, setScale, INK, BLUE, RED, GOLD, ORANGE } from './cars.js';
 import { write, width } from './letters.js';
+import { trace } from './shapes.js';
+import { makeWear } from './extras.js';
 
 const h = (n) => { const x = Math.sin(n * 127.1 + 11.3) * 43758.5453; return x - Math.floor(x); };
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -29,14 +31,16 @@ export function makeLook(canvas) {
   const g = canvas.getContext('2d', { alpha: false });
   let dpr = 1, sc = 1, vw = 0, vh = 0, ox = 0, H = 860, youY = 640, night = null, grain = [];
   let fx = null, clock = 0, calm = false; // calm: reduce flashing and shaking
-  const reset = () => { fx = { bits: [], rings: [], pays: [], words: [], skids: [], title: null, trauma: 0, flash: 0, neg: 0, pile: null, hud: 0, dying: 0, side: [0, 0] }; };
+  // cosmetics here are dye with a scratched edge
+  const wear = makeWear({ soft: 0.3, piece(q, p, col) { trace(q, p); q.fillStyle = col === '#2b2230' ? '#0b0c12' : col; q.globalAlpha = 0.92; q.fill(); q.globalAlpha = 1; q.strokeStyle = INK; q.lineWidth = 0.9; q.lineJoin = 'round'; q.beginPath(); p.forEach(([x, y], i) => q[i ? 'lineTo' : 'moveTo'](x + (h(i * 3 + p.length) - 0.5) * 1.1, y + (h(i * 5 + p.length) - 0.5) * 1.1)); q.closePath(); q.stroke(); } });
+  const reset = () => { wear.reset(); fx = { bits: [], rings: [], pays: [], words: [], skids: [], title: null, trauma: 0, flash: 0, neg: 0, pile: null, hud: 0, dying: 0, side: [0, 0] }; };
   reset();
 
   function resize() {
     vw = innerWidth; vh = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2.5);
     sc = Math.min(vw / W, vh / 740); H = vh / sc; ox = (vw / sc - W) / 2;
     youY = H - Math.max(188, H * 0.25);
-    canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); setScale(sc * dpr);
+    canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); setScale(sc * dpr); wear.scale(sc * dpr);
     grain = [0, 1, 2].map((k) => { const c = document.createElement('canvas'); c.width = c.height = 220; const q = c.getContext('2d'); for (let i = 0; i < 420; i++) { q.fillStyle = h(i * 3 + k * 997) > 0.4 ? 'rgba(242,239,230,.20)' : 'rgba(0,0,0,.5)'; const r = h(i + k * 31) > 0.97 ? 1.8 : 0.8; q.fillRect(h(i * 7 + k) * 220, h(i * 13 + k) * 220, r, r); } return g.createPattern(c, 'repeat'); });
     night = null;
   }
@@ -51,7 +55,7 @@ export function makeLook(canvas) {
       case 'flinch': burst(e.x, e.z - 20, 7 + e.late * 12, 200 + e.late * 160, INK); if (e.late > 0.5) { fx.rings.push({ x: e.x, z: e.z, r: 30, v: 300, t: 0, life: 0.35, col: INK }); shake(0.12 + e.late * 0.1); } break;
       case 'shave': for (let i = 0; i < 9; i++) bit(e.x, (Math.random() - 0.5) * 40, e.side * -(60 + Math.random() * 120), -200 - Math.random() * 260, i % 3 ? INK : GOLD, 0.3 + Math.random() * 0.2, 1.4); break;
       case 'hit': burst(e.x, e.z, 8, 180 + e.speed * 0.4, [INK, GOLD, INK]); break;
-      case 'wreck': shake(Math.min(0.3, 0.07 + e.n * 0.02)); burst(e.x, e.z, 6, 230, INK); if (e.n >= 3 && e.n >= s.bestPile - 1) fx.pile = { n: e.n, id: e.pile, x: e.x, z: e.z, t: 0 }; break;
+      case 'wreck': shake(Math.min(0.3, 0.07 + e.n * 0.02)); if (!wear.wreck(s, e)) burst(e.x, e.z, 6, 230, INK); if (e.n >= 3 && e.n >= s.bestPile - 1) fx.pile = { n: e.n, id: e.pile, x: e.x, z: e.z, t: 0 }; break;
       case 'scrape': for (let i = 0; i < 12; i++) bit(e.x, e.z + (Math.random() - 0.5) * 50, (e.x < W / 2 ? 1 : -1) * (80 + Math.random() * 180), Math.random() * 300 - 100, GOLD, 0.35, 1.4); break;
       case 'boom': shake(0.7); fx.flash = Math.max(fx.flash, calm ? 0.12 : 0.5); burst(e.x, e.z, 60, 520, [GOLD, ORANGE, INK, RED]); for (const k of [0, 1, 2]) fx.rings.push({ x: e.x, z: e.z, r: 20 + k * 14, v: 560 - k * 130, t: 0, life: 0.5, col: k ? ORANGE : INK }); break;
       case 'strike': shake(0.9); fx.flash = calm ? 0.1 : 0.55; burst(e.x, e.z, 70, 560, [INK, RED, BLUE, INK]); fx.rings.push({ x: e.x, z: e.z, r: 30, v: 760, t: 0, life: 0.6, col: INK }); break;
@@ -180,7 +184,7 @@ export function makeLook(canvas) {
   }
 
   function you(s, boil, x, y) {
-    const me = s.me, id = `me:${s.car.id}`, sp = sprite(id, s.paint || '', boil % 3, me.dead && s.overT > 0.15);
+    const me = s.me, id = `me:${s.car.id}`, sp = sprite(id, s.paint || '', boil % 3, me.dead && s.overT > 0.15, s.extras);
     if (!me.dead) {
       const len = 250 + Math.min(120, s.chain * 7), col = s.burn > 0 ? GOLD : '#bcd6ff';
       const q = g.createLinearGradient(0, y - 20, 0, y - len); q.addColorStop(0, 'rgba(120,170,255,.24)'); q.addColorStop(1, 'rgba(120,170,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(x - 10, y - 24); g.lineTo(x + 10, y - 24); g.lineTo(x + 30, y - len); g.lineTo(x - 30, y - len); g.fill();
@@ -190,7 +194,7 @@ export function makeLook(canvas) {
       g.lineWidth = 2; for (let i = 0; i < n; i++) { g.strokeStyle = s.burn > 0 ? GOLD : i % 3 ? BLUE : INK; g.beginPath(); const k = (i / (n - 1) - 0.5) * 1.5; cut(x + k * me.w * 0.55, y + me.h / 2, x + k * me.w * 0.75 - me.vx * 0.02, y + me.h / 2 + L * (0.4 + h(i + boil) * 0.6), i + boil, 2); g.stroke(); }
       if (me.inv > 0 && s.burn <= 0) { g.strokeStyle = BLUE; g.lineWidth = 2; g.globalAlpha = 0.8; g.beginPath(); g.arc(x, y, 42 + h(boil) * 4, 0, 6.3); g.stroke(); g.globalAlpha = 1; }
     }
-    g.save(); g.translate(x, y); g.rotate(me.dead ? me.spin : clamp(me.vx / 1050, -1, 1) * 0.3); g.drawImage(sp, -sp.ww / 2, -sp.hh / 2, sp.ww, sp.hh); g.restore();
+    g.save(); g.translate(x, y); g.rotate(me.dead ? me.spin : clamp(me.vx / 1050, -1, 1) * 0.3); g.drawImage(sp, -sp.ww / 2, -sp.hh / 2, sp.ww, sp.hh); g.restore(); wear.top(g, s, me.dead ? 0 : clamp(me.vx / 1050, -1, 1) * 0.3, x, y);
   }
 
   function particles(dt, moved) {
@@ -244,10 +248,11 @@ export function makeLook(canvas) {
     road(reel, s.dist, boil, s.v); verge(P.id, reel, s.dist, boil); words(dt, moved, boil, reel);
     fx.skids = fx.skids.filter((k) => k.d - s.dist > -260); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 3; g.beginPath(); for (const k of fx.skids) { const y = youY - (k.d - s.dist); g.moveTo(k.x - 11, y); g.lineTo(k.x0 - 11, y + k.dy); g.moveTo(k.x + 11, y); g.lineTo(k.x0 + 11, y + k.dy); } g.stroke();
     if (dark) { const q = g.createLinearGradient(0, 0, 0, youY); q.addColorStop(0, 'rgba(0,6,4,.8)'); q.addColorStop(0.55, 'rgba(0,6,4,.45)'); q.addColorStop(1, 'rgba(0,6,4,0)'); g.fillStyle = q; g.fillRect(-ox, 0, vw / sc, youY); }
+    wear.under(g, s, dt, moved, youY, calm);
     for (const big of [false, true]) for (const c of s.cars) if (c.state === 'wreck' && KINDS[c.kind].mass > 3 === big) car(s, c, boil, reel, dark);
     for (const c of s.cars) if (c.state !== 'wreck') car(s, c, boil, reel, dark);
     if (ui.rival) { const r = ui.rival, y = youY - clamp(r.z || 0, -90, 260), sp = sprite(`rival:${r.car || 'hatch'}`, '', boil % 3); g.globalAlpha = 0.6; g.drawImage(sp, r.x - sp.ww / 2, y - sp.hh / 2, sp.ww, sp.hh); beams(r.x, y - 26, -1, 14, 120, ORANGE, 0.35, boil, 9, 6); g.globalAlpha = 1; }
-    you(s, boil, s.me.x, youY);
+    you(s, boil, s.me.x, youY); wear.over(g, s, dt, youY);
     particles(dt, moved); if (ui.bare) { fx.pays.length = 0; fx.pile = null; fx.flash = 0; } else pays(s, dt, moved, boil);
     // the police: light climbing both edges, then their bonnets
     const near = s.mode === 'duel' || s.me.dead && s.cause !== 'busted' ? 0 : clamp((0.55 - s.lead) / 0.55, 0, 1);
@@ -291,7 +296,7 @@ export function makeLook(canvas) {
     if (!H0.hit) beams(H0.me.x, y - 30, -1, 17, 170, INK, 0.45, boil, 4, 8);
     g.save(); g.translate(H0.me.x, y); g.rotate(Math.PI + (H0.hit ? H0.t * 2 * Math.exp(-H0.t) : 0)); g.drawImage(sp, -sp.ww / 2, -sp.hh / 2, sp.ww, sp.hh); g.restore();
     // and him
-    const him = H0.him, hy = youY - him.z, me = sprite(`me:${s.car.id}`, s.paint || '', boil % 3);
+    const him = H0.him, hy = youY - him.z, me = sprite(`me:${s.car.id}`, s.paint || '', boil % 3, false, s.extras);
     if (H0.phase === 'drive' || H0.hit) { const q = g.createRadialGradient(him.x, hy, 8, him.x, hy, 120); q.addColorStop(0, 'rgba(61,139,255,.5)'); q.addColorStop(1, 'rgba(61,139,255,0)'); g.fillStyle = q; g.fillRect(him.x - 120, hy - 120, 240, 240); beams(him.x, hy + 28, 1, 16, 260, '#bcd6ff', 0.7, boil, 6, 11); g.save(); g.translate(him.x, hy); g.rotate(Math.PI); g.drawImage(me, -me.ww / 2, -me.hh / 2, me.ww, me.hh); g.restore(); }
     particles(dt, H0.v * dt);
     if (H0.phase === 'end') { // the porch light, or the dark
@@ -301,6 +306,6 @@ export function makeLook(canvas) {
   }
 
   // your car, nose up, for the garage
-  function portrait(q, id, w, h, paint) { const sp = sprite(`me:${id}`, paint || '', 0), k = Math.min(w / sp.ww, h / sp.hh); q.drawImage(sp, (w - sp.ww * k) / 2, (h - sp.hh * k) / 2, sp.ww * k, sp.hh * k); }
+  function portrait(q, id, w, h, paint, on) { const sp = sprite(`me:${id}`, paint || '', 0, false, on), k = Math.min(w / sp.ww, h / sp.hh) * (wear.wide(on) ? 0.62 : 1); q.drawImage(sp, (w - sp.ww * k) / 2, (h - sp.hh * k) / 2, sp.ww * k, sp.hh * k); if (on) { q.save(); q.translate(w / 2, h / 2); q.scale(k, k); wear.show(q, on, k); q.restore(); } }
   return { portrait, resize, frame, event, reset, title, paint, toWorld, set calm(v) { calm = v; }, get calm() { return calm; }, get H() { return H; }, get youY() { return youY; } };
 }

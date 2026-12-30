@@ -2,7 +2,9 @@
 // scan lines pushed about by a voltage, and the vector monitor of Asteroids (1979), whose beam draws like a pen.
 // The road is one long scan. Everything on it is a lump in the signal with a guess drawn round it, and the guesses
 // about you are not going well.
-import { makeKit, parts, trace, size, ell, box, h, lerp, TAU } from './look-kit.js';
+import { makeKit, parts, size } from './look-kit.js';
+import { trace, ell, box, h, lerp, TAU } from './shapes.js';
+import { wrapOn } from './extras.js';
 import { W, ROAD_L, ROAD_R, LANE, LANES } from './tune.js';
 import { clamp } from './sim.js';
 
@@ -25,9 +27,10 @@ function glow(q, pts, col, k, w = 1.5, open = false) { // the beam: a halo, then
 }
 function bake(q, what, dye, wrecked, K, k) {
   const me = what.startsWith('me') || what.startsWith('rival'), big = what === 'lorry' || what === 'tanker', own = dye || FLAT[what] || (me ? BLUE : '#54f0b4'), z = size(what);
-  const list = parts(what), jit = (p, i) => (wrecked ? p.map(([x, y], j) => [x + (h(i * 13 + j * 3.1) - 0.5) * 7, y + (h(i * 7 + j * 5.3) - 0.5) * 7]) : p);
+  const list = parts(what, K.wear), jit = (p, i) => (wrecked ? p.map(([x, y], j) => [x + (h(i * 13 + j * 3.1) - 0.5) * 7, y + (h(i * 7 + j * 5.3) - 0.5) * 7]) : p);
   q.save();
-  for (const [i, [m, raw]] of list.entries()) {
+  for (const [i, [m, raw, w]] of list.entries()) {
+    if (m === 'wrap') { if (!wrecked) wrapOn(q, w, raw, (g, p, c) => { trace(g, p); g.fillStyle = c === '#2b2230' ? '#07133a' : c; g.globalAlpha = 0.8; g.fill(); g.globalAlpha = 1; }); continue; }
     const p = jit(raw, i); if (m === 'trim' && !me && !big) continue;
     if (wrecked) q.globalAlpha = 0.72;
     if (me) { trace(q, p); q.fillStyle = m === 'body' ? own : m === 'disc' ? dye || RED : { pale: '#ffffff', skin: '#ffd2a8', gold: GOLD, red: RED, pink: '#ffb5cf', blue: BLUE }[m] || '#07133a'; q.fill(); if (m === 'body' || (m === 'dark' && z.h > 40 && i > 3)) glow(q, p, m === 'body' ? own : BLUE, k, 1.6); continue; }
@@ -85,6 +88,7 @@ function brackets(g, a, b, n, col, w) { g.beginPath(); for (const [x, y] of [[-1
 function label(K, t, x, y, col, free = false) { const { g } = K; g.font = LABEL; const w = g.measureText(t).width + 8, xx = free ? x - w / 2 : clamp(x - w / 2, 4 - K.ox, W + K.ox - w - 4); g.fillStyle = col; g.fillRect(xx, y - 15, w, 17); g.fillStyle = '#05060d'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(t, xx + 4, y - 2.6); }
 
 const S = {
+  piece: (q, p, col, k) => { const c = col === '#2b2230' ? '#8fa3b0' : col; trace(q, p); q.fillStyle = '#05070e'; q.fill(); q.globalAlpha = 0.45; q.fillStyle = c; q.fill(); q.globalAlpha = 1; glow(q, p, c, k, 1.1); }, soft: 0.34,
   reels: REELS, words: WORDS, dyes: { jumpy: FLAT.jumpy }, bake, ground, skid: 'rgba(210,235,255,.3)', barBack: 'rgba(8,12,24,.86)',
   colours: { ink: '#dffcf0', pale: '#ffffff', blue: '#5b9dff', red: RED, gold: GOLD, orange: ORANGE, scraps: ['#ffffff', '#7dffd2', '#ff7ad9', '#6fdcff'] },
   car(K, s, c, d) {
