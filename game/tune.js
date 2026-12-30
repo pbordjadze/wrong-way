@@ -26,8 +26,8 @@ export const T = {
   BURN_AT: 18, BURN_S: 5, BURN_STEP: 14, // links that turn the film negative; each time in a run needs more
 
   // The police. `lead` is how far ahead of them you are, 1 to 0; at 0 you're busted.
-  DRAIN: [1 / 9, 1 / 5], DRAIN_M: 5000,
-  GAIN: { flinch: 0.26, shave: 0.08, wreck: 0.04 },
+  DRAIN: [1 / 5, 1 / 2.6], DRAIN_M: 5000,
+  GAIN: { flinch: 0.18, shave: 0.04, wreck: 0.015 },
   COPS_FROM_S: 5,
 
   // The update: every car on the road stops to install one. While it runs they can't break, all but one in each row that
