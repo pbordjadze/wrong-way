@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Share } from '@capacitor/share';
 import { App } from '@capacitor/app';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import { NativePurchases, PURCHASE_TYPE } from '@capgo/native-purchases';
 import { AdMob, RewardAdPluginEvents as R, InterstitialAdPluginEvents as I } from '@capacitor-community/admob';
 import IDS from './ids.json';
@@ -56,7 +57,16 @@ function shown(kind) { // resolves when the ad has gone: true if it was seen (or
 for (const [e, f] of [[R.Showed, 'open'], [R.Rewarded, 'earn'], [R.Dismissed, 'gone'], [R.FailedToShow, 'fail'], [I.Showed, 'open'], [I.Dismissed, 'gone'], [I.FailedToShow, 'fail']]) AdMob.addListener(e, () => showing?.[f]());
 const ads = { warm, ready: (kind) => have[kind] && !showing, rewarded: () => shown('rewarded'), interstitial: () => shown('interstitial'), hasPrivacyForm: () => privacy, privacyForm: () => AdMob.showPrivacyOptionsForm() };
 
+// ---- one reminder a day, for the next week, laid again each time the game opens. Nothing is sent from anywhere ----
+const notes = {
+  async allow() { return (await LocalNotifications.requestPermissions()).display === 'granted'; },
+  async lay(list) { // [{ at: Date, text }]; an empty list takes them all back
+    const was = (await LocalNotifications.getPending()).notifications; if (was.length) await LocalNotifications.cancel({ notifications: was.map(({ id }) => ({ id })) });
+    if (list.length) await LocalNotifications.schedule({ notifications: list.map((n, i) => ({ id: i + 1, title: 'Wrong Way', body: n.text, schedule: { at: n.at }, isExactNotification: false })) });
+  },
+};
+
 // ---- knocks, sharing, and Android's back button ----
 const knock = { light: () => Haptics.impact({ style: ImpactStyle.Light }), medium: () => Haptics.impact({ style: ImpactStyle.Medium }), heavy: () => Haptics.impact({ style: ImpactStyle.Heavy }), success: () => Haptics.notification({ type: NotificationType.Success }), error: () => Haptics.notification({ type: NotificationType.Error }) };
 App.addListener('backButton', () => { const e = new CustomEvent('wwback', { cancelable: true }); if (dispatchEvent(e)) App.minimizeApp(); });
-globalThis.wwNative = { platform, buzz: (k) => { knock[k]?.().catch(() => {}); }, share: (o) => Share.share(o).catch((e) => { if (!/cancel/i.test(String(e?.message))) throw e; }), shop, ads };
+globalThis.wwNative = { platform, buzz: (k) => { knock[k]?.().catch(() => {}); }, share: (o) => Share.share(o).catch((e) => { if (!/cancel/i.test(String(e?.message))) throw e; }), shop, ads, notes };

@@ -113,7 +113,9 @@ export function makeMenus(ctx) {
     });
     if (yes) await buy(p.id);
   }
-  return { garage, sheet, store, offer };
+  // asked once, after a second day on today's road: by then there's something to remind them of
+  const nudge = () => panel((b, done) => { mk('h2', 'Two days at large', '', b); mk('p', "Want one reminder a day, so you don't lose it? You can turn it off in Settings.", '', b); mk('button', 'Remind me', 'go', b, { onclick: press(() => done(true)) }); mk('button', 'No thanks', 'btn', b, { onclick: press(() => done(false)) }); });
+  return { garage, sheet, store, offer, nudge };
 }
 export function bar(to, k, cls = '') { const b = mk('div', null, `bar ${cls}`, to), i = mk('i', null, '', b); i.style.width = `${Math.round(Math.max(0.01, Math.min(1, k)) * 100)}%`; return i; }
 const PAINT_LEVEL = Object.fromEntries(WANTED.filter((l) => l.paint).map((l) => [l.paint, l.n]));
