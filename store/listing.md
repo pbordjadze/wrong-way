@@ -31,7 +31,7 @@ Point your car at somebody and hold your nerve. They'll blink first. They'll swe
 - Five roads, each ending in a wall of police cars with no gap in it.
 - A new road every day, the same for everyone.
 - Dare a friend: send them your road and your damage.
-- Five art styles, and a garage of paints, toppers and trails.
+- Nine art styles, and a garage of paints, toppers and trails.
 - 30 charges for your rap sheet, and six cars to earn with them. Yes, one's an ice cream van.
 
 Free, with ads. One purchase turns them off for good. Works without a signal. There is an end to the road, if you can get there.

@@ -18,7 +18,7 @@ const $ = (id) => document.getElementById(id), DT = 1 / 120;
 const canvas = $('game'); let look;
 // a look owns everything drawn, so changing it is making another and handing it the run in progress
 function wear(id) {
-  const L = lookOf(id), root = document.documentElement.style; look = L.make(canvas); look.id = L.id; look.resize(); look.calm = save.settings.calm; look.quality = smooth.quality;
+  const L = lookOf(id), root = document.documentElement.style; look?.release?.(); look = L.make(canvas); look.id = L.id; look.resize(); look.calm = save.settings.calm; look.quality = smooth.quality;
   for (const k of new Set(LOOKS.flatMap((l) => Object.keys(l.theme)))) L.theme[k] ? root.setProperty(k, L.theme[k]) : root.removeProperty(k);
 }
 // a phone that needed fewer dots keeps them for the day, then gets another try one step up
@@ -49,15 +49,19 @@ function attract() { // the demo behind the menu
 const bestOf = (mode) => mode === 'daily' ? (save.daily.day === today() ? save.daily.best : 0) : mode === 'forever' ? save.forever : save.best;
 const hash = (str) => { let a = 2166136261; for (const ch of str) a = Math.imul(a ^ ch.charCodeAt(0), 16777619); return a >>> 0; };
 const twistOf = (day) => TWISTS[hash(`twist ${day}`) % TWISTS.length];
+const carNow = () => (unlocked(CARS.find((c) => c.id === save.car)) ? save.car : 'hatch');
+// Your own car and everything on it is drawn once behind the menus, so nothing is drawn for the first time mid-drive
+let own = null, ownAt = 0, warm = 0; const WARM_S = 1.2;
+const dressed = () => { if (!own || ++ownAt % 20 === 0) own = newRun({ car: carNow(), paint: paintNow(), extras: extrasNow() }); return own; };
 let dare = null; // someone else's drive, from a link: { mode, place, seed, day, pay, code }
 function play(mode, seed) {
   if (dare) { mode = dare.mode === 'daily' && dare.day !== today() ? 'drive' : dare.mode; seed = dare.day ? hash(`wrong-way ${dare.day}`) : dare.seed; }
   else if (mode === 'drive' && from === PLACES.length) mode = 'forever'; // no home at the end of it
   const place = dare ? dare.place : mode === 'drive' ? from : 0, lesson = !dare && mode === 'drive' && save.lesson && place === 0;
   const twist = dare?.day ? twistOf(dare.day) : mode === 'daily' ? twistOf(today()) : null;
-  s = newRun({ mode, place, lesson, twist: twist?.id, best: dare ? dare.pay : bestOf(mode), paint: paintNow(), extras: extrasNow(), car: unlocked(CARS.find((c) => c.id === save.car)) ? save.car : 'hatch', seed: mode === 'daily' ? hash(`wrong-way ${today()}`) : seed ?? Math.floor(Math.random() * 2 ** 31) });
+  s = newRun({ mode, place, lesson, twist: twist?.id, best: dare ? dare.pay : bestOf(mode), paint: paintNow(), extras: extrasNow(), car: carNow(), seed: mode === 'daily' ? hash(`wrong-way ${today()}`) : seed ?? Math.floor(Math.random() * 2 ** 31) });
   s.dare = dare; s.day = dare?.day || (mode === 'daily' ? today() : '');
-  bot = null; look.reset(); paused = false; slow = 1; slowT = 0; stop = 0; endT = 0; result = null; acc = 0;
+  bot = null; warm = look.prepare && s.mode !== 'duel' && !look.prepared ? WARM_S : 0; look.reset(); paused = false; slow = 1; slowT = 0; stop = 0; endT = 0; result = null; acc = 0;
   if (lesson || dare && save.lesson) look.paint('DRIVE AT THEM', 470); else if (mode !== 'duel') look.title((twist?.name || (mode === 'forever' ? 'No way home' : PLACES[place].name)).toUpperCase());
   sound.start(); goFullscreen(); show('play');
 }
@@ -87,10 +91,12 @@ function frame(now) {
   requestAnimationFrame(frame); if (held) return;
   const gap = now - last, real = even(Math.min(0.05, gap / 1000 || 0), DT); last = now; smooth.frame(gap, screen === 'play' && !paused && !s?.over);
   if (fps && ++fpsN % 30 === 0) fps.textContent = smooth.read();
+  if (screen !== 'play' && look.prepare) look.prepare(dressed(), COVERED.has(screen) ? 6 : 4);
   if (COVERED.has(screen)) return; // the road is behind a full page: let the phone rest
   let dt = 0;
   if (s && !paused) {
-    if (count3 > 0) { const was = Math.ceil(count3); count3 -= real; if (count3 > 0 && Math.ceil(count3) !== was) look.title(String(Math.ceil(count3))); if (count3 <= 0) look.title('GO'); }
+    if (warm > 0) { warm -= real; if (!look.prepare(s, 12)) warm = 0; } // straight into a drive before it's all drawn: a moment at the start line instead of hitches later
+    else if (count3 > 0) { const was = Math.ceil(count3); count3 -= real; if (count3 > 0 && Math.ceil(count3) !== was) look.title(String(Math.ceil(count3))); if (count3 <= 0) look.title('GO'); }
     else if (stop > 0) stop -= real;
     else {
       if (slowT > 0) { slowT -= real; if (slowT <= 0) slow = 1; }
