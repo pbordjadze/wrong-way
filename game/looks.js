@@ -9,8 +9,10 @@
 //   the update runs: in 'on', every yielding car but the ones marked c.old (and the wall) is frozen and must look it.
 // theme: CSS variables for the menus. need: charges that unlock it (0: from the start); shop: an id the store sells.
 import { makeLook } from './look.js';
+import { makePaper, paperTheme } from './look-paper.js';
 
 export const LOOKS = [
-  { id: 'film', name: 'Scratched film', line: 'Needle on black leader, and dye.', need: 0, make: makeLook, theme: {} },
+  { id: 'film', name: 'Scratched Film', line: 'Needle on black leader, and dye.', need: 0, make: makeLook, theme: {} },
+  { id: 'paper', name: 'Cut Paper', line: 'Scissors, bright paper and very worried little cars.', shop: 'look.paper', make: makePaper, theme: paperTheme },
 ];
 export const lookOf = (id) => LOOKS.find((l) => l.id === id) || LOOKS[0];

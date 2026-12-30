@@ -1,8 +1,9 @@
 // What this phone remembers. localStorage only.
 import { CARS } from './tune.js';
 import { CHARGES } from './charges.js';
+import { LOOKS } from './looks.js';
 const KEY = 'wrongway.v2';
-const FRESH = { runs: 0, best: 0, bestChain: 0, bestPile: 0, wrecks: 0, pay: 0, place: 0, from: 0, finished: 0, forever: 0, charges: {}, car: 'hatch', look: 'film', lesson: true, wall: true, daily: { day: '', best: 0, runs: 0 },
+const FRESH = { runs: 0, best: 0, bestChain: 0, bestPile: 0, wrecks: 0, pay: 0, place: 0, from: 0, finished: 0, forever: 0, charges: {}, car: 'hatch', look: LOOKS[0].id, lesson: true, wall: true, daily: { day: '', best: 0, runs: 0 },
   duels: { won: 0, lost: 0 }, settings: { sound: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, share: true, buzz: true } };
 function load() {
   try { const p = JSON.parse(localStorage.getItem(KEY)) || {}; return { ...FRESH, ...p, daily: { ...FRESH.daily, ...p.daily }, duels: { ...FRESH.duels, ...p.duels }, settings: { ...FRESH.settings, ...p.settings }, charges: { ...p.charges } }; }
@@ -10,7 +11,7 @@ function load() {
 }
 export const save = load();
 export function keep() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} }
-export function wipe() { try { localStorage.removeItem(KEY); } catch {} }
+export function wipe() { const { shop, testShop } = save; try { localStorage.setItem(KEY, JSON.stringify({ shop, testShop })); } catch {} } // what was bought stays bought
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const count = () => CHARGES.filter((c) => save.charges[c.id]).length;
 export const unlocked = (car) => count() >= car.need;
