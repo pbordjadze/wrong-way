@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const AT = { paper: 0, film: 1, beam: 2, glass: 3 }, W = 560, H = 280; // which place shows each look off; 2 to 1
+const AT = { paper: 0, film: 1, beam: 2, glass: 3, pixel: 1, wash: 4, plot: 3, oil: 0 }, TOUR = ['paper', 'film', 'beam', 'glass'], W = 560, H = 280; // which place shows each look off; 2 to 1
 const browser = await chromium.launch(), p = await (await browser.newContext({ viewport: { width: 430, height: 844 }, deviceScaleFactor: 2 })).newPage(), out = {};
 for (const [id, place] of Object.entries(AT)) {
   await p.goto(`file://${resolve('dist/index.html')}?stage&look=${id}`); await p.waitForFunction(() => window.__ww);
@@ -24,14 +24,14 @@ for (const [id, place] of Object.entries(AT)) {
   }, [place, W, H]); console.log(id, JSON.stringify(out[id].best)); 
 }
 // The Grand Tour, and everything at once: a slice of each
-const webp = await p.evaluate(async ([out, W, H]) => {
+const webp = await p.evaluate(async ([out, W, H, TOUR]) => {
   const im = {}; for (const k in out) { im[k] = new Image(); im[k].src = out[k].url; await im[k].decode(); }
   const c = document.createElement('canvas'), q = c.getContext('2d'), r = {}; c.width = W; c.height = H; const say = () => c.toDataURL('image/webp', 0.72);
   for (const k in im) { q.drawImage(im[k], 0, 0); r[k] = say(); }
-  const all = Object.keys(im), w = W / all.length, lean = 18;
+  const all = TOUR, w = W / all.length, lean = 18;
   all.forEach((k, i) => { const x = i * w; q.save(); q.beginPath(); q.moveTo(i ? x + lean : 0, 0); q.lineTo(W, 0); q.lineTo(W, H); q.lineTo(i ? x - lean : 0, H); q.clip(); q.drawImage(im[k], Math.max(x + w + lean - W, Math.min(x - (i ? lean : 0), x + w / 2 - out[k].mid)), 0); // its busiest part, wherever that was
     q.restore(); }); r.tour = say(); return r;
-}, [out, W, H]);
+}, [out, W, H, TOUR]);
 writeFileSync('game/scenes.js', `// Made by tools/scenes.mjs. A small picture of each look at work.\nexport const SCENES = {\n${Object.entries(webp).map(([k, v]) => `  ${k}: '${v}',`).join('\n')}\n};\n`);
 if (process.argv[2]) { await p.setContent(`<body style="margin:0;background:#444;display:grid;gap:10px">${Object.values(webp).map((v) => `<img src="${v}" width=430>`).join('')}`); await p.screenshot({ path: process.argv[2], fullPage: true }); }
 console.log(`game/scenes.js: ${Math.round(Object.values(webp).join('').length / 1024)} KB`); await browser.close();
