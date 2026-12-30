@@ -14,4 +14,4 @@ for t0, t1, vol in p['cues']: # [from, to, volume]: the game's level over a stre
     b[int(t0 * SR):int(t1 * SR)] *= vol
 m = g * b[:, None] + v; f = int(.012 * SR); m[:f] *= np.linspace(0, 1, f)[:, None]; m[-f * 6:] *= np.linspace(1, 0, f * 6)[:, None]
 sf.write(f'{d}/raw.wav', m, SR, subtype='FLOAT')
-subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f'{d}/raw.wav', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=9', '-ar', str(SR), f'{d}/mix.wav'], check=True)
+subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f'{d}/raw.wav', '-af', 'loudnorm=I=-14:TP=-2:LRA=9', '-ar', str(SR), f'{d}/mix.wav'], check=True)

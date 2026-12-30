@@ -73,6 +73,12 @@ LAB tag naming its branch, its own duel rooms and its own run log (KV `paulbordj
 - **Previews' password** is the preview base config's secret `WW_PASSWORD` (`npx wrangler preview base-config secret
   put WW_PASSWORD`). It reaches new previews only; change an existing one with `npx wrangler preview secret put`.
 
+## The ads
+
+`ads/` films the launch videos from the real game: `node ads/record.mjs all` (into `dist/ads/`), one frame at a time from
+seeded runs, with the game's own sound. After a change to the rules run `node ads/takes.mjs` first, which finds the runs
+worth filming again. What each ad says is in `ads/spots.mjs`; captions and the order to post in are in `ads/POSTS.md`.
+
 ## Testing
 
 ```bash
