@@ -17,7 +17,7 @@ const press = (f) => () => { sound.start(); sound.click(); f(); };
 
 // ---- the panel: one question at a time, over whatever is on screen ----
 let closing = null;
-function panel(fill) {
+export function panel(fill) {
   closing?.(false);
   return new Promise((ok) => { const el = $('ask'), box = $('ask-box'); box.textContent = ''; el.hidden = false; let end = () => {}; closing = (v) => { closing = null; end(); el.hidden = true; ok(v); }; end = fill(box, (v) => closing?.(v)) || end; });
 }

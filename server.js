@@ -39,6 +39,8 @@ import LOOKPIXEL from './game/look-pixel.js' with { type: 'text' };
 import LOOKTOUR from './game/look-tour.js' with { type: 'text' };
 import PHONE from './game/phone.js' with { type: 'text' };
 import NET from './game/net.js' with { type: 'text' };
+import DARE from './game/dare.js' with { type: 'text' };
+import SMOOTH from './game/smooth.js' with { type: 'text' };
 import MAIN from './game/main.js' with { type: 'text' };
 import FONTS from './game/fonts.css' with { type: 'text' };
 import MANIFEST from './manifest.webmanifest' with { type: 'text' };
@@ -68,6 +70,8 @@ const FILES = {
   'game/extras.js': EXTRAS,
   'game/menus.js': MENUS,
   'game/scenes.js': SCENES,
+  'game/dare.js': DARE,
+  'game/smooth.js': SMOOTH,
   'game/main.js': MAIN,
   'game/shapes.js': SHAPES,
   'game/look-kit.js': LOOKKIT,
@@ -111,6 +115,14 @@ function labOf(url, env) {
   const slug = host.endsWith(PREVIEW_HOST) ? host.slice(0, -PREVIEW_HOST.length) : '';
   return /^idea-[a-z0-9-]+$/.test(slug) ? slug : null;
 }
+// Where the app can be had, once it can: fill these in on the day and the dare page grows its store buttons.
+const STORES = { ios: '', android: '' };
+const darePage = (code, damage, origin) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${damage} of damage. Do worse.</title>
+<meta property="og:title" content="${damage} of damage. Do worse."><meta property="og:description" content="Same road, same cars. You're going the wrong way."><meta property="og:image" content="${origin}${BASE}icons/icon-512.png"><meta name="twitter:card" content="summary">
+<style>body{margin:0;min-height:100dvh;display:grid;place-content:center;gap:14px;padding:24px;box-sizing:border-box;background:#07080c;color:#f2efe6;font:17px/1.45 system-ui,sans-serif;text-align:center}img{width:96px;border-radius:22px;margin:0 auto}h1{font-size:clamp(40px,13vw,64px);line-height:1;margin:14px 0 0;font-weight:900;letter-spacing:-.02em}p{margin:0 0 14px;color:#b9b5aa}a{display:grid;place-items:center;min-height:54px;min-width:260px;border-radius:12px;background:#e8242f;color:#fff;text-decoration:none;font-weight:800}a+a{background:#1b1d25}</style></head>
+<body><img src="${BASE}icons/icon-192.png" alt=""><h1>${damage}</h1><p>of damage on one road.<br>Same road, same cars. Do worse.</p>
+<a id="web" href="${BASE}">Drive it here</a><a href="wrongway://dare/${code}">Open the app</a>${STORES.ios ? `<a href="${STORES.ios}">Get it for iPhone</a>` : ''}${STORES.android ? `<a href="${STORES.android}">Get it for Android</a>` : ''}
+<script>document.getElementById('web').onclick=()=>{try{localStorage.setItem('wrongway.dare',JSON.stringify({code:'${code}',at:Date.now()}))}catch{}}</script></body></html>`;
 const COOKIE = 'ww';
 const LONG = 400 * 24 * 3600; // browsers cap cookies at 400 days; a home-screen app keeps its own, so it signs in once
 
@@ -125,6 +137,10 @@ export async function wrongWay(request, env, url, { notFound }) {
   if (rest === 'privacy' && method === 'GET') { // the stores ask for this address, so it needs no password. The words are the game's own Privacy screen
     const words = /<!--privacy-->([\s\S]*?)<!--\/privacy-->/.exec(INDEX)[1];
     return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wrong Way: privacy</title><style>body{max-width:640px;margin:0 auto;padding:32px 20px;background:#07080c;color:#f2efe6;font:17px/1.5 system-ui,sans-serif}h3{margin:28px 0 4px}p{margin:0;color:#d5d1c6}</style><h1>Wrong Way: privacy</h1>${words}</html>`, { headers: HTML });
+  }
+  if (rest.startsWith('dare/') && (method === 'GET' || method === 'HEAD')) { // a dare's link (game/dare.js), open to whoever it was sent to
+    const code = rest.slice(5).toLowerCase(), m = /^(?:t\d{8}|(?:d[0-4]|f)-[0-9a-z]{1,7})-([0-9a-z]{1,8})$/.exec(code); if (!m) return notFound(env, url);
+    return new Response(method === 'HEAD' ? null : darePage(code, `$${parseInt(m[1], 36).toLocaleString('en-US')}`, url.origin), { headers: { ...HTML, 'cache-control': 'public, max-age=300' } });
   }
   if (Object.hasOwn(OPEN, rest) && (method === 'GET' || method === 'HEAD')) {
     const [body, type] = OPEN[rest];

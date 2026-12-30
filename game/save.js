@@ -21,10 +21,10 @@ export function book(s) {
   const before = CARS.filter(unlocked).length, had = save.best;
   save.runs++; save.wrecks += s.wrecks; save.pay += s.pay;
   save.bestChain = Math.max(save.bestChain, s.bestChain); save.bestPile = Math.max(save.bestPile, s.bestPile);
-  save.place = Math.max(save.place, Math.min(4, s.startPlace + s.placesDone));
+  if (s.startPlace <= save.place) save.place = Math.max(save.place, Math.min(4, s.startPlace + s.placesDone)); // a dare can start further than you've been, which doesn't count
   if (s.finished) save.finished++;
   let best = false;
-  if (s.mode === 'drive') { best = s.pay > had && had > 0; save.best = Math.max(had, s.pay); }
+  if (s.mode === 'drive' && !s.day) { best = s.pay > had && had > 0; save.best = Math.max(had, s.pay); }
   if (s.mode === 'forever') { best = s.pay > save.forever && save.forever > 0; save.forever = Math.max(save.forever, s.pay); }
   if (s.mode === 'daily') { const d = today(); if (save.daily.day !== d) save.daily = { day: d, best: 0, runs: 0 }; save.daily.runs++; best = s.pay > save.daily.best && save.daily.best > 0; save.daily.best = Math.max(save.daily.best, s.pay); }
   const charges = CHARGES.filter((c) => !save.charges[c.id] && c.test(s, save));
