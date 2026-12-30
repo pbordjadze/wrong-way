@@ -28,8 +28,16 @@ const WORDS = {
 };
 
 export function makeLook(canvas) {
-  const g = canvas.getContext('2d', { alpha: false });
+  const screen = canvas.getContext('2d', { alpha: false }); let g = screen; // g is wherever the needle is: the screen, or a small canvas being kept
   let quality = 1, glows = new Map(); // glow: a soft light painted once and kept
+  const kept = new Map(), px = () => sc * dpr / quality;
+  // draw once, keep, reuse: w by hh with 0,0 at (ax, ay) inside it
+  const keep = (key, w, hh, ax, ay, k, draw, max = 150) => {
+    let c = kept.get(key); if (c) { kept.delete(key); kept.set(key, c); return c; }
+    c = kept.size >= max ? kept.get(kept.keys().next().value) : document.createElement('canvas'); if (kept.size >= max) kept.delete(kept.keys().next().value);
+    c.width = Math.ceil(w * k); c.height = Math.ceil(hh * k); c.w = c.width / k; c.hh = c.height / k; c.ax = ax; c.ay = ay;
+    g = c.getContext('2d'); g.setTransform(k, 0, 0, k, ax * k, ay * k); g.lineCap = 'round'; g.lineJoin = 'round'; draw(); g = screen; kept.set(key, c); return c;
+  };
   const glow = (col, x, y, r, a) => { const key = `${col}|${a}`; let c = glows.get(key); if (!c) { c = document.createElement('canvas'); c.width = c.height = 96; const q = c.getContext('2d'), k = q.createRadialGradient(48, 48, 5, 48, 48, 48); k.addColorStop(0, `rgba(${col},${a})`); k.addColorStop(1, `rgba(${col},0)`); q.fillStyle = k; q.fillRect(0, 0, 96, 96); glows.set(key, c); } g.drawImage(c, x - r, y - r, r * 2, r * 2); };
   let dpr = 1, sc = 1, vw = 0, vh = 0, ox = 0, H = 860, youY = 640, night = null, grain = [];
   let fx = null, clock = 0, calm = false; // calm: reduce flashing and shaking
@@ -42,7 +50,7 @@ export function makeLook(canvas) {
     vw = innerWidth; vh = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2.5) * quality;
     sc = Math.min(vw / W, vh / 740); H = vh / sc; ox = (vw / sc - W) / 2;
     youY = H - Math.max(188, H * 0.25);
-    canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); setScale(sc * dpr / quality); wear.scale(sc * dpr / quality);
+    canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); setScale(sc * dpr / quality); wear.scale(sc * dpr / quality); kept.clear(); lands.clear(); todo = null;
     grain = [0, 1, 2].map((k) => { const c = document.createElement('canvas'); c.width = c.height = 220; const q = c.getContext('2d'); for (let i = 0; i < 420; i++) { q.fillStyle = h(i * 3 + k * 997) > 0.4 ? 'rgba(242,239,230,.20)' : 'rgba(0,0,0,.5)'; const r = h(i + k * 31) > 0.97 ? 1.8 : 0.8; q.fillRect(h(i * 7 + k) * 220, h(i * 13 + k) * 220, r, r); } return g.createPattern(c, 'repeat'); });
     night = null;
   }
@@ -84,37 +92,50 @@ export function makeLook(canvas) {
   const title = (text) => { fx.title = { text, t: 0 }; };
 
   // ---- strokes ----
+  // the road and what stands beside it, scratched three times over and kept; the three take turns, so it still boils
+  const LEN = 864, lands = new Map();
+  function land(id, reel, dist, boil) {
+    const b = boil % 3, key = `${id}|${b}`, k = Math.min(px(), 2), w = vw / sc + 44; let c = lands.get(key);
+    if (!c) {
+      if (lands.size >= 6) lands.delete(lands.keys().next().value);
+      c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.round(LEN * k); g = c.getContext('2d', { alpha: false }); g.setTransform(k, 0, 0, k, (ox + 22) * k, 0); road(reel); verge(id === 'home' ? 'suburbs' : id, b); g = screen; lands.set(key, c);
+    }
+    const o = Math.round((youY + dist % LEN) * sc * dpr) / (sc * dpr); for (let y = o - LEN * Math.ceil((o + 22) / LEN); y < H + 22; y += LEN) g.drawImage(c, -ox - 22, y, w, LEN + 0.6);
+  }
+  let todo = null, wait = 0;
+  function ready(id) { if (id) for (const b of [0, 1, 2]) if (!lands.has(`${id}|${b}`)) { land(id, REEL[id], 0, b); return true; } return false; }
+  function warm(s) { // cars cut ahead of time, one a frame, so none is cut in the middle of a drive
+    const id = PLACES[s.place].id; if (!todo || todo.id !== id) { todo = []; todo.id = id; for (const dead of [false, true]) for (const b of [0, 1, 2]) { for (const d of REEL[id].dyes) todo.push(['pod', d, b, dead]); todo.push(['jumpy', '#e9d7a0', b, dead]); for (const q of ['enforcer', 'vip', 'cop']) todo.push([q, '', b, dead]); if (!dead) todo.push(['lorry', '', b, false], ['tanker', '', b, false]); } }
+    const n = todo.shift(); if (n) sprite(...n);
+  }
   function cut(x1, y1, x2, y2, seed, amp = 1) { g.moveTo(x1 + (h(seed) - 0.5) * 2 * amp, y1); g.lineTo(x2 + (h(seed + 0.7) - 0.5) * 2 * amp, y2); }
 
-  function road(reel, dist, boil, v, wide) {
-    g.fillStyle = reel.bg; g.fillRect(-ox - 20, -20, vw / sc + 40, H + 40);
-    g.fillStyle = reel.road; g.fillRect(ROAD_L, -20, ROAD_R - ROAD_L, H + 40);
+  function road(reel) {
+    g.fillStyle = reel.bg; g.fillRect(-ox - 22, 0, vw / sc + 44, LEN); g.fillStyle = reel.road; g.fillRect(ROAD_L, 0, ROAD_R - ROAD_L, LEN);
     // dye soaked in from the edges
-    for (const [a, b] of [[ROAD_L - 30, ROAD_L + 90], [ROAD_R + 30, ROAD_R - 90]]) { const q = g.createLinearGradient(a, 0, b, 0); q.addColorStop(0, reel.glow); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(Math.min(a, b), -20, 120, H + 40); }
-    // lane dashes stretch into streaks as you speed up
-    const gap = 96, len = 26 + v * 0.05, o = (dist % gap);
-    g.strokeStyle = INK; g.lineCap = 'round'; g.lineWidth = 1.2; g.globalAlpha = 0.34; g.beginPath();
-    for (let i = 1; i < LANES; i++) for (let y = -gap + o - (i % 2 ? 0 : 0); y < H + gap; y += gap) { const n = Math.floor((dist - y) / gap) * 7 + i; cut(ROAD_L + i * LANE, y, ROAD_L + i * LANE, y + len, n + boil * 0.31, 1.3); }
-    g.stroke();
-    // edges
-    g.globalAlpha = 1; g.strokeStyle = reel.edge; g.lineWidth = 2.6; g.beginPath();
-    for (const x of [ROAD_L, ROAD_R]) for (let y = -40; y < H + 40; y += 80) cut(x, y, x, y + 84, y * 0.13 + x + boil, 1.2);
-    g.stroke(); g.strokeStyle = INK; g.lineWidth = 0.9; g.globalAlpha = 0.7; g.beginPath();
-    for (const x of [ROAD_L - 4, ROAD_R + 4]) for (let y = -40; y < H + 40; y += 55) cut(x, y, x, y + 58, y * 0.19 + x + boil * 2, 1.4);
+    for (const [a, b] of [[ROAD_L - 30, ROAD_L + 90], [ROAD_R + 30, ROAD_R - 90]]) { const q = g.createLinearGradient(a, 0, b, 0); q.addColorStop(0, reel.glow); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(Math.min(a, b), 0, 120, LEN); }
+    g.lineCap = 'round'; const n = h(g.canvas.width + lands.size * 7.3) * 40;
+    g.strokeStyle = reel.edge; g.lineWidth = 2.6; g.beginPath(); for (const x of [ROAD_L, ROAD_R]) for (let y = 0; y < LEN; y += 72) cut(x, y, x, y + 74, y * 0.13 + x + n, 1.2);
+    g.stroke(); g.strokeStyle = INK; g.lineWidth = 0.9; g.globalAlpha = 0.7; g.beginPath(); for (const x of [ROAD_L - 4, ROAD_R + 4]) for (let y = 0; y < LEN; y += 54) cut(x, y, x, y + 57, y * 0.19 + x + n * 2, 1.4);
+    g.stroke(); g.globalAlpha = 1;
+  }
+  function dashes(dist, boil, v) { // they stretch into streaks as you speed up
+    const gap = 96, len = 26 + v * 0.05, o = dist % gap; g.strokeStyle = INK; g.lineCap = 'round'; g.lineWidth = 1.2; g.globalAlpha = 0.34; g.beginPath();
+    for (let i = 1; i < LANES; i++) for (let y = -gap + o; y < H + gap; y += gap) cut(ROAD_L + i * LANE, y, ROAD_L + i * LANE, y + len, Math.floor((dist - y) / gap) * 7 + i + boil * 0.31, 1.3);
     g.stroke(); g.globalAlpha = 1;
   }
 
-  // beside the road: one thing every 74 px a side, the same thing each time you pass that spot
-  function verge(id, reel, dist, boil) {
-    const step = 74, first = Math.floor((dist - 40) / step), spread = Math.max(1, Math.ceil(ox / 70) + 1);
+  // beside the road: one thing every 72 px a side, the same thing each time you pass that spot
+  function verge(id, boil) {
+    const step = 72, around = LEN / step, spread = Math.max(1, Math.ceil(ox / 70) + 1);
     g.lineCap = 'round';
-    for (let k = first - 4; k < first + H / step + 3; k++) {
-      const y = youY - (k * step - dist) - 0; if (y < -90 || y > H + 90) continue;
+    for (let j = -1; j <= around + 1; j++) {
+      const k = (j + around) % around, y = LEN - j * step;
       for (const side of [-1, 1]) for (let c = 0; c < spread; c++) {
         const n = k * 13 + side * 5 + c * 101, r = h(n), x = side < 0 ? ROAD_L - 17 - c * 70 - (c ? r * 30 : 0) : ROAD_R + 17 + c * 70 + (c ? r * 30 : 0), w = n + boil * 0.37;
         g.strokeStyle = INK; g.globalAlpha = c ? 0.3 : 0.55; g.lineWidth = 1.1; g.beginPath();
         if (id === 'expressway') { // guard rail posts, scrub, the odd lamp
-          if (!c) { cut(x + side * -7, y - 5, x + side * -7, y + 5, w); if (k % 5 === 0) lamp(x, y, side, '#cfe0ff', w); } else for (let i = 0; i < 4; i++) cut(x, y, x + (h(n + i) - 0.5) * 26, y - 8 - h(n + i * 2) * 14, w + i, 1.5);
+          if (!c) { cut(x + side * -7, y - 5, x + side * -7, y + 5, w); if (k % 6 === 0) lamp(x, y, side, '#cfe0ff', w); } else for (let i = 0; i < 4; i++) cut(x, y, x + (h(n + i) - 0.5) * 26, y - 8 - h(n + i * 2) * 14, w + i, 1.5);
         } else if (id === 'city') { // lit windows
           if (!c && k % 3 === 0) lamp(x, y, side, '#ffb060', w);
           else { const bw = c ? 26 : 9, bh = 28; g.rect(x - bw + h(w), y - bh + h(w + 1), bw * 2, bh * 2); g.fillStyle = r > 0.45 ? 'rgba(255,170,80,.5)' : 'rgba(255,170,80,.10)'; for (let i = 0; i < (c ? 6 : 2); i++) if (h(n + i * 3) > 0.35) g.fillRect(x - bw + 5 + (i % 3) * 16, y - 18 + Math.floor(i / 3) * 24, c ? 8 : 5, 11); }
@@ -140,16 +161,15 @@ export function makeLook(canvas) {
       w.z -= moved; const y = youY - w.z; if (y < -200 || y > H + 60) continue;
       g.strokeStyle = INK; g.globalAlpha = 0.5;
       const parts = w.text.length > 9 && w.text.includes(' ') ? split(w.text) : [w.text];
-      parts.forEach((p, i) => { const size = Math.min(40, 330 / width(p, 1)); write(g, p, W / 2, y - (parts.length - 1 - i) * 128 - 100, size, { seed: 3 + (boil % 2), sy: 96 / size, line: 0.11, wobble: 0.035 }); });
+      parts.forEach((p, i) => { const size = Math.min(40, 330 / width(p, 1)); const c = keep(`road|${p}|${boil % 2}`, 380, 150, 190, 25, px(), () => { g.strokeStyle = INK; write(g, p, 0, 0, size, { seed: 3 + (boil % 2), sy: 96 / size, line: 0.11, wobble: 0.035 }); }); g.drawImage(c, W / 2 - c.ax, y - (parts.length - 1 - i) * 128 - 100 - c.ay, c.w, c.hh); });
       g.globalAlpha = 1;
     }
   }
   function split(t) { const a = t.split(' '), m = Math.ceil(a.length / 2); return [a.slice(0, m).join(' '), a.slice(m).join(' ')]; }
 
   function beams(x, y, dir, w, len, col, a, boil, seed, n = 7) { // light as a spray of scratches
-    g.strokeStyle = col; g.lineWidth = 0.9; g.globalAlpha = a; g.beginPath();
-    for (let i = 0; i < n; i++) { const k = (i / (n - 1) - 0.5) * 2, l = len * (0.55 + h(seed + i * 3 + boil) * 0.45); cut(x + k * w * 0.42, y, x + k * w * 1.05, y + dir * l, seed + i + boil, 3); }
-    g.stroke(); g.globalAlpha = 1;
+    const v = (boil + seed) % 3, c = keep(`beam|${dir}|${col}|${n}|${v}`, 60, 110, 30, 5, Math.min(px(), 1.6), () => { g.strokeStyle = col; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < n; i++) { const k = (i / (n - 1) - 0.5) * 2, l = 100 * (0.55 + h(v * 7 + i * 3) * 0.45); cut(k * 8.4, dir > 0 ? 0 : 100, k * 21, dir > 0 ? l : 100 - l, v * 5 + i, 3); } g.stroke(); });
+    g.globalAlpha = a; g.drawImage(c, x - 30 * w / 20, dir > 0 ? y - 5 * len / 100 : y - len * 1.05, c.w * w / 20, c.hh * len / 100); g.globalAlpha = 1;
   }
 
   function car(s, c, boil, reel, dark) {
@@ -189,7 +209,7 @@ export function makeLook(canvas) {
     const me = s.me, id = `me:${s.car.id}`, sp = sprite(id, s.paint || '', boil % 3, me.dead && s.overT > 0.15, s.extras);
     if (!me.dead) {
       const len = 250 + Math.min(120, s.chain * 7), col = s.burn > 0 ? GOLD : '#bcd6ff';
-      const q = g.createLinearGradient(0, y - 20, 0, y - len); q.addColorStop(0, 'rgba(120,170,255,.24)'); q.addColorStop(1, 'rgba(120,170,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(x - 10, y - 24); g.lineTo(x + 10, y - 24); g.lineTo(x + 30, y - len); g.lineTo(x - 30, y - len); g.fill();
+      const lc = keep('light', 64, 300, 32, 0, 1, () => { const q = g.createLinearGradient(0, 300, 0, 0); q.addColorStop(0, 'rgba(120,170,255,.24)'); q.addColorStop(1, 'rgba(120,170,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(-10, 300); g.lineTo(10, 300); g.lineTo(30, 0); g.lineTo(-30, 0); g.fill(); }); g.drawImage(lc, x - 32, y - len, 64, len - 24);
       beams(x, y - me.h / 2, -1, 15, len * 0.7, col, 0.42, boil, 5, 9);
       // the chain: flames of dye behind you, one more for each few links
       const n = 2 + Math.min(9, s.chain * 0.6), L = 18 + Math.min(80, s.chain * 5) * (0.75 + 0.25 * h(clock * 30));
@@ -215,8 +235,9 @@ export function makeLook(canvas) {
     if (fx.pile) { const p = fx.pile; p.t += dt; p.z -= moved * 0.6; if (p.t > 1.1) fx.pile = null; else if (p.n >= 3) { g.globalAlpha = p.t > 0.8 ? (1.1 - p.t) / 0.3 : 1; const y = clamp(youY - p.z - 44, 130, H * 0.62); const say = `${p.n} CAR PILEUP`; let size = 19 + Math.min(16, p.n * 1.6) + Math.max(0, 0.15 - p.t) * 60; size *= Math.min(1, (W - 36) / width(say, size)); ink(say, W / 2, y, size, p.n >= 6 ? GOLD : INK, boil); g.globalAlpha = 1; } }
   }
   function ink(text, x, y, size, col, boil, align = 0.5) { // dark bed first so it reads over anything
-    g.strokeStyle = 'rgba(0,0,0,.72)'; write(g, text, x, y, size, { align, seed: boil % 3, line: 0.42, passes: 1, wobble: 0.02 });
-    g.strokeStyle = col; write(g, text, x, y, size, { align, seed: boil % 3 + 1, line: 0.13 });
+    const z = Math.max(12, Math.ceil(size / 6) * 6), wd = width(text, z), b = boil % 3, s = size / z, c = keep(`${text}|${z}|${col}|${b}`, wd + z * 1.4, z * 2, z * 0.7, z * 0.5, px(), () => {
+      g.strokeStyle = 'rgba(0,0,0,.72)'; write(g, text, 0, 0, z, { align: 0, seed: b, line: 0.42, passes: 1, wobble: 0.02 }); g.strokeStyle = col; write(g, text, 0, 0, z, { align: 0, seed: b + 1, line: 0.13 }); });
+    g.drawImage(c, x - (align * wd + c.ax) * s, y - c.ay * s, c.w * s, c.hh * s);
   }
 
   function film(boil, dt) {
@@ -247,9 +268,9 @@ export function makeLook(canvas) {
 
   function scene(s, dt, boil, ui) {
     const P = PLACES[s.place], reel = REEL[P.id], moved = s.v * dt, dark = P.id === 'tunnel';
-    road(reel, s.dist, boil, s.v); verge(P.id, reel, s.dist, boil); words(dt, moved, boil, reel);
+    land(P.id, reel, s.dist, boil); dashes(s.dist, boil, s.v); if (!ui.bare) warm(s); else if (++wait > 20) { wait = 0; ready(PLACES[0].id); } words(dt, moved, boil, reel);
     fx.skids = fx.skids.filter((k) => k.d - s.dist > -260); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 3; g.beginPath(); for (const k of fx.skids) { const y = youY - (k.d - s.dist); g.moveTo(k.x - 11, y); g.lineTo(k.x0 - 11, y + k.dy); g.moveTo(k.x + 11, y); g.lineTo(k.x0 + 11, y + k.dy); } g.stroke();
-    if (dark) { const q = g.createLinearGradient(0, 0, 0, youY); q.addColorStop(0, 'rgba(0,6,4,.8)'); q.addColorStop(0.55, 'rgba(0,6,4,.45)'); q.addColorStop(1, 'rgba(0,6,4,0)'); g.fillStyle = q; g.fillRect(-ox, 0, vw / sc, youY); }
+    if (dark) { const c = keep('dark', 4, 200, 0, 0, 1, () => { const q = g.createLinearGradient(0, 0, 0, 200); q.addColorStop(0, 'rgba(0,6,4,.8)'); q.addColorStop(0.55, 'rgba(0,6,4,.45)'); q.addColorStop(1, 'rgba(0,6,4,0)'); g.fillStyle = q; g.fillRect(0, 0, 4, 200); }); g.drawImage(c, 1, 0, 2, 200, -ox, 0, vw / sc, youY); }
     wear.under(g, s, dt, moved, youY, calm);
     for (const big of [false, true]) for (const c of s.cars) if (c.state === 'wreck' && KINDS[c.kind].mass > 3 === big) car(s, c, boil, reel, dark);
     for (const c of s.cars) if (c.state !== 'wreck') car(s, c, boil, reel, dark);
@@ -260,7 +281,7 @@ export function makeLook(canvas) {
     const near = s.mode === 'duel' || s.me.dead && s.cause !== 'busted' ? 0 : clamp((0.55 - s.lead) / 0.55, 0, 1);
     if (near > 0) {
       const beat = calm ? 0.5 : Math.floor(clock * (3 + near * 4)) % 2;
-      for (const side of [0, 1]) { const col = side === beat || calm ? (side ? '61,139,255' : '232,36,47') : null; if (!col) continue; const x = side ? W + ox : -ox, top = H * (1 - near * 1.05), q = g.createLinearGradient(x, 0, x + (side ? -1 : 1) * (60 + 70 * near), 0); q.addColorStop(0, `rgba(${col},${0.35 + near * 0.5})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; for (let k = 0; k < 8; k++) { g.globalAlpha = (k + 1) / 8; const y0 = lerp(top, H, k / 14), y1 = k === 7 ? H + 20 : lerp(top, H, (k + 1) / 14); g.fillRect(side ? x - 140 : x, y0, 140, y1 - y0); } g.globalAlpha = 1; }
+      for (const side of [0, 1]) { const col = side === beat || calm ? (side ? '61,139,255' : '232,36,47') : null; if (!col) continue; const x = side ? W + ox : -ox, top = H * (1 - near * 1.05), wide = 60 + 70 * near, q = keep(`edge|${side}`, 64, 4, 0, 0, 1, () => { const l = g.createLinearGradient(side ? 64 : 0, 0, side ? 0 : 64, 0); l.addColorStop(0, `rgba(${side ? '61,139,255' : '232,36,47'},1)`); l.addColorStop(1, `rgba(${side ? '61,139,255' : '232,36,47'},0)`); g.fillStyle = l; g.fillRect(0, 0, 64, 4); }); for (let k = 0; k < 8; k++) { g.globalAlpha = (k + 1) / 8 * (0.35 + near * 0.5); const y0 = lerp(top, H, k / 14), y1 = k === 7 ? H + 20 : lerp(top, H, (k + 1) / 14); g.drawImage(q, 0, 1, 64, 2, side ? x - wide : x, y0, wide, y1 - y0); } g.globalAlpha = 1; }
       for (const [i, x] of [ROAD_L + 34, ROAD_R - 34].entries()) { const y = lerp(H + 90, youY + 44, near) + Math.sin(clock * 5 + i * 2) * 4, sp = sprite('cop', '', boil % 3); g.save(); g.translate(x, y); g.rotate(Math.PI); g.drawImage(sp, -sp.ww / 2, -sp.hh / 2, sp.ww, sp.hh); g.restore(); beams(x, y - 32, -1, 16, 70, i ? BLUE : RED, 0.6, boil, i, 6); }
     }
   }
@@ -286,10 +307,10 @@ export function makeLook(canvas) {
       const k = clamp((H0.t - 0.5) / 2.3, 0, 1), e = k * k * (3 - 2 * k);
       g.fillStyle = REEL.home.bg; g.fillRect(-ox - 60, -60, vw / sc + 120, H + 120);
       g.save(); g.translate(W / 2, spinH); g.rotate(Math.PI * e); const z = 1 - 0.16 * Math.sin(Math.PI * e); g.scale(z, z); g.translate(-W / 2, -spinH);
-      road(e > 0.5 ? reel : REEL.suburbs, H0.d, boil, 150); verge('suburbs', reel, H0.d, boil); you(s, boil, s.me.x, youY); g.restore();
+      land(e > 0.5 ? 'home' : 'suburbs', e > 0.5 ? reel : REEL.suburbs, H0.d, boil); dashes(H0.d, boil, 150); you(s, boil, s.me.x, youY); g.restore();
       return;
     }
-    const d = H0.d; road(reel, d, boil, H0.v); verge('suburbs', reel, d, boil);
+    const d = H0.d; land('home', reel, d, boil); dashes(d, boil, H0.v);
     // paint for people going the right way
     g.strokeStyle = INK; g.globalAlpha = 0.4; for (const at of [900, 2600]) { const y = youY - (at - H0.d); if (y > -150 && y < H + 50) { write(g, 'RIGHT', W / 2, y, 34, { seed: 3 + boil % 2, sy: 2.4 }); write(g, 'WAY', W / 2, y + 100, 34, { seed: 4 + boil % 2, sy: 2.4 }); } } g.globalAlpha = 1;
     const come = H0.phase === 'drive' && H0.him.n === 0 ? clamp(1 - H0.t * 1.4, 0, 1) : 0;
@@ -299,7 +320,7 @@ export function makeLook(canvas) {
     g.save(); g.translate(H0.me.x, y); g.rotate(Math.PI + (H0.hit ? H0.t * 2 * Math.exp(-H0.t) : 0)); g.drawImage(sp, -sp.ww / 2, -sp.hh / 2, sp.ww, sp.hh); g.restore();
     // and him
     const him = H0.him, hy = youY - him.z, me = sprite(`me:${s.car.id}`, s.paint || '', boil % 3, false, s.extras);
-    if (H0.phase === 'drive' || H0.hit) { const q = g.createRadialGradient(him.x, hy, 8, him.x, hy, 120); q.addColorStop(0, 'rgba(61,139,255,.5)'); q.addColorStop(1, 'rgba(61,139,255,0)'); g.fillStyle = q; g.fillRect(him.x - 120, hy - 120, 240, 240); beams(him.x, hy + 28, 1, 16, 260, '#bcd6ff', 0.7, boil, 6, 11); g.save(); g.translate(him.x, hy); g.rotate(Math.PI); g.drawImage(me, -me.ww / 2, -me.hh / 2, me.ww, me.hh); g.restore(); }
+    if (H0.phase === 'drive' || H0.hit) { glow('61,139,255', him.x, hy, 120, 0.5); beams(him.x, hy + 28, 1, 16, 260, '#bcd6ff', 0.7, boil, 6, 11); g.save(); g.translate(him.x, hy); g.rotate(Math.PI); g.drawImage(me, -me.ww / 2, -me.hh / 2, me.ww, me.hh); g.restore(); }
     particles(dt, H0.v * dt);
     if (H0.phase === 'end') { // the porch light, or the dark
       const k = clamp((H0.t - 0.8) / 1.6, 0, 1); g.fillStyle = H0.hit ? `rgba(4,4,6,${k})` : `rgba(255,214,130,${k * 0.92})`; g.fillRect(-ox - 60, -60, vw / sc + 120, H + 120);
@@ -309,5 +330,5 @@ export function makeLook(canvas) {
 
   // your car, nose up, for the garage
   function portrait(q, id, w, h, paint, on) { const sp = sprite(`me:${id}`, paint || '', 0, false, on), k = Math.min(w / sp.ww, h / sp.hh) * (wear.wide(on) ? 0.62 : 1); q.drawImage(sp, (w - sp.ww * k) / 2, (h - sp.hh * k) / 2, sp.ww * k, sp.hh * k); if (on) { q.save(); q.translate(w / 2, h / 2); q.scale(k, k); wear.show(q, on, k); q.restore(); } }
-  return { portrait, resize, frame, event, reset, title, paint, toWorld, set calm(v) { calm = v; }, get calm() { return calm; }, get quality() { return quality; }, set quality(v) { if (v === quality) return; quality = v; dpr = Math.min(devicePixelRatio || 1, 2.5) * v; canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); }, get H() { return H; }, get youY() { return youY; } };
+  return { portrait, resize, frame, event, reset, ready, title, paint, toWorld, set calm(v) { calm = v; }, get calm() { return calm; }, get quality() { return quality; }, set quality(v) { if (v === quality) return; quality = v; dpr = Math.min(devicePixelRatio || 1, 2.5) * v; canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); }, get H() { return H; }, get youY() { return youY; } };
 }
