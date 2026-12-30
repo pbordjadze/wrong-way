@@ -23,6 +23,7 @@ export const open = async (browser, { car = 'hatch', charges: had, w = 432, h = 
   page.on('pageerror', (e) => { console.error('page:', e.message); process.exitCode = 1; });
   const charges = had || Object.fromEntries([...readFileSync('game/charges.js', 'utf8').matchAll(/^\s+\['(\w+)'/gm)].map((m) => [m[1], 1]));
   await page.addInitScript((save) => { localStorage.setItem('wrongway.v2', save); }, JSON.stringify({ lesson: false, wall: false, place: 4, car, charges, runs: 41, look, settings: { sound: true } }));
+  page.on('console', (m) => { if (m.type() === 'error') console.error('page:', m.text()); });
   await page.addInitScript({ path: 'ads/page.js' });
   await page.goto(`file://${HTML}?stage&look=${look}`);
   await page.addStyleTag({ content: `#bar,#end .btn{display:none!important} body>div[style*="safe-area"]{height:${70}px!important} *{animation-duration:0s!important}` });

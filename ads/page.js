@@ -21,6 +21,8 @@
       snd.frame = (st) => { AD.log.push(['f', AD.t, { ...st }]); fr && fr(st); }; }
     AD.vars = shot.vars || {}; AD.ghost = 0;
     if (!w.look.__g) { w.look.__g = 1; const l = w.look, fr = l.frame, ev = l.event; l.event = (s, e) => { const q = AD.vars.clean; if (e.type === 'update' && AD.vars.noScore || q && (e.type === 'pay' || e.type === 'sign')) return; ev(s, q === 1 && e.type === 'wreck' ? { ...e, n: 1 } : e); }; l.frame = (s, dt, ui) => { if (AD.vars.bare) ui = { ...ui, bare: true }; if (AD.vars.noScore) ui = { ...ui, safeTop: 9e3 }; if (!AD.ghost || !s) return fr(s, dt, ui); const x = s.me.x; s.me.x = x - AD.ghost * 330; fr(s, dt, ui); s.me.x = x; }; }
+    // everything drawn ahead of time first, or the game waits at the start line and the run comes out late
+    if (AD.blind) w.look.prepare = null; else if (w.look.prepare) { w.look.quality = 1; w.play(shot.mode || 'drive', shot.seed); for (let i = 0; i < 400 && !w.look.prepared; i++) w.look.prepare(w.s, 50); if (!w.look.prepared) console.error('the look never got ready'); }
     w.play(shot.mode || 'drive', shot.seed); w.look.title(''); if (shot.updAt) w.s.updAt = shot.updAt;
     let r = (shot.rseed || 7) * 9301 + 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     AD.bot = window.__wwbot.thumb({ react: 0.12, jit: 4, ...(shot.bot || {}), rnd });
