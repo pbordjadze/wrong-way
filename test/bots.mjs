@@ -1,69 +1,50 @@
-// Bot playtests for the rules in game/sim.js, run in Node (no browser): node test/bots.mjs
-// Prints how far each skill gets in Endless, what kills it, and whether the oracle survives every rage pattern.
-import { newRun, step, summary, progressOf } from '../game/sim.js';
-import { T } from '../game/config.js';
+// Bots drive the rules in Node. Prints how long each lives, what ends it, and what it earns; exits 1 if the promises
+// the design makes don't hold (README, Testing). node test/bots.mjs [runs]
+import { newRun, step, metres } from '../game/sim.js';
+import { thumb } from '../game/driver.js';
+import { W } from '../game/tune.js';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+const N = +process.argv[2] || 40, DT = 1 / 120;
 
-const DT = 1 / 120;
-const W = Number(process.env.W || 430);
-
-function endless(skill, { seconds = 150, seed, dial = 1, startM = 0 } = {}) {
-  const s = newRun({ mode: 'endless', W, seed: seed ?? Math.floor(Math.random() * 2 ** 31), dial });
-  if (startM) { s.dist = startM; s.speed = Math.min(T.MAX_SPEED, T.START_SPEED + startM * 0.25); }
-  const rage = { attacks: 0, survived: 0, kinds: {} };
-  let captions = 0;
-  while (!s.over && s.t < seconds) {
-    step(s, DT, { bot: skill });
-    for (const e of s.events) {
-      if (e.type === 'rageAttack') { rage.attacks++; rage.kinds[e.kind] = (rage.kinds[e.kind] || 0) + 1; }
-      if (e.type === 'rageSurvived') rage.survived++;
-    }
-    s.events.length = 0;
+const BOTS = {
+  still: () => {},
+  weave: (s) => { s.me.tx = W / 2 + Math.sin(s.t * 2.2) * 165; }, // a thumb that isn't reading anything
+};
+const bots = { still: BOTS.still, weave: BOTS.weave, timid: { react: 0.2, jit: 5, nerve: false }, casual: { react: 0.3, jit: 13 }, good: { react: 0.18, jit: 7 }, cracked: { react: 0.07, jit: 2 },
+  bridge: { react: 0.18, jit: 7, place: 3 },
+  lastleg: { react: 0.18, jit: 7, place: 4 } } // a good thumb starting from the last place, as anyone who has reached it can
+;
+const med = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+function trial(name) {
+  const rs = [];
+  for (let i = 0; i < N; i++) {
+    const s = newRun({ seed: 1000 + i * 77, place: bots[name].place || 0 }); let q = i * 9301 + 7, burning = 0;
+    const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    const bot = typeof bots[name] === 'function' ? bots[name] : thumb({ ...bots[name], rnd });
+    while (!s.over && s.t < 500 && !s.home) { bot(s); step(s, DT); s.events.length = 0; if (s.burn > 0) burning += DT; }
+    rs.push({ t: s.t, m: metres(s), pay: s.pay, chain: s.bestChain, pile: s.bestPile, share: burning / s.t, walls: s.wallsDown, cause: s.finished ? 'finished' : s.cause || 'time' });
   }
-  return { ...summary(s), alive: !s.over, rage, inRage: s.rage.phase !== 'calm' };
-}
-
-function cpuRace(skill, seed) {
-  const s = newRun({ mode: 'cpu', W: T.RACE_W, seed, skill: 'good' });
-  while (!s.over && s.t < 400) { step(s, DT, { bot: skill }); s.events.length = 0; }
-  return { winner: s.winner, margin: Math.round(progressOf(s, s.me) - progressOf(s, s.rivals[0])), seconds: Math.round(s.t) };
-}
-
-const N = Number(process.env.N || 6);
-for (const skill of ['casual', 'good', 'cracked', 'oracle']) {
-  const runs = [...Array(N)].map((_, i) => endless(skill, { seed: 1000 + i }));
   const causes = {};
-  for (const r of runs) causes[r.cause || 'alive'] = (causes[r.cause || 'alive'] || 0) + 1;
-  console.log(skill.padEnd(8), 'metres', runs.map((r) => r.metres).join(' '), '| causes', JSON.stringify(causes),
-    '| rage', runs.reduce((a, r) => a + r.rage.survived, 0) + '/' + runs.reduce((a, r) => a + r.rage.attacks, 0),
-    '| died in rage', runs.filter((r) => r.inRage && !r.alive).length);
+  for (const r of rs) causes[r.cause] = (causes[r.cause] || 0) + 1;
+  const m = (k) => med(rs.map((r) => r[k]));
+  const o = { t: m('t'), m: m('m'), pay: m('pay'), fin: (causes.finished || 0) / N };
+  o.text = `${name.padEnd(8)} ${o.t.toFixed(0)}s ${o.m.toFixed(0)}m $${o.pay} (max $${Math.max(...rs.map((r) => r.pay))}) chain ${m('chain')} pile ${m('pile')} burning ${Math.round(m('share') * 100)}% walls ${m('walls')} finished ${Math.round(o.fin * 100)}% ${JSON.stringify(causes)}`;
+  return o;
 }
-// Oracle against forced rage at every level
-let fails = 0, total = 0;
-for (let lvl = 0; lvl <= 6; lvl++) for (let k = 0; k < 3; k++) {
-  const s = newRun({ mode: 'endless', W, seed: 77 + lvl * 3 + k, rageWon: lvl * 3 });
-  s.dist = 600; s.t = 30; s.rage.n = k; s.rageWon = lvl * 3;
-  s.rage.anger = 1; s.cars = [];
-  let done = false;
-  while (!s.over && s.t < 60 && !done) {
-    step(s, DT, { bot: 'oracle' });
-    for (const e of s.events) if (e.type === 'rageSurvived') done = true;
-    s.events.length = 0;
-  }
-  total++; if (!done) { fails++; console.log('oracle failed rage', s.rage.kind, 'level', lvl, 'cause', s.cause); }
-}
-console.log(`oracle rage: ${total - fails}/${total} survived`);
-const races = [...Array(N)].map((_, i) => cpuRace('good', 500 + i));
-console.log('cpu race (good vs good):', races.map((r) => `${r.winner} ${r.margin}m ${r.seconds}s`).join(', '));
-
-// Online determinism: two phones, same seed, different thumbs, see the same traffic
-{
-  const a = newRun({ mode: 'online', W: T.RACE_W, seed: 4242 }), b = newRun({ mode: 'online', W: T.RACE_W, seed: 4242, side: 1 });
-  let same = true;
-  for (let i = 0; i < 120 * 90 && same; i++) {
-    step(a, DT, { bot: 'casual' }); step(b, DT, { bot: 'cracked' }); a.events.length = b.events.length = 0;
-    const ca = new Map(a.cars.filter((c) => !c.flung).map((c) => [c.id, c])), cb = b.cars.filter((c) => !c.flung);
-    for (const c of cb) { const o = ca.get(c.id); if (o && (o.kind !== c.kind || Math.abs(o.x - c.x) > 1e-6 || Math.abs(o.y - c.y) > 1e-6)) same = false; }
-    if (a.carN !== b.carN) same = false;
-  }
-  console.log(`online determinism: ${same ? 'same road on both phones' : 'DIFFERENT ROADS'} (${a.carN} cars over 90 s)`);
+if (!isMainThread) parentPort.postMessage(trial(workerData));
+else { // one thread per bot
+  const one = (name) => new Promise((ok, no) => {
+    const w = new Worker(new URL(import.meta.url), { workerData: name, argv: process.argv.slice(2) });
+    w.on('message', (o) => ok([name, o])); w.on('error', no);
+  });
+  const res = Object.fromEntries(await Promise.all(Object.keys(bots).map(one)));
+  for (const o of Object.values(res)) console.log(o.text);
+  const fails = [];
+  const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) fails.push(what); };
+  check(res.still.t < 25 && res.weave.t < 25, 'not reading the road ends a run quickly');
+  check(res.casual.t > 18 && res.casual.t < 80, 'a casual thumb gets a run worth having');
+  check(res.good.t > res.casual.t && res.cracked.t > res.good.t, 'better thumbs last longer');
+  check(res.cracked.pay / res.cracked.t > 1.5 * res.timid.pay / res.timid.t, 'going at them well pays much better than staying out of the way');
+  check(res.lastleg.fin >= 0.05 && res.lastleg.fin <= 0.6, `a good thumb gets home from the last place now and then (${Math.round(res.lastleg.fin * 100)}%)`);
+  process.exit(fails.length ? 1 : 0);
 }

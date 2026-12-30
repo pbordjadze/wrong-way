@@ -11,20 +11,18 @@
 // other branches serve no game. /wrong-way/lab on the real site draws lab/tree.js with each idea's live previews.
 import INDEX from './index.html';
 import LOGIN from './login.html';
-import CONFIG from './game/config.js' with { type: 'text' };
+import TUNE from './game/tune.js' with { type: 'text' };
 import SIM from './game/sim.js' with { type: 'text' };
-import DRAW from './game/draw.js' with { type: 'text' };
-import AUDIO from './game/audio.js' with { type: 'text' };
-import VOICE from './game/voice.js' with { type: 'text' };
-import PROFILE from './game/profile.js' with { type: 'text' };
+import CARS from './game/cars.js' with { type: 'text' };
+import LETTERS from './game/letters.js' with { type: 'text' };
+import LOOK from './game/look.js' with { type: 'text' };
+import SOUND from './game/sound.js' with { type: 'text' };
+import SAVE from './game/save.js' with { type: 'text' };
+import CHARGES from './game/charges.js' with { type: 'text' };
+import DRIVER from './game/driver.js' with { type: 'text' };
 import NET from './game/net.js' with { type: 'text' };
-import TRASH from './game/trash-talk.js' with { type: 'text' };
 import MAIN from './game/main.js' with { type: 'text' };
-import ROADLANG from './game/road-language.js' with { type: 'text' };
-import LOOKSCRATCH from './game/look-scratch.js' with { type: 'text' };
-import PALETTE from './game/palette.js' with { type: 'text' };
-import SCENERY from './game/scenery.js' with { type: 'text' };
-import GRAIN from './game/grain.js' with { type: 'text' };
+import FONTS from './game/fonts.css' with { type: 'text' };
 import MANIFEST from './manifest.webmanifest' with { type: 'text' };
 import ICON180 from './icons/icon-180.png' with { type: 'bytes' };
 import ICON192 from './icons/icon-192.png' with { type: 'bytes' };
@@ -33,10 +31,8 @@ import { TREE } from './lab/tree.js';
 
 const BASE = '/wrong-way/';
 const FILES = {
-  'game/config.js': CONFIG, 'game/sim.js': SIM, 'game/draw.js': DRAW, 'game/audio.js': AUDIO, 'game/voice.js': VOICE,
-  'game/profile.js': PROFILE, 'game/net.js': NET, 'game/trash-talk.js': TRASH, 'game/main.js': MAIN, 'game/road-language.js': ROADLANG, 'game/look-scratch.js': LOOKSCRATCH,
-  'game/profile.js': PROFILE, 'game/net.js': NET, 'game/trash-talk.js': TRASH, 'game/main.js': MAIN, 'game/road-language.js': ROADLANG,
-  'game/palette.js': PALETTE, 'game/scenery.js': SCENERY, 'game/grain.js': GRAIN,
+  'game/tune.js': TUNE, 'game/sim.js': SIM, 'game/cars.js': CARS, 'game/letters.js': LETTERS, 'game/look.js': LOOK, 'game/sound.js': SOUND, 'game/save.js': SAVE, 'game/charges.js': CHARGES, 'game/driver.js': DRIVER, 'game/net.js': NET, 'game/main.js': MAIN,
+  'game/fonts.css': FONTS,
 };
 const PRIVATE = { 'cache-control': 'private, no-cache', 'x-robots-tag': 'noindex, nofollow' };
 const HTML = { 'content-type': 'text/html; charset=utf-8', ...PRIVATE };
@@ -119,19 +115,15 @@ export async function wrongWay(request, env, url, { notFound }) {
     return env.WW_ROOM.get(env.WW_ROOM.idFromName(name)).fetch(request);
   }
   if (rest === 'runs') return runs(request, env, lab);
-  if (rest === 'top' && method === 'GET') { // the best Endless distances anyone has logged, numbers only
-    const top = env.WW_KV ? await env.WW_KV.get(topKey(lab), 'json') : null;
-    return new Response(JSON.stringify(top || []), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' } });
-  }
   if (rest === 'lab' && !lab && method === 'GET') return new Response(await labPage(env, await token(env)), { headers: { ...HTML, 'cache-control': 'no-store' } });
   if (method !== 'GET' && method !== 'HEAD') return new Response(null, { status: 405 });
   if (rest === '' || rest === 'index.html') {
     // The real game's home screen links to the lab (inside a home-screen app too); a preview's doesn't.
-    const page = labelled(lab, INDEX).replace('<!--lab-link-->', lab ? '' : '<a class="btn small" href="lab" style="text-decoration:none;color:inherit">Lab</a>').replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
+    const page = labelled(lab, INDEX).replace('<!--lab-link-->', lab ? '' : '<a class="btn" href="lab" style="text-decoration:none;color:inherit;display:grid;place-items:center;margin-top:12px">Lab</a>').replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
     return new Response(method === 'HEAD' ? null : page, { headers: HTML });
   }
   if (Object.hasOwn(FILES, rest)) {
-    return new Response(method === 'HEAD' ? null : FILES[rest], { headers: { 'content-type': 'text/javascript; charset=utf-8', ...PRIVATE } });
+    return new Response(method === 'HEAD' ? null : FILES[rest], { headers: { 'content-type': `text/${rest.endsWith('.css') ? 'css' : 'javascript'}; charset=utf-8`, ...PRIVATE } });
   }
   return notFound(env, url);
 }
@@ -168,6 +160,7 @@ async function same(a, b) {
 const FIELDS = { mode: 'string', seconds: 'number', metres: 'number', cause: 'string', closeCalls: 'number', bestStreak: 'number',
   crashes: 'number', tension: 'number', panic: 'number', dial: 'number', winner: 'string', release: 'number',
   runNo: 'number', // runNo: this phone's run count, so a new player's first runs show as 1, 2, 3 (no id, no name)
+  pay: 'number', flinches: 'number', wrecks: 'number', pile: 'number', burns: 'number', place: 'number', from: 'number', car: 'string', // release 17: pileups
   retryS: 'number', margin: 'number', leadChanges: 'number', sleep: 'string', lockTries: 'number', woke: 'number' };
 // Nested numbers some runs carry: the safe grain, and Race the road's show-offs and all-out pushes with how you drove after.
 const NESTED = { grain: ['onShare', 'tests', 'passes', 'probes', 'trustShare', 'saves', 'denied'],
@@ -197,7 +190,6 @@ function labDetail(body) {
   if (t && typeof t === 'object' && typeof t.input === 'string' && /^[0-9a-z:,-]{0,350000}$/.test(t.input)) out.trace = { ...flat(t, 12), input: t.input };
   return out;
 }
-const topKey = (lab) => (lab ? `top:${lab}` : 'top:main');
 
 async function runs(request, env, lab) {
   const prefix = lab ? `run:${lab}:` : 'run:'; // the lab's runs share one namespace, apart from main's
@@ -217,10 +209,6 @@ async function runs(request, env, lab) {
     for (const [k, keys] of Object.entries(NESTED)) { const o = numbersOnly(body[k], keys); if (o) run[k] = o; }
     if (lab) Object.assign(run, labDetail(body)); // lab builds log generously: what happened, not who
     run.at = new Date().toISOString();
-    if (run.mode === 'endless' && run.metres > 0 && run.metres < 1e6) { // keep the top 3 for the home screen
-      const top = (await env.WW_KV.get(topKey(lab), 'json')) || [];
-      if (top.length < 3 || run.metres > top[top.length - 1]) await env.WW_KV.put(topKey(lab), JSON.stringify(top.concat(run.metres).sort((a, b) => b - a).slice(0, 3)));
-    }
     await env.WW_KV.put(`${prefix}${run.at}:${crypto.randomUUID().slice(0, 6)}`, JSON.stringify(run), { expirationTtl: 400 * 24 * 3600 });
     return new Response(null, { status: 204 });
   }

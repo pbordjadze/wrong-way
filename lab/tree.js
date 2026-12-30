@@ -13,6 +13,8 @@
 export const TREE = [
   { id: 'main', name: 'Wrong Way', line: 'The stable game, the one Wicked plays.', parent: null, branches: [] },
 
+  { id: 'pileup', name: 'Pileup', line: 'Paul, 2026-12-29 ET: "Game just isn\'t that fun anymore tbh want to just rework it to be way more fun from scratch, take it all the way to the finish line". He picked "Cause pileups". A new game from the ground up: point at a self-driving car and it swerves into the others; five places, police walls, an ending, a daily road, duels, six cars.', parent: 'main', branches: ['idea/pileup'] },
+
   // Two of your parked ideas, as examples. Rename, rewrite or delete them.
   { id: 'ghosts', name: 'Ghosts', line: 'Race a friend\'s recorded run when they\'re not online.', parent: 'main', branches: [] },
   { id: 'forks', name: 'Forks in the road', line: 'Endless as a road that branches into stories. Pruned 2026-11-26 ET (Paul: "let\'s prune any more branches we don\'t need to try"; it has neither the film look nor the new sound): last commit 8170b48, restorable from it.', parent: 'main', retired: true, branches: ['idea/forks'] },
