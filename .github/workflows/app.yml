@@ -1,15 +1,15 @@
-# Builds the phone apps when app/ changes, starts each one, and keeps a picture of it running. Android runs every time.
-# The iPhone build costs ten times the minutes in a private repository, so it runs only when the commit message says
-# [ios], or by hand.
+# Builds the phone apps, starts each one, and keeps a picture of it running. Minutes are paid for in a private
+# repository (ten times over for the iPhone), so each runs only when a commit message asks, [android] or [ios], or by hand.
 name: App
 on:
   push:
-    paths: ['app/**', '.github/workflows/app.yml']
+    branches: [main, 'idea/**']
   workflow_dispatch:
 concurrency: { group: 'app-${{ github.ref }}', cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   android:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[android]')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
