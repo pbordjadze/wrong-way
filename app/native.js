@@ -1,0 +1,62 @@
+// The phone's side of the game, bundled into the app only. It puts `wwNative` on the page before the game starts;
+// game/phone.js and game/shop.js are the only things that look for it.
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+import { Share } from '@capacitor/share';
+import { App } from '@capacitor/app';
+import { NativePurchases, PURCHASE_TYPE } from '@capgo/native-purchases';
+import { AdMob, RewardAdPluginEvents as R, InterstitialAdPluginEvents as I } from '@capacitor-community/admob';
+import IDS from './ids.json';
+
+const platform = Capacitor.getPlatform(), ids = IDS[platform] || IDS.android, IOS = platform === 'ios';
+
+// ---- the shop: Apple's and Google's own, one-time purchases only ----
+const paid = (t) => (IOS ? !t.revocationDate : t.purchaseState === undefined || t.purchaseState === 'PURCHASED' || t.purchaseState === '1');
+const owned = async () => [...new Set((await NativePurchases.getPurchases({ productType: PURCHASE_TYPE.INAPP, onlyCurrentEntitlements: true })).purchases.filter(paid).map((t) => t.productIdentifier))];
+const listeners = [];
+NativePurchases.addListener('transactionUpdated', () => listeners.forEach((f) => f()));
+const shop = {
+  async products(list) { return (await NativePurchases.getProducts({ productIdentifiers: list, productType: PURCHASE_TYPE.INAPP })).products.map((p) => ({ id: p.identifier, price: p.priceString })); },
+  async buy(id) {
+    try { const t = await NativePurchases.purchaseProduct({ productIdentifier: id, productType: PURCHASE_TYPE.INAPP }); return paid(t) ? 'bought' : 'pending'; }
+    catch (e) { const s = `${e?.code || ''} ${e?.message || e}`; if (/cancel/i.test(s)) return 'cancelled'; if (/pending|deferred/i.test(s)) return 'pending'; if (/already_owned/i.test(s)) return 'bought'; throw e; }
+  },
+  owned,
+  async restore() { await NativePurchases.restorePurchases(); return owned(); },
+  onChange(f) { listeners.push(f); },
+};
+
+// ---- ads: never personalised, so there's no tracking question to ask ----
+const have = { rewarded: false, interstitial: false }, loading = { rewarded: false, interstitial: false };
+let up = null, showing = null, privacy = false;
+function warm() { // the first call may show Google's consent form, where the law asks for one
+  return up ||= (async () => {
+    let c = await AdMob.requestConsentInfo(); if (c.isConsentFormAvailable && c.status === 'REQUIRED') c = await AdMob.showConsentForm();
+    privacy = c.privacyOptionsRequirementStatus === 'REQUIRED';
+    if (!c.canRequestAds) throw new Error('no consent, no ads');
+    await AdMob.initialize({ initializeForTesting: !IDS.live, maxAdContentRating: 'Teen' });
+    load('rewarded'); load('interstitial');
+  })().catch((e) => { up = null; console.warn('ads', e?.message || e); });
+}
+async function load(kind) {
+  if (have[kind] || loading[kind]) return; loading[kind] = true;
+  const o = { adId: ids[kind], isTesting: !IDS.live, npa: true, immersiveMode: true };
+  try { await (kind === 'rewarded' ? AdMob.prepareRewardVideoAd(o) : AdMob.prepareInterstitial(o)); have[kind] = true; } catch { setTimeout(() => load(kind), 60e3); } finally { loading[kind] = false; }
+}
+function shown(kind) { // resolves when the ad has gone: true if it was seen (or, for a rewarded one, earned)
+  if (!have[kind] || showing) return Promise.resolve(false);
+  have[kind] = false;
+  return new Promise((ok) => {
+    let got = false; const done = (v) => { if (!showing) return; clearTimeout(showing.t); showing = null; load(kind); ok(v); };
+    // `on` is wired once, below; if the phone never says the ad opened, don't leave the player waiting on it
+    showing = { kind, t: setTimeout(() => done(false), 8000), open() { clearTimeout(this.t); got ||= kind === 'interstitial'; }, earn() { got = true; }, gone() { setTimeout(() => done(got), 120); }, fail() { done(false); } };
+    (kind === 'rewarded' ? AdMob.showRewardVideoAd() : AdMob.showInterstitial()).catch(() => showing?.fail());
+  });
+}
+for (const [e, f] of [[R.Showed, 'open'], [R.Rewarded, 'earn'], [R.Dismissed, 'gone'], [R.FailedToShow, 'fail'], [I.Showed, 'open'], [I.Dismissed, 'gone'], [I.FailedToShow, 'fail']]) AdMob.addListener(e, () => showing?.[f]());
+const ads = { warm, ready: (kind) => have[kind] && !showing, rewarded: () => shown('rewarded'), interstitial: () => shown('interstitial'), hasPrivacyForm: () => privacy, privacyForm: () => AdMob.showPrivacyOptionsForm() };
+
+// ---- knocks, sharing, and Android's back button ----
+const knock = { light: () => Haptics.impact({ style: ImpactStyle.Light }), medium: () => Haptics.impact({ style: ImpactStyle.Medium }), heavy: () => Haptics.impact({ style: ImpactStyle.Heavy }), success: () => Haptics.notification({ type: NotificationType.Success }), error: () => Haptics.notification({ type: NotificationType.Error }) };
+App.addListener('backButton', () => { const e = new CustomEvent('wwback', { cancelable: true }); if (dispatchEvent(e)) App.minimizeApp(); });
+globalThis.wwNative = { platform, buzz: (k) => { knock[k]?.().catch(() => {}); }, share: (o) => Share.share(o).catch((e) => { if (!/cancel/i.test(String(e?.message))) throw e; }), shop, ads };

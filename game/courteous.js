@@ -8,8 +8,8 @@ const LINES = [
   [(s) => s.burns >= 2, ['We have paused the rollout. We have also continued the rollout.', 'This was not in the training data. It is now.']],
   [(s) => s.bestPile >= 7, ['Our cars talk to each other. Tonight they mostly screamed.', 'Several cars reached the same conclusion at the same time.', 'They swerved as a team. We are so proud of them.']],
   [(s) => s.t < 9, ['Our cars found you very easy to predict.', 'The car says it was an honour to be briefly near you.']],
-  [(s) => s.cause === 'lorry' || s.cause === 'tanker', ['The lorry considered your request and is unable to help with that.', 'The lorry will be able to turn next year.', 'Turning is a premium feature.']],
-  [() => true, ['Fully driverless next year.', 'Our cars are helpful, harmless and in a ditch.', 'We take safety seriously. We wrote a very long paper about it.', 'The car behaved as intended. We are looking into what we intended.',
+  [(s) => s.cause === 'lorry' || s.cause === 'tanker', ['I am a large lorry model. I am unable to turn.', 'The lorry considered your request and is unable to help with that.', 'The lorry will be able to turn next year.', 'Turning is a premium feature.']],
+  [() => true, ['"You\'re absolutely right," said the car, and drove into a wall.', 'Fully driverless next year.', 'Our cars are helpful, harmless and in a ditch.', 'We take safety seriously. We wrote a very long paper about it.', 'The car behaved as intended. We are looking into what we intended.',
     'Please keep your hands on the wheel you no longer have.', 'It swerved because it cares. We checked.', 'The new version swerves with more confidence.', 'Our cars never tire, never text and never saw you coming.',
     'You are the last driver. We would like to offer you a survey.', 'The car thought about it step by step, then hit a van.', 'Supervised driving. We are not saying who by.', 'We have asked the car to reflect on this. It wrote four pages.']],
 ];

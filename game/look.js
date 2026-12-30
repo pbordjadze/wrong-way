@@ -63,6 +63,9 @@ export function makeLook(canvas) {
         const near = fx.pays.find((p) => p.t < 0.45 && Math.abs(p.z - e.z) < 190 && Math.abs(p.x - e.x) < 170);
         if (near) { near.got += e.got; near.t = Math.min(near.t, 0.08); near.what = e.what === 'late' ? 'late' : near.what; } else { fx.pays = fx.pays.slice(-3); fx.pays.push({ x: clamp(e.x, 74, 356), z: e.z, got: e.got, t: 0, what: e.what }); }
         fx.hud = 1; break; }
+      case 'update': if (e.phase) title({ warn: 'UPDATING', on: 'DO NOT TURN OFF', after: 'UPDATE COMPLETE' }[e.phase]); break;
+      case 'beat': title('WORST YET'); fx.rings.push({ x: s.me.x, z: 0, r: 30, v: 700, t: 0, life: 0.7, col: GOLD }); burst(s.me.x, 20, 50, 420, GOLD); break;
+      case 'revive': fx.dying = 0; fx.rings.push({ x: s.me.x, z: 0, r: 20, v: 900, t: 0, life: 0.6, col: BLUE }); break;
       case 'sign': { const l = WORDS[PLACES[e.place].id]; paint(l[e.n % l.length], 900); break; }
       case 'paint': paint(e.text, e.z); break;
       case 'through': fx.title = null; break;
@@ -162,6 +165,10 @@ export function makeLook(canvas) {
       if (c.state === 'bail') { g.strokeStyle = GOLD; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-e, -K.h / 2 - 3); g.lineTo(-e, -K.h / 2 - 13); g.moveTo(e, -K.h / 2 - 3); g.lineTo(e, -K.h / 2 - 13); g.stroke(); }
     } else if (Math.floor(clock * 4 + c.id) % 2) { g.fillStyle = '#ffb000'; for (const [a1, b1] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.arc(a1 * (K.w / 2 - 3), b1 * (K.h / 2 - 4), 2, 0, 7); g.fill(); } }
     g.restore();
+    if (s.upd && s.upd.phase !== 'after' && c.state === 'drive' && KINDS[c.kind].yields && !c.old && c.wall === undefined && y > -40) { // installing: a wheel that goes round, slowly
+      const on = s.upd.phase === 'on', part = on ? 1 - s.upd.t / s.upd.len : 0; g.fillStyle = 'rgba(7,8,12,.62)'; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill();
+      g.strokeStyle = on ? INK : '#7fc4ff'; g.lineWidth = 3; g.beginPath(); if (on) g.arc(x, y, 10, -1.57, -1.57 + 6.28 * part); else { const a0 = clock * 9; g.arc(x, y, 10, a0, a0 + 2); } g.stroke();
+    }
     if (f > 0.04 && c.state === 'drive') { // the ring that closes as it loses its nerve
       const r = lerp(64, 34, f); g.strokeStyle = INK; g.lineWidth = 1 + f * 2; g.globalAlpha = 0.35 + 0.65 * f; g.beginPath();
       const st = h(c.id + boil) * 6; g.arc(x, y, r, st, st + 5.4 * Math.max(0.25, f)); g.stroke(); g.globalAlpha = 1;
@@ -170,7 +177,7 @@ export function makeLook(canvas) {
   }
 
   function you(s, boil, x, y) {
-    const me = s.me, id = `me:${s.car.id}`, sp = sprite(id, '', boil % 3, me.dead && s.overT > 0.15);
+    const me = s.me, id = `me:${s.car.id}`, sp = sprite(id, s.paint || '', boil % 3, me.dead && s.overT > 0.15);
     if (!me.dead) {
       const len = 250 + Math.min(120, s.chain * 7), col = s.burn > 0 ? GOLD : '#bcd6ff';
       const q = g.createLinearGradient(0, y - 20, 0, y - len); q.addColorStop(0, 'rgba(120,170,255,.24)'); q.addColorStop(1, 'rgba(120,170,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(x - 10, y - 24); g.lineTo(x + 10, y - 24); g.lineTo(x + 30, y - len); g.lineTo(x - 30, y - len); g.fill();
@@ -251,7 +258,8 @@ export function makeLook(canvas) {
   function hud(s, dt, boil, ui) {
     const top = (ui.safeTop || 0) / sc + 18;
     fx.hud = Math.max(0, fx.hud - dt * 5);
-    ink(money(s.pay), 18, top, 23 + fx.hud * 3, INK, boil, 0);
+    ink(money(s.pay), 18, top, 23 + fx.hud * 3, s.beat ? GOLD : INK, boil, 0);
+    if (s.best > 0 && !s.beat && s.pay > s.best * 0.5) { const k = s.pay / s.best; g.strokeStyle = GOLD; g.lineWidth = 2; g.globalAlpha = 0.45 + 0.55 * k; g.beginPath(); g.moveTo(18, top - 7); g.lineTo(18 + width(money(s.pay), 23) * (k * 2 - 1), top - 7); g.stroke(); g.globalAlpha = 1; }
     const m = mult(s); if (s.chain > 1) { // the chain: its multiplier, and a scratch that burns down as it runs out
       const y = top + 36; if (m > 1) ink(`x${m}`, 18, y, 18, m >= 6 ? GOLD : BLUE, boil, 0);
       const k = clamp(s.chainT / (T.CHAIN_S * (s.car.chainS || 1)), 0, 1), x0 = m > 1 ? 58 : 18; g.strokeStyle = m >= 6 ? GOLD : BLUE; g.lineWidth = 3; g.beginPath(); cut(x0, y + 9, x0 + 84 * k, y + 9, boil, 0); g.stroke();
@@ -280,7 +288,7 @@ export function makeLook(canvas) {
     if (!H0.hit) beams(H0.me.x, y - 30, -1, 17, 170, INK, 0.45, boil, 4, 8);
     g.save(); g.translate(H0.me.x, y); g.rotate(Math.PI + (H0.hit ? H0.t * 2 * Math.exp(-H0.t) : 0)); g.drawImage(sp, -sp.ww / 2, -sp.hh / 2, sp.ww, sp.hh); g.restore();
     // and him
-    const him = H0.him, hy = youY - him.z, me = sprite(`me:${s.car.id}`, '', boil % 3);
+    const him = H0.him, hy = youY - him.z, me = sprite(`me:${s.car.id}`, s.paint || '', boil % 3);
     if (H0.phase === 'drive' || H0.hit) { const q = g.createRadialGradient(him.x, hy, 8, him.x, hy, 120); q.addColorStop(0, 'rgba(61,139,255,.5)'); q.addColorStop(1, 'rgba(61,139,255,0)'); g.fillStyle = q; g.fillRect(him.x - 120, hy - 120, 240, 240); beams(him.x, hy + 28, 1, 16, 260, '#bcd6ff', 0.7, boil, 6, 11); g.save(); g.translate(him.x, hy); g.rotate(Math.PI); g.drawImage(me, -me.ww / 2, -me.hh / 2, me.ww, me.hh); g.restore(); }
     particles(dt, H0.v * dt);
     if (H0.phase === 'end') { // the porch light, or the dark
@@ -290,6 +298,6 @@ export function makeLook(canvas) {
   }
 
   // your car, nose up, for the garage
-  function portrait(q, id, w, h) { const sp = sprite(`me:${id}`, '', 0), k = Math.min(w / sp.ww, h / sp.hh); q.drawImage(sp, (w - sp.ww * k) / 2, (h - sp.hh * k) / 2, sp.ww * k, sp.hh * k); }
+  function portrait(q, id, w, h, paint) { const sp = sprite(`me:${id}`, paint || '', 0), k = Math.min(w / sp.ww, h / sp.hh); q.drawImage(sp, (w - sp.ww * k) / 2, (h - sp.hh * k) / 2, sp.ww * k, sp.hh * k); }
   return { portrait, resize, frame, event, reset, title, paint, toWorld, set calm(v) { calm = v; }, get calm() { return calm; }, get H() { return H; }, get youY() { return youY; } };
 }

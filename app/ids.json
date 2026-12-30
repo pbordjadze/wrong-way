@@ -1,0 +1,6 @@
+{
+  "_": "Ad unit ids. These are Google's public test ids, which show test ads and earn nothing. Put your own in and set live to true (README, Before you ship).",
+  "live": false,
+  "ios": { "app": "ca-app-pub-3940256099942544~1458002511", "rewarded": "ca-app-pub-3940256099942544/1712485313", "interstitial": "ca-app-pub-3940256099942544/4411468910" },
+  "android": { "app": "ca-app-pub-3940256099942544~3347511713", "rewarded": "ca-app-pub-3940256099942544/5224354917", "interstitial": "ca-app-pub-3940256099942544/1033173712" }
+}

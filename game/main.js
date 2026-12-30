@@ -1,5 +1,5 @@
 // Screens, input and the loop. The rules are in sim.js, the picture in look.js.
-import { T, CARS, PLACES, RELEASE, W } from './tune.js';
+import { T, CARS, PLACES, TWISTS, RELEASE, W } from './tune.js';
 import { newRun, step, metres } from './sim.js';
 import { money } from './look.js';
 import { LOOKS, lookOf } from './looks.js';
@@ -9,6 +9,7 @@ import { CHARGES } from './charges.js';
 import { statement } from './courteous.js';
 import { thumb } from './driver.js';
 import { joinRoom, logRun } from './net.js';
+import { buzz, share } from './phone.js';
 
 const $ = (id) => document.getElementById(id), DT = 1 / 120;
 const canvas = $('game'); let look;
@@ -18,7 +19,7 @@ function wear(id) {
   for (const k of new Set(LOOKS.flatMap((l) => Object.keys(l.theme)))) L.theme[k] ? root.setProperty(k, L.theme[k]) : root.removeProperty(k);
 }
 const BUILD = document.querySelector('meta[name=ww-version]')?.content || '', ONLINE = !!BUILD; // no server: no duel, no log, no version check
-let screen = 'home', s = null, bot = null, acc = 0, last = 0, slow = 1, slowT = 0, stop = 0, endT = 0, from = Math.min(save.place, 4), paused = false, count3 = 0, result = null;
+let screen = 'home', s = null, bot = null, acc = 0, last = 0, slow = 1, slowT = 0, stop = 0, endT = 0, from = save.from, paused = false, count3 = 0, result = null;
 let duel = null; // { room, peers, seed, rival: {x,z,pay,car,over}, sendT, waiting }
 const safeTop = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0;
 document.documentElement.style.setProperty('--st', 'env(safe-area-inset-top, 0px)');
@@ -38,12 +39,15 @@ function attract() { // the demo behind the menu
   if (duel) { duel.room.close(); duel = null; }
   s = newRun({ seed: Math.floor(Math.random() * 1e9), place: Math.floor(Math.random() * (Math.min(4, save.place) + 1)) }); bot = thumb({ react: 0.08, jit: 2 }); look.reset(); paused = false; slow = 1; stop = 0;
 }
+const bestOf = (mode) => mode === 'daily' ? (save.daily.day === today() ? save.daily.best : 0) : mode === 'forever' ? save.forever : save.best;
 const hash = (str) => { let a = 2166136261; for (const ch of str) a = Math.imul(a ^ ch.charCodeAt(0), 16777619); return a >>> 0; };
 function play(mode, seed) {
+  if (mode === 'drive' && from === PLACES.length) mode = 'forever'; // no home at the end of it
   const place = mode === 'drive' ? from : 0, lesson = mode === 'drive' && save.lesson && place === 0;
-  s = newRun({ mode, place, lesson, car: unlocked(CARS.find((c) => c.id === save.car)) ? save.car : 'hatch', seed: mode === 'daily' ? hash(`wrong-way ${today()}`) : seed ?? Math.floor(Math.random() * 2 ** 31) });
+  const twist = mode === 'daily' ? TWISTS[hash(`twist ${today()}`) % TWISTS.length] : null;
+  s = newRun({ mode, place, lesson, twist: twist?.id, best: bestOf(mode), car: unlocked(CARS.find((c) => c.id === save.car)) ? save.car : 'hatch', seed: mode === 'daily' ? hash(`wrong-way ${today()}`) : seed ?? Math.floor(Math.random() * 2 ** 31) });
   bot = null; look.reset(); paused = false; slow = 1; slowT = 0; stop = 0; endT = 0; result = null; acc = 0;
-  if (lesson) look.paint('DRIVE AT THEM', 470); else if (mode !== 'duel') look.title(PLACES[place].name.toUpperCase());
+  if (lesson) look.paint('DRIVE AT THEM', 470); else if (mode !== 'duel') look.title((twist?.name || (mode === 'forever' ? 'No way home' : PLACES[place].name)).toUpperCase());
   sound.start(); goFullscreen(); show('play');
 }
 function heard(e) { // the sim's events, on their way to the picture and the speakers
@@ -58,7 +62,7 @@ function heard(e) { // the sim's events, on their way to the picture and the spe
   if (e.type === 'burn') { stop = 0.08; }
   if (e.type === 'wall' && save.wall) { look.paint('HOLD YOUR NERVE', 640); save.wall = false; keep(); }
   if (e.type === 'through' && !s.home && s.mode !== 'duel') look.title(PLACES[s.place].name.toUpperCase());
-  const buzz = { flinch: 12, wreck: 18, boom: 60, strike: [40, 30, 90], die: 160, glance: 25, ram: 20 }[e.type]; if (buzz) try { navigator.vibrate?.(buzz); } catch {}
+  if (save.settings.buzz) buzz(e.type);
 }
 let lessonSeen = -1, held = false;
 function lessonPaint() { // the first drive: words on the road, just ahead of the thing they're about
@@ -90,7 +94,7 @@ function frame(now) {
 function finish() {
   if (result) return;
   if (s.mode === 'drive' && s.lesson !== null && (s.lesson >= 4 || s.flinches >= 6)) save.lesson = false;
-  s.booked = true; result = book(s); result.says = statement(s); from = s.finished ? 0 : from;
+  s.booked = true; result = book(s); result.says = statement(s); if (s.finished) from = PLACES.length, save.from = from, keep(); // you've been home. now there's a road that never gets there
   if (s.mode === 'duel' && duel) { duel.room.send({ t: 'end', pay: s.pay }); duel.done = true; }
   if (ONLINE && save.settings.share) logRun({ mode: s.mode, seconds: Math.round(s.t), metres: Math.round(metres(s)), cause: s.cause || '', closeCalls: s.shaves, bestStreak: s.bestChain, crashes: s.crashes, runNo: save.runs, pay: s.pay, flinches: s.flinches, wrecks: s.wrecks, pile: s.bestPile, burns: s.burns, place: s.startPlace + s.placesDone, from: s.startPlace, car: s.car.id });
   ticket(); show('end');
@@ -109,7 +113,7 @@ function ticket() {
   let note = 'total damages';
   if (s.mode === 'duel' && duel) { const r = duel.rival.final ?? duel.rival.pay ?? 0; note = `you. ${money(r)} them.`; }
   else if (result.best) note = s.mode === 'daily' ? "total damages. today's best" : 'total damages. your worst yet';
-  else if (s.mode === 'drive' && save.best > s.pay) note = `total damages. worst: ${money(save.best)}`;
+  else if (bestOf(s.mode) > s.pay) note = `total damages. worst: ${money(bestOf(s.mode))}`;
   mk('small', note, '', tot);
   if (s.mode !== 'duel') { const p = mk('p', result.says, 'says'); mk('span', 'Courteous, the company that drives everyone', '', p); }
   if (result.charges.length || result.cars.length) { const ul = mk('ul', undefined, 'new'); for (const c of result.charges.slice(0, 3)) mk('li', `+ ${c.name}`, '', ul); if (result.charges.length > 3) mk('li', `+ ${result.charges.length - 3} more`, '', ul); for (const c of result.cars) mk('li', `New in the garage: ${c.name}`, 'won', ul); }
@@ -143,10 +147,10 @@ function duelTick(dt) {
 // ---- screens ----
 function fillHome() {
   const d = save.daily.day === today() ? save.daily.best : 0;
-  $('daily-line').textContent = d ? money(d) : 'same for everyone'; $('garage-line').textContent = CARS.find((c) => c.id === save.car).name.replace('The ', ''); $('sheet-line').textContent = `${count()} of ${CHARGES.length}`;
+  $('daily-line').textContent = d ? money(d) : TWISTS[hash(`twist ${today()}`) % TWISTS.length].name; $('garage-line').textContent = CARS.find((c) => c.id === save.car).name.replace('The ', ''); $('sheet-line').textContent = `${count()} of ${CHARGES.length}`;
   $('best-line').textContent = save.best ? `Your worst: ${money(save.best)}` : ''; $('best-line').style.alignSelf = 'center';
   $('duel').hidden = !ONLINE; $('daily').style.gridColumn = ONLINE ? '' : '1 / -1';
-  $('from').hidden = save.place < 1; $('from').innerHTML = ''; $('from').append('Start from ', Object.assign(document.createElement('b'), { textContent: PLACES[from].name }), save.place ? ' (tap to change)' : '');
+  $('from').hidden = save.place < 1; $('from').innerHTML = ''; $('from').append('Start from ', Object.assign(document.createElement('b'), { textContent: PLACES[from]?.name || 'No way home' }), ' (tap to change)');
 }
 function fillGarage() {
   const box = $('cars'); box.textContent = '';
@@ -161,16 +165,16 @@ function fillSheet() {
   const box = $('charges'); box.textContent = ''; $('sheet-sum').textContent = `${count()} of ${CHARGES.length} charges. ${save.wrecks.toLocaleString('en-US')} cars wrecked.`;
   for (const c of [...CHARGES].sort((a, b) => !!save.charges[b.id] - !!save.charges[a.id])) { const has = save.charges[c.id], d = document.createElement('div'); d.className = `charge${has ? '' : ' no'}`; const i = document.createElement('i'), t = document.createElement('div'); i.textContent = has ? '×' : ''; t.append(Object.assign(document.createElement('b'), { textContent: c.name }), Object.assign(document.createElement('span'), { textContent: c.how })); d.append(i, t); box.append(d); }
 }
-function fillSettings() { const on = (id, v) => { $(id).textContent = v ? 'On' : 'Off'; $(id).setAttribute('aria-pressed', !!v); }; on('set-sound', save.settings.sound); on('set-calm', save.settings.calm); on('set-share', save.settings.share); $('row-share').hidden = !ONLINE; $('set-wipe').textContent = 'Clear'; }
+function fillSettings() { const on = (id, v) => { $(id).textContent = v ? 'On' : 'Off'; $(id).setAttribute('aria-pressed', !!v); }; on('set-sound', save.settings.sound); on('set-calm', save.settings.calm); on('set-buzz', save.settings.buzz); on('set-share', save.settings.share); $('row-share').hidden = !ONLINE; $('set-wipe').textContent = 'Clear'; }
 const apply = () => { sound.on = save.settings.sound; look.calm = save.settings.calm; keep(); };
 const tap = (id, f) => $(id).addEventListener('click', () => { sound.start(); sound.click(); f(); });
 tap('drive', () => play('drive')); tap('daily', () => play('daily')); tap('duel', openLobby); tap('open-garage', () => show('garage')); tap('open-sheet', () => show('sheet')); tap('open-settings', () => show('settings'));
-tap('from', () => { from = (from + 1) % (Math.min(4, save.place) + 1); fillHome(); });
+tap('from', () => { from = (from + 1) % (Math.min(4, save.place) + 1 + (save.finished ? 1 : 0)); save.from = from; keep(); fillHome(); });
 tap('lobby-go', () => { const seed = Math.floor(Math.random() * 2 ** 31); duel.room.send({ t: 'go', seed }); startDuel(seed); }); tap('lobby-back', () => show('home'));
 tap('again', () => { if (s.mode === 'duel') { if (duel && duel.peers > 0) { const seed = Math.floor(Math.random() * 2 ** 31); duel.room.send({ t: 'go', seed }); startDuel(seed); } else openLobby(); } else play(s.mode); }); tap('to-home', () => show('home'));
-tap('share', async () => { const text = `${money(s.pay)} of damage and a ${s.bestPile} car pileup. I was going the wrong way.`; try { if (navigator.share) await navigator.share({ title: 'Wrong Way', text }); else { await navigator.clipboard.writeText(text); $('share').textContent = 'Copied'; setTimeout(() => { $('share').textContent = 'Share'; }, 1500); } } catch {} });
+tap('share', async () => { const text = `${money(s.pay)} of damage and a ${s.bestPile} car pileup. I was going the wrong way.`; try { if (await share(text)) { $('share').textContent = 'Copied'; setTimeout(() => { $('share').textContent = 'Share'; }, 1500); } } catch {} });
 tap('hold', () => pause()); tap('resume', resume); tap('quit', () => { paused = false; show('home'); });
-tap('set-sound', () => { save.settings.sound = !save.settings.sound; apply(); fillSettings(); }); tap('set-calm', () => { save.settings.calm = !save.settings.calm; apply(); fillSettings(); }); tap('set-share', () => { save.settings.share = !save.settings.share; apply(); fillSettings(); });
+tap('set-sound', () => { save.settings.sound = !save.settings.sound; apply(); fillSettings(); }); tap('set-calm', () => { save.settings.calm = !save.settings.calm; apply(); fillSettings(); }); tap('set-buzz', () => { save.settings.buzz = !save.settings.buzz; apply(); fillSettings(); if (save.settings.buzz) buzz('wreck'); }); tap('set-share', () => { save.settings.share = !save.settings.share; apply(); fillSettings(); });
 let sure = false; tap('set-wipe', () => { if (!sure) { sure = true; $('set-wipe').textContent = 'Sure?'; setTimeout(() => { sure = false; fillSettings(); }, 2500); return; } wipe(); location.reload(); });
 for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => { sound.click(); show('home'); });
 function pause() { if (screen !== 'play' || s.mode === 'duel' || s.over) return; paused = true; show('pause'); }
@@ -185,6 +189,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (screen === 'p
   const d = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1 }[e.key]; if (d) keys.add(d); });
 addEventListener('keyup', (e) => { const d = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1 }[e.key]; if (d) keys.delete(d); });
 setInterval(() => { if (keys.size && screen === 'play') s.me.tx = Math.max(29, Math.min(401, s.me.tx + [...keys].reduce((a, b) => a + b, 0) * 7)); }, 1000 / 60);
+addEventListener('wwback', (e) => { if (screen !== 'home') { e.preventDefault(); if (screen === 'play') s.mode === 'duel' ? show('home') : pause(); else { paused = false; show('home'); } } }); // Android's back button, from app/native.js
 addEventListener('contextmenu', (e) => e.preventDefault()); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else checkVersion(); });
 addEventListener('resize', () => look.resize());
 
@@ -203,4 +208,4 @@ setInterval(checkVersion, 60e3);
 // for tests and screenshots: ?stage lets a script hold and step the game
 if (/[?&]stage/.test(location.search)) window.__wwbot = { thumb, step }, window.__ww = { get s() { return s; }, set s(v) { s = v; bot = null; }, get screen() { return screen; }, play, get look() { return look; }, wear, finish, hold(v) { held = v; }, setBot(o) { bot = null; const t = thumb(o); setInterval(() => { if (screen === 'play' && !s.over) t(s); }, 16); }, from(v) { from = v; } };
 
-wear(save.look); apply(); show('home'); requestAnimationFrame(frame);
+wear(/[?&]look=([a-z]+)/.exec(location.search)?.[1] || save.look); apply(); show('home'); requestAnimationFrame(frame);

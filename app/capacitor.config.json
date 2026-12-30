@@ -1,0 +1,7 @@
+{
+  "appId": "com.paulbordjadze.wrongway",
+  "appName": "Wrong Way",
+  "webDir": "www",
+  "backgroundColor": "#07080c",
+  "ios": { "contentInset": "never", "scrollEnabled": false }
+}

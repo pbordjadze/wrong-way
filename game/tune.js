@@ -1,5 +1,5 @@
 // Every tuning number. Distances are world pixels (the road is 430 wide, whatever the screen); 20 px = 1 m.
-export const RELEASE = 17;
+export const RELEASE = 18;
 
 export const W = 430, ROAD_L = 29, ROAD_R = 401, LANES = 6, LANE = 62, PX_PER_M = 20;
 export const laneX = (i) => ROAD_L + LANE * (i + 0.5);
@@ -26,9 +26,14 @@ export const T = {
   BURN_AT: 18, BURN_S: 5, BURN_STEP: 14, // links that turn the film negative; each time in a run needs more
 
   // The police. `lead` is how far ahead of them you are, 1 to 0; at 0 you're busted.
-  DRAIN: [1 / 9, 1 / 5], DRAIN_M: 5000,
-  GAIN: { flinch: 0.26, shave: 0.08, wreck: 0.04 },
+  DRAIN: [1 / 5, 1 / 2.6], DRAIN_M: 5000,
+  GAIN: { flinch: 0.18, shave: 0.04, wreck: 0.015 },
   COPS_FROM_S: 5,
+
+  // The update: every car on the road stops to install one. While it runs they can't break, all but one in each row that
+  // didn't get it. Afterwards they're a nervous wreck.
+  UPDATE: { first: 38, every: [42, 60], warn: 1.2, on: 3.4, after: 5 },
+  VIP_EVERY: [14, 24], // formations between sightings of the chief executive
 
   DUEL_S: 75, DUEL_STALL: 1.6,
 };
@@ -40,6 +45,7 @@ export const KINDS = {
   lorry:    { w: 43, h: 132, mass: 5,  pay: 9500,  yields: false }, // can't turn
   tanker:   { w: 42, h: 116, mass: 4,  pay: 22000, yields: false }, // can't turn, and goes up when hit
   enforcer: { w: 38, h: 64, mass: 1.6, pay: 6000,  yields: false }, // comes at you
+  vip:      { w: 40, h: 78, mass: 1.3, pay: 60000, yields: true }, // Courteous's chief executive: rare, slow to break, worth a fortune
   cop:      { w: 40, h: 64, mass: 1.2, pay: 7500,  yields: true },  // the wall at the end of each place
 };
 export const PAY = { shave: 200, flinch: 1200 };
@@ -50,7 +56,7 @@ export const PLACES = [
   { id: 'city',       name: 'Downtown',       m: 1100, tiers: [0, 2], walls: ['cccccc', 'cccccc'] },
   { id: 'tunnel',     name: 'The Tunnel',     m: 1100, tiers: [1, 3], walls: ['ccLLcc', 'LccccL'] },
   { id: 'bridge',     name: 'The Bridge',     m: 1250, tiers: [2, 4], walls: ['LccLcc', 'cccccc', 'ccLccL'] },
-  { id: 'suburbs',    name: 'Home Street',    m: 1350, tiers: [3, 5], walls: ['cLccLc', 'LLccLL', 'cccccc', 'cccccc'] },
+  { id: 'suburbs',    name: 'Home Street',    m: 1000, tiers: [2, 5], walls: ['cLccLc', 'LLccLL', 'cccccc', 'cccccc'] },
 ];
 
 // Formations: strings are lanes 1 to 6, top row arrives last. p pod, j jumpy, L lorry, T tanker, e enforcer.
@@ -69,7 +75,26 @@ export const FORMS = [
   // 5: everything
   ['pTppLp', '..e...', 'pp.jpp'], ['LpppTp', 'e....j'], ['pppppp', '.e..e.', 'pppppp'], ['jTp.pL', 'p.pp.p', '..e...'],
   ['LL.pLL', '..pp..', 'ppTppp'], ['pTTp.p', '.j..p.'], ['pLppLp', 'e.jj.e'], ['pppTpp', 'LppppL', 'j..e.j'],
-].map((rows, i) => ({ rows, tier: Math.floor(i / 8) }));
+].map((rows, i) => ({ rows, tier: Math.floor(i / 8) })).concat([
+  // a second helping, four a tier
+  [0, ['p....p', '.p..p.', '..pp..']], [0, ['pp.ppp']], [0, ['.ppppp', 'ppppp.']], [0, ['p..p..', '..p..p']],
+  [1, ['L.pppp', 'pppp.L']], [1, ['.pLLp.']], [1, ['p.L.p.', 'pp..pp']], [1, ['LL.ppp', '....p.', 'ppp.LL']],
+  [2, ['j.j.j.', '.p.p.p']], [2, ['pj..jp', '.pppp.']], [2, ['Lj..jL', 'pp..pp']], [2, ['jjj...', '..pppp']],
+  [3, ['Tp..pT', '.pppp.']], [3, ['..T...', 'pp.ppp', 'p.pp.p']], [3, ['pTpj.p']], [3, ['LpTTpL']],
+  [4, ['.e..e.', 'pp..pp']], [4, ['L....L', '..ee..', 'pp..pp']], [4, ['e.pppp', 'pppp.e']], [4, ['pTp.e.', '.j..pp']],
+  [5, ['TppppT', '..ee..']], [5, ['e.LL.e', 'pp..pp', 'jppppj']], [5, ['pLpTpL', '.e....', 'ppp.jj']], [5, ['TT..TT', 'p.ee.p', 'pppppp']],
+].map(([tier, rows]) => ({ rows, tier })));
+
+// The daily road's twist, one a day.
+export const TWISTS = [
+  { id: 'update', name: 'Release day', line: 'Updates every few seconds.', updates: 0.35 },
+  { id: 'jumpy', name: 'Nervous drivers', line: 'Half of them are the little jumpy ones.', swap: ['p', 'j', 0.5] },
+  { id: 'haul', name: 'Delivery day', line: 'Lorries everywhere.', swap: ['p', 'L', 0.16] },
+  { id: 'fuel', name: 'Fuel day', line: 'The lorries are tankers.', swap: ['L', 'T', 1] },
+  { id: 'fast', name: 'Late for work', line: 'Everything is faster, you included.', speed: 1.16 },
+  { id: 'vip', name: 'Shareholder meeting', line: 'The chief executive is about.', vip: 0.3 },
+  { id: 'hunt', name: 'Zero tolerance', line: 'More of them hunt you.', swap: ['p', 'e', 0.1] },
+];
 
 // Your cars. `need`: charges on your rap sheet. Each changes one thing.
 export const CARS = [
