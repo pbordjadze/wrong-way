@@ -12,6 +12,7 @@ The icon and screenshots beside this file are from the real game: `node tools/bu
   coarse location (from the IP address), device ID, product interaction, advertising data, crash and performance data. Check
   the list against Google's own page for the AdMob version in `app/package.json` on the day. Tracking: no.
 - **Privacy policy address:** `https://paulbordjadze.com/wrong-way/privacy` (open to anyone once this is on main).
+- **Support address:** `https://paulbordjadze.com/wrong-way/support`, which gives support@paulbordjadze.com.
 - **Review notes:** no account and nothing to sign in to. Restore purchases is at the bottom of the Shop.
 - **Flashing:** the game flashes and inverts. Settings has Less flashing, and it starts on for people who use Reduce Motion.
 
@@ -40,11 +41,10 @@ Free, with ads. One purchase turns them off for good. Works without a signal. Th
 
 ## Still needed to submit
 
-1. An Apple Developer account ($99 a year) and the app's record in App Store Connect; the Paid Apps agreement, bank and tax
-   forms signed, or nothing can be sold.
-2. The products made there, with the ids in `MONEY.md`.
-3. An AdMob account, its ids in `app/ids.json`, and `live` set to true.
-4. A support address people can write to.
-5. This on main, so the privacy page and dare links open.
-6. A build signed and uploaded from Xcode, and an evening with it on a real iPhone, an old one if there is one: steering,
-   sound with the ringer off, the notch, a test purchase, and the frame times (tap the version in Settings five times).
+What a machine can do is in `store/connect/` (its README): signing, uploading, the products, the words and the pictures.
+`store/connect/listing.json` is what's sent; keep the words above and there the same. By hand, in App Store Connect:
+
+1. Apps > + > New App: iOS, the name, English (U.S.), bundle id `com.paulbordjadze.wrongway`, any SKU (`wrongway`).
+2. App Privacy: the answers above.
+3. App Review Information: a name, phone and email.
+4. The first time only: tick the products on the version's page, so they're reviewed with it.

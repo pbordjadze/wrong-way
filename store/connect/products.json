@@ -1,0 +1,132 @@
+[
+ {
+  "sku": "wrongway.immunity.early",
+  "type": "NON_CONSUMABLE",
+  "usd": 5.99,
+  "name": "Diplomatic immunity",
+  "reference": "Diplomatic immunity, early price",
+  "description": "No ads, every look, double coins.",
+  "picture": "review-shop.png",
+  "note": "The same thing as Diplomatic immunity at a lower price, offered once for 48 hours. To reach it: finish eight drives, the eighth with anything new on its ticket; it is then shown on the ticket and in Shop."
+ },
+ {
+  "sku": "wrongway.immunity",
+  "type": "NON_CONSUMABLE",
+  "usd": 9.99,
+  "name": "Diplomatic immunity",
+  "reference": "Diplomatic immunity",
+  "description": "No ads, every look, double coins.",
+  "picture": "review-shop.png",
+  "note": "Home > Shop. Restore purchases is at the bottom of the same screen."
+ },
+ {
+  "sku": "wrongway.noads",
+  "type": "NON_CONSUMABLE",
+  "usd": 3.99,
+  "name": "No ads",
+  "reference": "No ads",
+  "description": "No ads between drives.",
+  "picture": "review-shop.png",
+  "note": "Home > Shop. Restore purchases is at the bottom of the same screen."
+ },
+ {
+  "sku": "wrongway.look.paper",
+  "type": "NON_CONSUMABLE",
+  "usd": 2.99,
+  "name": "Cut Paper",
+  "reference": "Look: Cut Paper",
+  "description": "An art style for the whole game.",
+  "picture": "review-looks.png",
+  "note": "Home > Garage > Looks > Cut Paper. It only changes how the game is drawn. It can also be bought with coins."
+ },
+ {
+  "sku": "wrongway.look.beam",
+  "type": "NON_CONSUMABLE",
+  "usd": 2.99,
+  "name": "Machine Vision",
+  "reference": "Look: Machine Vision",
+  "description": "An art style for the whole game.",
+  "picture": "review-looks.png",
+  "note": "Home > Garage > Looks > Machine Vision. It only changes how the game is drawn. It can also be bought with coins."
+ },
+ {
+  "sku": "wrongway.look.glass",
+  "type": "NON_CONSUMABLE",
+  "usd": 2.99,
+  "name": "Stained Light",
+  "reference": "Look: Stained Light",
+  "description": "An art style for the whole game.",
+  "picture": "review-looks.png",
+  "note": "Home > Garage > Looks > Stained Light. It only changes how the game is drawn. It can also be bought with coins."
+ },
+ {
+  "sku": "wrongway.look.pixel",
+  "type": "NON_CONSUMABLE",
+  "usd": 2.99,
+  "name": "Big Pixels",
+  "reference": "Look: Big Pixels",
+  "description": "An art style for the whole game.",
+  "picture": "review-looks.png",
+  "note": "Home > Garage > Looks > Big Pixels. It only changes how the game is drawn. It can also be bought with coins."
+ },
+ {
+  "sku": "wrongway.look.wash",
+  "type": "NON_CONSUMABLE",
+  "usd": 2.99,
+  "name": "Ink Wash",
+  "reference": "Look: Ink Wash",
+  "description": "An art style for the whole game.",
+  "picture": "review-looks.png",
+  "note": "Home > Garage > Looks > Ink Wash. It only changes how the game is drawn. It can also be bought with coins."
+ },
+ {
+  "sku": "wrongway.look.plot",
+  "type": "NON_CONSUMABLE",
+  "usd": 2.99,
+  "name": "Pen Plotter",
+  "reference": "Look: Pen Plotter",
+  "description": "An art style for the whole game.",
+  "picture": "review-looks.png",
+  "note": "Home > Garage > Looks > Pen Plotter. It only changes how the game is drawn. It can also be bought with coins."
+ },
+ {
+  "sku": "wrongway.look.oil",
+  "type": "NON_CONSUMABLE",
+  "usd": 2.99,
+  "name": "Wet Oil Paint",
+  "reference": "Look: Wet Oil Paint",
+  "description": "An art style for the whole game.",
+  "picture": "review-looks.png",
+  "note": "Home > Garage > Looks > Wet Oil Paint. It only changes how the game is drawn. It can also be bought with coins."
+ },
+ {
+  "sku": "wrongway.coins.10000",
+  "type": "CONSUMABLE",
+  "usd": 0.99,
+  "name": "10,000 coins",
+  "reference": "10000 coins",
+  "description": "For extras and looks in the garage.",
+  "picture": "review-shop.png",
+  "note": "Home > Shop > Coins. Coins are also earned by playing, buy only cosmetic things, and never expire."
+ },
+ {
+  "sku": "wrongway.coins.35000",
+  "type": "CONSUMABLE",
+  "usd": 2.99,
+  "name": "35,000 coins",
+  "reference": "35000 coins",
+  "description": "For extras and looks in the garage.",
+  "picture": "review-shop.png",
+  "note": "Home > Shop > Coins. Coins are also earned by playing, buy only cosmetic things, and never expire."
+ },
+ {
+  "sku": "wrongway.coins.60000",
+  "type": "CONSUMABLE",
+  "usd": 4.99,
+  "name": "60,000 coins",
+  "reference": "60000 coins",
+  "description": "For extras and looks in the garage.",
+  "picture": "review-shop.png",
+  "note": "Home > Shop > Coins. Coins are also earned by playing, buy only cosmetic things, and never expire."
+ }
+]
