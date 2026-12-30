@@ -203,7 +203,7 @@ export function makeLook(canvas) {
     fx.pays = fx.pays.filter((p) => (p.t += dt) < 0.95);
     for (const p of fx.pays) { p.z += dt * 40 - moved * 0.55; const k = p.t / 0.95, y = clamp(youY - p.z, 96, H - 40), pop = 1 + Math.max(0, 0.16 - p.t) * 3, size = clamp(9 + Math.log10(Math.max(10, p.got)) * 2.4, 12, 27) * pop; if (fx.pile && fx.pile.n >= 3 && Math.abs(y - (youY - fx.pile.z - 44)) < 46) continue; g.globalAlpha = k > 0.65 ? (1 - k) / 0.35 : 1; const hw = width(money(p.got), size) / 2 + 8; ink(money(p.got), clamp(p.x, hw, W - hw), y, size, p.what === 'late' ? GOLD : INK, boil); }
     g.globalAlpha = 1;
-    if (fx.pile) { const p = fx.pile; p.t += dt; p.z -= moved * 0.6; if (p.t > 1.1) fx.pile = null; else if (p.n >= 3) { g.globalAlpha = p.t > 0.8 ? (1.1 - p.t) / 0.3 : 1; const y = clamp(youY - p.z - 44, 130, H * 0.62); ink(`${p.n} CAR PILEUP`, W / 2, y, 19 + Math.min(16, p.n * 1.6) + Math.max(0, 0.15 - p.t) * 60, p.n >= 6 ? GOLD : INK, boil); g.globalAlpha = 1; } }
+    if (fx.pile) { const p = fx.pile; p.t += dt; p.z -= moved * 0.6; if (p.t > 1.1) fx.pile = null; else if (p.n >= 3) { g.globalAlpha = p.t > 0.8 ? (1.1 - p.t) / 0.3 : 1; const y = clamp(youY - p.z - 44, 130, H * 0.62); const say = `${p.n} CAR PILEUP`; let size = 19 + Math.min(16, p.n * 1.6) + Math.max(0, 0.15 - p.t) * 60; size *= Math.min(1, (W - 36) / width(say, size)); ink(say, W / 2, y, size, p.n >= 6 ? GOLD : INK, boil); g.globalAlpha = 1; } }
   }
   function ink(text, x, y, size, col, boil, align = 0.5) { // dark bed first so it reads over anything
     g.strokeStyle = 'rgba(0,0,0,.72)'; write(g, text, x, y, size, { align, seed: boil % 3, line: 0.42, passes: 1, wobble: 0.02 });

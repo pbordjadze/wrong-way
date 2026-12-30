@@ -6,7 +6,7 @@ export const laneX = (i) => ROAD_L + LANE * (i + 0.5);
 
 export const T = {
   STEER: 1050,           // px/s your car can slide sideways
-  BASE: [330, 460],      // your speed at the start, and after RAMP_M metres
+  BASE: [415, 575],      // your speed at the start, and after RAMP_M metres
   RAMP_M: 5200,
   CHAIN_V: 6, CHAIN_V_MAX: 110, // px/s a chain adds, per link and at most
   ONCOMING: 115,
@@ -19,7 +19,7 @@ export const T = {
   SHAVE: 17,             // px between bodies that still counts as a shave
   MERCY: 0.42,           // a car knocked loose this recently glances off you instead of ending the run
 
-  CLIP: 17, CLIP_LIVE: 9, // px of overlap you can clip and shove aside: a wreck, and a car still driving
+  CLIP_LIVE: 12, CLIP_BIG: 8, // px of overlap that only counts as a corner: a car still driving, and a lorry
 
   CHAIN_S: 1.5,          // seconds a chain lives after your last flinch or shave
   CHAIN_PER_X: 5, X_MAX: 6, // every 5 links raise the multiplier
