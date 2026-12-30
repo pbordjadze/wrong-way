@@ -9,8 +9,8 @@ import { clamp } from './sim.js';
 const BG = '#05060d', PALE = '#eafff6', RED = '#ff3b4e', BLUE = '#3d8bff', GOLD = '#ffd34d', ORANGE = '#ff8a2a';
 const REELS = {
   expressway: { bg: '#04090c', line: '46,214,160', hot: '#7dffd2', word: '#2a8f72', dyes: ['#54f0b4', '#4fd6e8', '#a4e85a', '#5ce0d0'] },
-  city: { bg: '#090511', line: '150,92,255', hot: '#c9a6ff', word: '#6a49b0', dyes: ['#b78bff', '#ff7ad9', '#6fc3ff', '#8f9bff'] },
-  tunnel: { bg: '#0b0703', line: '232,140,44', hot: '#ffc67a', word: '#94602a', dyes: ['#ffb35c', '#e8d36a', '#ff9d7a', '#d8c08a'] },
+  city: { bg: '#0b0703', line: '232,140,44', hot: '#ffc67a', word: '#94602a', dyes: ['#ffb35c', '#e8d36a', '#ff9d7a', '#d8c08a'] },
+  tunnel: { bg: '#090511', line: '150,92,255', hot: '#c9a6ff', word: '#6a49b0', dyes: ['#b78bff', '#ff7ad9', '#6fc3ff', '#8f9bff'] },
   bridge: { bg: '#030a12', line: '44,164,226', hot: '#8fe0ff', word: '#2b7299', dyes: ['#6fdcff', '#7af0c8', '#a7c4ff', '#5cc8e8'] },
   suburbs: { bg: '#0d0510', line: '240,82,170', hot: '#ffa6d6', word: '#99396f', dyes: ['#ff8ac8', '#ffb08a', '#c99bff', '#ff9fb0'] },
   home: { bg: '#0c0805', line: '255,186,96', hot: '#ffe2b0', word: '#a0713a', dyes: ['#ffd08a', '#ffb98a', '#e8e08a', '#ffc6a0'] },
@@ -30,7 +30,7 @@ function bake(q, what, dye, wrecked, K, k) {
   for (const [i, [m, raw]] of list.entries()) {
     const p = jit(raw, i); if (m === 'trim' && !me && !big) continue;
     if (wrecked) q.globalAlpha = 0.72;
-    if (me) { trace(q, p); q.fillStyle = m === 'body' || m === 'disc' ? own : { pale: '#ffffff', skin: '#ffd2a8', gold: GOLD, red: RED, pink: '#ffb5cf', blue: BLUE }[m] || '#07133a'; q.fill(); if (m === 'body' || (m === 'dark' && z.h > 40 && i > 3)) glow(q, p, m === 'body' ? own : BLUE, k, 1.6); continue; }
+    if (me) { trace(q, p); q.fillStyle = m === 'body' ? own : m === 'disc' ? dye || RED : { pale: '#ffffff', skin: '#ffd2a8', gold: GOLD, red: RED, pink: '#ffb5cf', blue: BLUE }[m] || '#07133a'; q.fill(); if (m === 'body' || (m === 'dark' && z.h > 40 && i > 3)) glow(q, p, m === 'body' ? own : BLUE, k, 1.6); continue; }
     const col = { red: RED, blue: BLUE, gold: what === 'tanker' ? GOLD : own, pale: what === 'enforcer' ? '#ffffff' : own }[m] || own;
     trace(q, p); q.fillStyle = what === 'enforcer' && m !== 'dark' ? (m === 'pale' ? '#fff' : RED) : m === 'window' ? '#0a0f1c' : what === 'cop' && (m === 'red' || m === 'blue') ? col : '#05070e'; q.fill(); if (m === 'body' || m === 'pale' || m === 'steel' || (m === 'red' && big)) { const a = q.globalAlpha; q.globalAlpha = a * 0.2; q.fillStyle = col; q.fill(); q.globalAlpha = a; }
     q.globalAlpha *= m === 'dark' && !(what === 'enforcer') ? 0.55 : 1; glow(q, p, col, k, big && (m === 'pale' || m === 'steel' || m === 'red') ? 2.4 : m === 'window' ? 1 : 1.5); q.globalAlpha = 1;
