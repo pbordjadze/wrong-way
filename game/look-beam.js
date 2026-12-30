@@ -9,8 +9,8 @@ import { clamp } from './sim.js';
 const BG = '#05060d', PALE = '#eafff6', RED = '#ff3b4e', BLUE = '#3d8bff', GOLD = '#ffd34d', ORANGE = '#ff8a2a';
 const REELS = {
   expressway: { bg: '#04090c', line: '46,214,160', hot: '#7dffd2', word: '#2a8f72', dyes: ['#54f0b4', '#4fd6e8', '#a4e85a', '#5ce0d0'] },
-  city: { bg: '#090511', line: '150,92,255', hot: '#c9a6ff', word: '#6a49b0', dyes: ['#b78bff', '#ff7ad9', '#6fc3ff', '#8f9bff'] },
-  tunnel: { bg: '#0b0703', line: '232,140,44', hot: '#ffc67a', word: '#94602a', dyes: ['#ffb35c', '#e8d36a', '#ff9d7a', '#d8c08a'] },
+  city: { bg: '#0b0703', line: '232,140,44', hot: '#ffc67a', word: '#94602a', dyes: ['#ffb35c', '#e8d36a', '#ff9d7a', '#d8c08a'] },
+  tunnel: { bg: '#090511', line: '150,92,255', hot: '#c9a6ff', word: '#6a49b0', dyes: ['#b78bff', '#ff7ad9', '#6fc3ff', '#8f9bff'] },
   bridge: { bg: '#030a12', line: '44,164,226', hot: '#8fe0ff', word: '#2b7299', dyes: ['#6fdcff', '#7af0c8', '#a7c4ff', '#5cc8e8'] },
   suburbs: { bg: '#0d0510', line: '240,82,170', hot: '#ffa6d6', word: '#99396f', dyes: ['#ff8ac8', '#ffb08a', '#c99bff', '#ff9fb0'] },
   home: { bg: '#0c0805', line: '255,186,96', hot: '#ffe2b0', word: '#a0713a', dyes: ['#ffd08a', '#ffb98a', '#e8e08a', '#ffc6a0'] },
