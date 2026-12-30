@@ -3,5 +3,6 @@
   "appName": "Wrong Way",
   "webDir": "www",
   "backgroundColor": "#07080c",
+  "plugins": { "NativePurchases": { "autoFinishTransactions": false } },
   "ios": { "contentInset": "never", "scrollEnabled": false }
 }
