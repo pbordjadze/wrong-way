@@ -7,17 +7,17 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 mkdirSync('store', { recursive: true });
 const browser = await chromium.launch();
 const icon = async () => { const p = await browser.newPage({ viewport: { width: 1024, height: 1024 } }); await p.setContent(`<body style="margin:0">${readFileSync('icons/sign.svg', 'utf8').replace('<svg ', '<svg width="1024" height="1024" style="display:block" ')}`); await p.screenshot({ path: 'store/icon-1024.png' }); };
-const SHOTS = [ // file, place, the moment
-  ['1-pileup', 1, "s.t > 6 && s.pay > 9e4 && s.burn <= 0 && s.bestPile >= 4 && s.cars.filter((c) => c.state === 'wreck' && c.z > 90 && c.z < 520).length >= 3"],
-  ['2-wall', 0, "s.cars.some((c) => c.kind === 'cop' && c.fear > 0.35 && c.z < 460)"],
-  ['3-negative', 4, 's.burn > 1.5 && s.burn < 4 && s.cars.filter((c) => c.z > 80 && c.z < 560).length >= 5'],
-  ['4-tanker', 2, "s.t > 5 && s.burn <= 0 && s.cars.some((c) => c.fuse !== undefined && c.z > 120 && c.z < 480)"],
-  ['5-hunter', 3, "s.t > 6 && s.burn <= 0 && s.cars.some((c) => c.kind === 'enforcer' && c.state === 'drive' && c.z > 160 && c.z < 430)"],
+const SHOTS = [ // file, look, place, the moment
+  ['1-pileup', 'paper', 1, "s.t > 6 && s.pay > 9e4 && s.burn <= 0 && s.bestPile >= 4 && s.cars.filter((c) => c.state === 'wreck' && c.z > 90 && c.z < 520).length >= 3"],
+  ['2-wall', 'film', 0, "s.cars.some((c) => c.kind === 'cop' && c.fear > 0.35 && c.z < 460)"],
+  ['3-negative', 'film', 4, 's.burn > 1.5 && s.burn < 4 && s.cars.filter((c) => c.z > 80 && c.z < 560).length >= 5'],
+  ['4-tanker', 'beam', 2, "s.t > 5 && s.burn <= 0 && s.cars.some((c) => c.fuse !== undefined && c.z > 120 && c.z < 480)"],
+  ['5-hunter', 'glass', 3, "s.t > 6 && s.burn <= 0 && s.cars.some((c) => c.kind === 'enforcer' && c.state === 'drive' && c.z > 160 && c.z < 430)"],
 ];
-async function shot([name, place, until]) {
+async function shot([name, look, place, until]) {
   const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }), page = await ctx.newPage();
   await page.addInitScript(() => localStorage.setItem('wrongway.v2', JSON.stringify({ lesson: false, wall: true, place: 4, settings: { sound: false } })));
-  await page.goto(`file://${resolve('dist/index.html')}?stage`);
+  await page.goto(`file://${resolve('dist/index.html')}?stage&look=${look}`);
   // steps the rules by hand, quickly and without drawing, then lets the page draw the moment
   const ok = await page.evaluate(async ([pl, u]) => {
     const w = window.__ww, f = new Function('s', `return ${u}`);
