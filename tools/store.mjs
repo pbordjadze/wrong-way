@@ -13,6 +13,8 @@ const SHOTS = [ // file, look, place, the moment
   ['3-negative', 'film', 4, 's.burn > 1.5 && s.burn < 4 && s.cars.filter((c) => c.z > 80 && c.z < 560).length >= 5'],
   ['4-tanker', 'beam', 2, "s.t > 5 && s.burn <= 0 && s.cars.some((c) => c.fuse !== undefined && c.z > 120 && c.z < 480)"],
   ['5-hunter', 'glass', 3, "s.t > 6 && s.burn <= 0 && s.cars.some((c) => c.kind === 'enforcer' && c.state === 'drive' && c.z > 160 && c.z < 430)"],
+  ['6-pixels', 'pixel', 1, "s.t > 6 && s.burn <= 0 && s.bestPile >= 4 && s.cars.filter((c) => c.state === 'wreck' && c.z > 90 && c.z < 520).length >= 3"],
+  ['7-oil', 'oil', 0, 's.burn > 1.5 && s.burn < 4 && s.cars.filter((c) => c.z > 80 && c.z < 560).length >= 5'],
 ];
 async function shot([name, look, place, until]) {
   const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }), page = await ctx.newPage();
