@@ -1,0 +1,54 @@
+# Builds the phone apps when app/ changes, starts each one, and keeps a picture of it running. Android runs every time.
+# The iPhone build costs ten times the minutes in a private repository, so it runs only when the commit message says
+# [ios], or by hand.
+name: App
+on:
+  push:
+    paths: ['app/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+concurrency: { group: 'app-${{ github.ref }}', cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: cd app && npm ci && npm run sync
+      - run: cd app/android && chmod +x gradlew && ./gradlew --no-daemon assembleDebug bundleRelease
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          script: sh app/try-android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android
+          path: |
+            app/android/app/build/outputs/apk/debug/*.apk
+            app/android/app/build/outputs/bundle/release/*.aab
+            tried/
+  ios:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ios]')
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: cd app && npm ci && npm run sync
+      - run: |
+          cd app/ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
+      - run: sh app/try-ios.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ios, path: tried/ }

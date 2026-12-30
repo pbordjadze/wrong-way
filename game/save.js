@@ -2,8 +2,8 @@
 import { CARS } from './tune.js';
 import { CHARGES } from './charges.js';
 const KEY = 'wrongway.v2';
-const FRESH = { runs: 0, best: 0, bestChain: 0, bestPile: 0, wrecks: 0, pay: 0, place: 0, finished: 0, charges: {}, car: 'hatch', look: 'film', lesson: true, wall: true, daily: { day: '', best: 0, runs: 0 },
-  duels: { won: 0, lost: 0 }, settings: { sound: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, share: true } };
+const FRESH = { runs: 0, best: 0, bestChain: 0, bestPile: 0, wrecks: 0, pay: 0, place: 0, from: 0, finished: 0, forever: 0, charges: {}, car: 'hatch', look: 'film', lesson: true, wall: true, daily: { day: '', best: 0, runs: 0 },
+  duels: { won: 0, lost: 0 }, settings: { sound: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, share: true, buzz: true } };
 function load() {
   try { const p = JSON.parse(localStorage.getItem(KEY)) || {}; return { ...FRESH, ...p, daily: { ...FRESH.daily, ...p.daily }, duels: { ...FRESH.duels, ...p.duels }, settings: { ...FRESH.settings, ...p.settings }, charges: { ...p.charges } }; }
   catch { return structuredClone(FRESH); }
@@ -24,6 +24,7 @@ export function book(s) {
   if (s.finished) save.finished++;
   let best = false;
   if (s.mode === 'drive') { best = s.pay > had && had > 0; save.best = Math.max(had, s.pay); }
+  if (s.mode === 'forever') { best = s.pay > save.forever && save.forever > 0; save.forever = Math.max(save.forever, s.pay); }
   if (s.mode === 'daily') { const d = today(); if (save.daily.day !== d) save.daily = { day: d, best: 0, runs: 0 }; save.daily.runs++; best = s.pay > save.daily.best && save.daily.best > 0; save.daily.best = Math.max(save.daily.best, s.pay); }
   const charges = CHARGES.filter((c) => !save.charges[c.id] && c.test(s, save));
   for (const c of charges) save.charges[c.id] = today();
