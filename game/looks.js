@@ -10,9 +10,11 @@
 // theme: CSS variables for the menus. need: charges that unlock it (0: from the start); shop: an id the store sells.
 import { makeLook } from './look.js';
 import { makePaper, paperTheme } from './look-paper.js';
+import { makeBeam, beamTheme } from './look-beam.js';
 
 export const LOOKS = [
   { id: 'film', name: 'Scratched Film', line: 'Needle on black leader, and dye.', need: 0, make: makeLook, theme: {} },
   { id: 'paper', name: 'Cut Paper', line: 'Scissors, bright paper and very worried little cars.', shop: 'look.paper', make: makePaper, theme: paperTheme },
+  { id: 'beam', name: 'Machine Vision', line: 'What the cars think they see.', shop: 'look.beam', make: makeBeam, theme: beamTheme },
 ];
 export const lookOf = (id) => LOOKS.find((l) => l.id === id) || LOOKS[0];
