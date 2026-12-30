@@ -100,6 +100,7 @@ export function makeWear({ piece, soft = 0.3, finish }) {
   return {
     scale(v) { if (Math.abs(v - k) > 0.01) { k = v; made = new Map(); } },
     reset() { trail = []; things = []; since = 0; },
+    ready(x, todo) { const t = TOP[key(x, 'topper')]; if (t) { const id = key(x, 'topper'); todo.push(() => { art(`top ${id}`, t.art, 20); if (t.over) art(`over ${id}`, t.over, 20); }); } for (const slot of ['trail', 'wreck']) { const id = key(x, slot), v = THING[id]; if (v) v.forEach((a, i) => todo.push(() => art(`${id}${i}`, a, 13))); } },
     // in a shop window: around a car already drawn nose up at 0,0
     wide: (x) => !!(x && (x.trail || x.wreck || x.lights)),
     show(g, x, scale) {

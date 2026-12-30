@@ -10,7 +10,7 @@ const b = await chromium.launch(), fails = [];
 async function one(id) {
   const p = await (await b.newContext({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage(); p.on('pageerror', (e) => fails.push(`${id}: ${e}`));
   await p.addInitScript(() => localStorage.setItem('wrongway.v2', JSON.stringify({ lesson: false, wall: false, place: 4, settings: { sound: false } })));
-  await p.goto(`file://${resolve('dist/index.html')}?stage&look=${id}`); await p.waitForFunction(() => window.__ww); await p.waitForTimeout(1500);
+  await p.goto(`file://${resolve('dist/index.html')}?stage&look=${id}`); await p.waitForFunction(() => window.__ww); await p.waitForFunction(() => window.__ww.look.prepared, null, { timeout: 40000 }); // the pictures are made behind the menu
   const cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW });
   const r = await p.evaluate(async () => {
     const w = window.__ww, C = CanvasRenderingContext2D.prototype, ms = [], calls = []; let n = 0, made = 0, where = [];
@@ -32,5 +32,5 @@ async function one(id) {
   const f = (x) => x.toFixed(1), bad = r.p99 > BUDGET.p99 || r.worst > BUDGET.worst; if (bad) fails.push(id);
   console.log(`${bad ? 'FAIL' : 'ok  '} ${id.padEnd(6)} script ${f(r.mid)} / ${f(r.p99)} / ${f(r.worst)} ms, ${r.over} of ${r.n} frames over 12 ms, ${r.calls} calls (${r.most} at most), ${r.where.reduce((a, x) => a + x[2], 0)} pictures made mid-drive ${JSON.stringify(r.where.sort((a, x) => x[3] - a[3]).slice(0, 4))}`);
 }
-const ids = only || ['tour', 'film', 'paper', 'beam', 'glass']; for (const id of ids) await one(id);
+const ids = only || ['tour', 'film', 'paper', 'beam', 'glass', 'pixel', 'wash', 'plot', 'oil']; for (const id of ids) await one(id);
 await b.close(); console.log(fails.length ? `FAIL ${fails.join(', ')}` : 'ok   every look inside the budget'); process.exit(fails.length ? 1 : 0);
