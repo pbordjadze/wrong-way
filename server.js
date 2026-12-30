@@ -25,6 +25,8 @@ import LOOKS from './game/looks.js' with { type: 'text' };
 import SHOP from './game/shop.js' with { type: 'text' };
 import REWARDS from './game/rewards.js' with { type: 'text' };
 import MENUS from './game/menus.js' with { type: 'text' };
+import LOOKKIT from './game/look-kit.js' with { type: 'text' };
+import LOOKPAPER from './game/look-paper.js' with { type: 'text' };
 import PHONE from './game/phone.js' with { type: 'text' };
 import NET from './game/net.js' with { type: 'text' };
 import MAIN from './game/main.js' with { type: 'text' };
@@ -37,7 +39,26 @@ import { TREE } from './lab/tree.js';
 
 const BASE = '/wrong-way/';
 const FILES = {
-  'game/tune.js': TUNE, 'game/sim.js': SIM, 'game/cars.js': CARS, 'game/letters.js': LETTERS, 'game/look.js': LOOK, 'game/sound.js': SOUND, 'game/save.js': SAVE, 'game/charges.js': CHARGES, 'game/driver.js': DRIVER, 'game/courteous.js': COURTEOUS, 'game/looks.js': LOOKS, 'game/net.js': NET, 'game/phone.js': PHONE, 'game/shop.js': SHOP, 'game/rewards.js': REWARDS, 'game/menus.js': MENUS, 'game/main.js': MAIN,
+  // one line each, so two branches can add a file without a clash
+  'game/tune.js': TUNE,
+  'game/sim.js': SIM,
+  'game/cars.js': CARS,
+  'game/letters.js': LETTERS,
+  'game/look.js': LOOK,
+  'game/sound.js': SOUND,
+  'game/save.js': SAVE,
+  'game/charges.js': CHARGES,
+  'game/driver.js': DRIVER,
+  'game/courteous.js': COURTEOUS,
+  'game/looks.js': LOOKS,
+  'game/net.js': NET,
+  'game/phone.js': PHONE,
+  'game/shop.js': SHOP,
+  'game/rewards.js': REWARDS,
+  'game/menus.js': MENUS,
+  'game/main.js': MAIN,
+  'game/look-kit.js': LOOKKIT,
+  'game/look-paper.js': LOOKPAPER,
   'game/fonts.css': FONTS,
 };
 const PRIVATE = { 'cache-control': 'private, no-cache', 'x-robots-tag': 'noindex, nofollow' };
