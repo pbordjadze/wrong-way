@@ -1,6 +1,6 @@
 // Films the launch ads from the real game. Nothing here is mocked up: each shot is a seeded run, replayed one frame at a
 // time, and the sound is the game's own, played again from the same run.
-//   node ads/record.mjs <spot|all> [--look film] [--out dist/ads] [--draft]     --draft: half size, 30 fps, for checking
+//   node ads/record.mjs <spot|all> [--look film]  (default: the look each ad names in spots.mjs) [--out dist/ads] [--draft]     --draft: half size, 30 fps, for checking
 //   node ads/record.mjs <spot> --still 3.2     one frame, as a picture
 // Needs ffmpeg, and python3 with numpy and soundfile for the mix. The spoken lines are the files in ads/voice (voice.py).
 import { createRequire } from 'node:module';
@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
 import { cpus } from 'node:os';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
-const draft = process.argv.includes('--draft'), LOOK = arg('look', 'film'), OUT = resolve(arg('out', 'dist/ads')), FPS = draft ? 30 : 60, STILL = arg('still');
+const draft = process.argv.includes('--draft'), LOOK = arg('look', 'own'), OUT = resolve(arg('out', 'dist/ads')), FPS = draft ? 30 : 60, STILL = arg('still');
 const HTML = resolve('dist/ads-game.html');
 
 export function build() { // the game's own one-file build, with the sound handed to us and the car a little higher up the screen, clear of an app's caption
@@ -18,7 +18,7 @@ export function build() { // the game's own one-file build, with the sound hande
   const was = h; h = h.replace('window.__ww = {', 'window.__ww = { sound,'); if (h === was) throw new Error('the ?stage hook has moved');
   h = h.replace(/H \* 0\.25\)/g, 'H * 0.335)'); writeFileSync(HTML, h);
 }
-export const open = async (browser, { car = 'hatch', charges: had, w = 432, h = 768, scale = 1, look = LOOK } = {}) => {
+export const open = async (browser, { car = 'hatch', charges: had, w = 432, h = 768, scale = 1, look = 'film' } = {}) => {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale }), page = await ctx.newPage();
   page.on('pageerror', (e) => { console.error('page:', e.message); process.exitCode = 1; });
   const charges = had || Object.fromEntries([...readFileSync('game/charges.js', 'utf8').matchAll(/^\s+\['(\w+)'/gm)].map((m) => [m[1], 1]));
@@ -32,7 +32,7 @@ export const open = async (browser, { car = 'hatch', charges: had, w = 432, h = 
 
 async function film(browser, spot, i, base, dir, only) { // one shot, into numbered pictures; hands back what it sounded like
   const shot = spot.shots[i], w = draft ? 540 : 1080, h = spot.h ? Math.round(spot.h * w / 1080) : w * 16 / 9;
-  const page = await open(browser, { car: shot.car, charges: shot.charges, h: spot.h ? spot.h / 2.5 : 768, scale: w / 432 });
+  const page = await open(browser, { look: arg('look') || shot.look || spot.look || 'paper', car: shot.car, charges: shot.charges, h: spot.h ? spot.h / 2.5 : 768, scale: w / 432 });
   const n = Math.round(shot.dur * FPS), pre = Math.min(shot.start || 0, 1.5);
   await page.evaluate(([sh, src, pre]) => { AD.t = -1; AD.draw = null; AD.begin(sh); AD.skip(Math.round(((sh.start || 0) - pre) * 60)); for (let k = 0; k < Math.round(pre * 60); k++) AD.step(1); AD.log = []; AD.draw = src ? new Function('O', 't', 's', 'AD', `return (${src})(O, t, s, AD)`) : null; AD.rate = sh.rate ? new Function('t', `return (${sh.rate})(t)`) : () => 1; },
     [{ ...shot, draw: 0, charges: 0, rate: shot.rate?.toString(), hand: shot.hand?.toString() }, shot.draw?.toString(), pre]);
@@ -72,7 +72,7 @@ async function make(browser, name) {
   await listen(browser, spot, logs, `${dir}/game.f32`);
   writeFileSync(`${dir}/plan.json`, JSON.stringify({ dur: at / FPS, voice: speech(spot, logs), game: spot.game ?? 1, cues: spot.cues || [] }));
   execFileSync('python3', ['ads/mix.py', dir], { stdio: 'inherit' });
-  const file = `${OUT}/${name}${LOOK === 'film' ? '' : `-${LOOK}`}${draft ? '-draft' : ''}.mp4`;
+  const file = `${OUT}/${name}${LOOK === 'own' ? '' : `-${LOOK}`}${draft ? '-draft' : ''}.mp4`;
   const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', FPS, '-i', `${dir}/%06d.jpg`, '-i', `${dir}/mix.wav`, '-c:v', 'libx264', '-preset', draft ? 'veryfast' : 'slow', '-crf', draft ? 24 : 17, '-maxrate', '22M', '-bufsize', '40M', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-vf', 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', '-shortest', file], { stdio: 'inherit' });
   if (r.status) throw new Error('ffmpeg'); if (!process.argv.includes('--keep')) rmSync(dir, { recursive: true, force: true });
   console.log(`${file}  ${(at / FPS).toFixed(1)} s, made in ${Math.round((Date.now() - t0) / 1000)} s`);

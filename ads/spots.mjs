@@ -17,7 +17,7 @@ export const SPOTS = {
   // 1. Every car agrees with you. The lorry would like to.
   'youre-right': {
     shots: [
-      { ...agree, dur: agree.die + 1.15, vars: { die: agree.die }, rate: (t) => 1,
+      { ...agree, dur: agree.die + 1.15, vars: { die: agree.die, noScore: 1 }, rate: (t) => 1,
         draw: (O, t, s, AD) => {
           const L = [['right1', "You're absolutely right!"], ['question', 'Great question!'], ['catch', 'Good catch!'], ['sorry', 'I apologize for the confusion.'], ['right2', "You're absolutely right!"], ['happy', 'Happy to help!'], ['perspective', 'I see your perspective.'], ['right3', "You're absolutely right."], ['rethink', 'Let me rethink that.'], ['right1', "You're absolutely right!"], ['right2', "You're absolutely right!"], ['right3', "You're absolutely right!"]];
           const m = AD.mem; m.b ||= []; m.n ||= 0;
@@ -72,7 +72,7 @@ export const SPOTS = {
   // 4. The rap sheet, as it happens. The ticket at the end is the game's own.
   charges: {
     shots: [
-      { ...crimes, charges: {}, dur: crimes.die + 1.5, vars: { die: crimes.die },
+      { ...crimes, charges: {}, dur: crimes.die + 1.5, vars: { die: crimes.die, noScore: 1 },
         draw: (O, t, s, AD) => {
           const m = AD.mem; m.L ||= []; m.has ||= {}; m.f ||= 0; const add = (id, name) => { if (m.has[id]) return; m.has[id] = 1; m.L.push({ name, t }); AD.sfx('stamp'); };
           for (const e of AD.events) { if (e.type === 'flinch' && ++m.f === 1) add('m', 'Menacing'); if (e.type === 'wreck' && e.n >= 3) add('p', 'Failure to yield'); if (e.type === 'wreck' && e.n >= 6) add('d', 'Disorderly conduct'); if (e.type === 'boom') add('b', 'Unlicensed fireworks'); if (e.type === 'burn') add('a', 'Arson');
@@ -87,11 +87,27 @@ export const SPOTS = {
   // 5. There is never a gap.
   'no-gap': {
     shots: [
-      { ...wall, start: wall.start + 0.6, dur: 6.6, vars: { at: wall.at - 0.6 }, rate: (t) => (t < 1.5 ? 1 : 0.42),
+      { ...wall, start: wall.start + 1.4, dur: 6.2, vars: { at: wall.at - 1.4, noScore: 1 }, rate: (t) => (t < 0.7 ? 1 : 0.42),
         draw: (O, t, s, AD) => { const m = AD.mem; for (const e of AD.events) if (e.type === 'strike') { m.hit = t; }
-          if (!m.hit) { O.cap(t, -1, 1.55, 'there is no gap', 330, { size: 96 }); O.cap(t, 1.6, 3, "there's never a gap", 330, { size: 96, max: 940 }); if (t > 3.05) O.say('HOLD', 330 , { size: 170 + Math.sin(t * 40) * 3, k: (t - 3.05) / 0.12, col: O.GOLD }); }
+          if (!m.hit) { O.cap(t, -1, 1.25, 'there is no gap', 330, { size: 96 }); O.cap(t, 1.3, 2.6, "there's never a gap", 330, { size: 96, max: 940 }); if (t > 2.65) O.say('HOLD', 1020, { size: 170 + Math.sin(t * 40) * 3, k: (t - 2.65) / 0.12, col: O.GOLD }); }
           else if (t > m.hit + 0.9) O.say('they blink first', 330, { size: 96, k: (t - m.hit - 0.9) / 0.15 }); O.finger(s); } },
       end(),
+    ] },
+
+  // 7. Your car is installing an update.
+  update: {
+    shots: [
+      { ...take('update'), dur: 11, vars: { noScore: 1 },
+        draw: (O, t, s, AD) => {
+          const m = AD.mem, g = O.g, u = s.upd?.phase; if (u && u !== m.u) { m[u] = t; m.u = u; AD.voice({ warn: 'u1', on: 'u2', after: 'u3' }[u]); }
+          O.finger(s);
+          O.cap(t, -1, 1.2, 'your car updates itself now', 330, { size: 78, max: 900 });
+          if (m.warn === undefined || (m.after !== undefined && t > m.after + 1.7)) { const N = [['Fixed', 'steering'], ['Improved', 'screaming'], ['Known issue', 'you']]; if (m.after !== undefined) O.notes(N, t - m.after - 1.8, 300); return; }
+          const k = O.back((t - m.warn) / 0.25), p = m.on === undefined ? 0 : u === 'on' ? 1 - s.upd.t / s.upd.len : 1; g.save(); g.translate(540, 390 - (1 - k) * 420); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 30; g.fillStyle = '#f7f6f2'; g.beginPath(); g.roundRect(-430, -130, 860, 260, 44); g.fill(); g.shadowColor = 'transparent'; g.textAlign = 'left';
+          g.fillStyle = '#16181d'; g.font = O.font(56, 800); g.fillText(m.after !== undefined ? 'Update complete' : m.on !== undefined ? 'Installing update' : 'Update available', -372, -42); g.fillStyle = '#5b5e66'; g.font = O.font(42, 600); g.fillText(m.on !== undefined && m.after === undefined ? 'Do not steer.' : 'Now swerves with more confidence.', -372, 22);
+          g.fillStyle = '#d9d7d0'; g.beginPath(); g.roundRect(-372, 62, 744, 26, 13); g.fill(); if (p > 0) { g.fillStyle = '#1f7a6d'; g.beginPath(); g.roundRect(-372, 62, Math.max(26, 744 * (p < 1 ? Math.min(p * 1.6, 0.99) : 1)), 26, 13); g.fill(); } g.restore();
+        } },
+      end(0, { tag: 'Restart required.' }),
     ] },
 
   // 6. The trailer.

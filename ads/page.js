@@ -20,8 +20,8 @@
       snd.event = (s, e) => { AD.events.push(e); AD.log.push(['e', AD.t, { chain: s.chain }, e]); ev && ev(s, e); };
       snd.frame = (st) => { AD.log.push(['f', AD.t, { ...st }]); fr && fr(st); }; }
     AD.vars = shot.vars || {}; AD.ghost = 0;
-    if (!w.look.__g) { w.look.__g = 1; const l = w.look, fr = l.frame; l.frame = (s, dt, ui) => { if (AD.vars.bare) ui = { ...ui, bare: true }; if (AD.vars.noScore) ui = { ...ui, safeTop: 9e3 }; if (!AD.ghost || !s) return fr(s, dt, ui); const x = s.me.x; s.me.x = x - AD.ghost * 330; fr(s, dt, ui); s.me.x = x; }; }
-    w.play(shot.mode || 'drive', shot.seed); w.look.title('');
+    if (!w.look.__g) { w.look.__g = 1; const l = w.look, fr = l.frame, ev = l.event; l.event = (s, e) => { if (!(AD.vars.noScore && e.type === 'update')) ev(s, e); }; l.frame = (s, dt, ui) => { if (AD.vars.bare) ui = { ...ui, bare: true }; if (AD.vars.noScore) ui = { ...ui, safeTop: 9e3 }; if (!AD.ghost || !s) return fr(s, dt, ui); const x = s.me.x; s.me.x = x - AD.ghost * 330; fr(s, dt, ui); s.me.x = x; }; }
+    w.play(shot.mode || 'drive', shot.seed); w.look.title(''); if (shot.updAt) w.s.updAt = shot.updAt;
     let r = (shot.rseed || 7) * 9301 + 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     AD.bot = window.__wwbot.thumb({ react: 0.12, jit: 4, ...(shot.bot || {}), rnd });
     AD.goal = w.s.me.x; AD.hand = shot.hand ? new Function('s', 't', 'AD', `return (${shot.hand})(s, t, AD)`) : null;
@@ -32,7 +32,7 @@
       if (AD.hand) { const g = AD.hand(s, AD.fi / 60, AD); if (g !== undefined && g !== null) AD.goal = g; }
       if (AD.shot.aimAt !== undefined && AD.fi / 60 >= AD.shot.aimFrom - 1e-6) AD.goal = AD.shot.aimAt;
       s.me.tx += (AD.goal - s.me.tx) * (1 - Math.exp(-dt * (AD.shot.grip || 24))); }
-    AD.tick(dt); AD.fi++;
+    AD.tick(dt); AD.fi++; if (w.screen === 'more') w.finish(); // straight to the ticket, no offer to carry on
   };
   AD.voice = (id, pan = 0, vol = 1) => AD.log.push(['v', AD.t, id, pan, vol]); AD.cut = (id) => AD.log.push(['c', AD.t, id]); AD.sfx = (id) => AD.log.push(['x', AD.t, id]);
   AD.skip = (n) => { // get to a moment without drawing it
@@ -81,6 +81,8 @@
   O.tag = (x, y, l, k) => { if (k <= 0) return; g.save(); g.translate(x, y); g.scale(Math.min(k, 1.2), Math.min(k, 1.2)); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 20; g.fillStyle = GOLD; g.beginPath(); g.arc(0, 0, 66, 0, 7); g.fill(); g.shadowColor = 'transparent'; g.fillStyle = BLACK; g.font = O.font(88); g.textAlign = 'center'; g.fillText(l, 0, 32); g.restore(); };
   // charges, stamped as they happen, newest at the bottom
   O.list = (L, t, y0 = 330) => { const show = L.slice(-4); show.forEach((l, i) => { const k = O.clamp((t - l.t) / 0.14, 0, 1), y = y0 + i * 86, z = 1.7 - 0.7 * O.ease(k); g.save(); g.font = O.font(56); const w = g.measureText(l.name).width + 52; g.globalAlpha = k; g.translate(540, y); g.scale(z, z); g.rotate(((l.name.length * 7) % 5 - 2) * 0.008); g.fillStyle = 'rgba(12,8,9,.82)'; g.strokeStyle = RED; g.lineWidth = 6; g.beginPath(); g.roundRect(-w / 2, -39, w, 78, 12); g.fill(); g.stroke(); g.fillStyle = INK; g.textAlign = 'center'; g.fillText(l.name, 0, 22); g.restore(); }); };
+  // release notes: [label, words], one after another
+  O.notes = (N, t, y0) => { N.forEach(([a, b], i) => { const k = O.back((t - i * 0.75) / 0.18); if (t < i * 0.75) return; g.save(); g.translate(540, y0 + 40 + i * 116); g.scale(k, k); g.font = O.font(60, 800); const wa = g.measureText(a + ': ').width; g.font = O.font(60); const wb = g.measureText(b).width, w = wa + wb + 72; g.fillStyle = '#f7f6f2'; g.beginPath(); g.roundRect(-w / 2, -50, w, 100, 26); g.fill(); g.textAlign = 'left'; g.fillStyle = '#5b5e66'; g.font = O.font(60, 800); g.fillText(a + ': ', -w / 2 + 36, 21); g.fillStyle = i === N.length - 1 ? '#c41a25' : '#16181d'; g.font = O.font(60); g.fillText(b, -w / 2 + 36 + wa, 21); g.restore(); }); };
   O.finger = (s) => { const [x] = O.at(s.me.tx, 0), y = 1700; g.save(); g.beginPath(); g.arc(x, y, 50, 0, 7); g.fillStyle = 'rgba(242,239,230,.34)'; g.fill(); g.strokeStyle = 'rgba(7,8,12,.6)'; g.lineWidth = 11; g.stroke(); g.strokeStyle = 'rgba(242,239,230,.95)'; g.lineWidth = 5; g.stroke(); g.restore(); };
   AD.paint = (t) => { g.setTransform(c.width / 1080, 0, 0, c.width / 1080, 0, 0); g.clearRect(0, 0, 2000, 4000); if (AD.draw) AD.draw(O, t, window.__ww.s, AD); };
 })();
