@@ -8,7 +8,7 @@
   "rethink": ["af_sarah", 1.15, "Let me rethink that."],
   "happy": ["am_puck", 1.15, "Happy to help!"],
   "perspective": ["bm_george", 1.15, "I see your perspective."],
-  "lorry": ["am_onyx", 1.0, "I'm a large lorry model. I can't turn."],
+  "lorry": ["am_onyx", 1.2, "I'm a large lorry model. I can't turn."],
   "c1": ["bf_emma", 1.05, "Welcome to Courteous. Every car drives itself now."],
   "c2": ["bf_emma", 1.08, "It has been one thousand and ninety six days without an incident."],
   "c3": ["bf_emma", 1.05, "Excuse me. You are going the wrong way."],

@@ -25,7 +25,7 @@ export const SPOTS = {
         draw: (O, t, s, AD) => {
           const L = [['right1', "You're absolutely right!"], ['question', 'Great question!'], ['catch', 'Good catch!'], ['sorry', 'I apologize for the confusion.'], ['right2', "You're absolutely right!"], ['happy', 'Happy to help!'], ['perspective', 'I see your perspective.'], ['right3', "You're absolutely right."], ['rethink', 'Let me rethink that.'], ['right1', "You're absolutely right!"], ['right2', "You're absolutely right!"], ['right3', "You're absolutely right!"]];
           const m = AD.mem; m.b ||= []; m.n ||= 0;
-          for (const e of AD.events) if (e.type === 'flinch' && m.n < L.length) { const l = L[m.n++]; m.b.push({ id: e.id, text: l[1], t }); m.b = m.b.filter((b) => { const k = s.cars.find((c) => c.id === b.id); return b.id === e.id || (k && Math.abs(k.z - e.z) > 150); }).slice(-2); AD.voice(l[0], (e.x - 215) / 300); }
+          for (const e of AD.events) if (e.type === 'flinch' && m.n < L.length && !m.said) { const l = L[m.n++]; m.b.push({ id: e.id, text: l[1], t }); m.b = m.b.filter((b) => { const k = s.cars.find((c) => c.id === b.id); return b.id === e.id || (k && Math.abs(k.z - e.z) > 150); }).slice(-2); AD.voice(l[0], (e.x - 215) / 300); }
           const lorry = s.cars.find((c) => c.kind === 'lorry' && c === m.l);
           if (!m.said && m.l && m.l.z < 760) { m.said = t; AD.voice('lorry', 0, 1.25); }
           O.finger(s);

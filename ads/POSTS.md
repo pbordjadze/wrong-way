@@ -8,26 +8,26 @@ Paste the caption under the file with the same name. Nothing has been posted.
 One a day, in this order. The first two are the strongest jokes, and each uses a different hook, so by the end of the
 week you know which idea people stop for. Make the next batch from that one.
 
-1. **youre-right.mp4**
+1. **1-youre-right.mp4**
    `every car is an AI now and they're all so supportive 🚗 #gaming #mobilegame #ai #indiegame`
-2. **pick-one.mp4**
+2. **2-pick-one.mp4**
    `A, B or C? be honest #gaming #mobilegame #quiz #indiegame`
-3. **courteous.mp4**
+3. **3-courteous.mp4**
    `1,096 days without an incident. then i got my licence #gaming #selfdriving #mobilegame #indiegame`
-4. **charges.mp4**
+4. **4-charges.mp4**
    `my lawyer said don't post this #gaming #mobilegame #arcade #indiegame`
-5. **update.mp4**
+5. **5-update.mp4**
    `do not steer during the update #gaming #selfdriving #tech #mobilegame`
-6. **no-gap.mp4**
+6. **6-no-gap.mp4**
    `there's never a gap. they blink first #gaming #mobilegame #satisfying #indiegame`
-7. **trailer.mp4**
+7. **7-trailer.mp4**
    `everything drives itself now. except you. WRONG WAY, coming to iPhone #gaming #mobilegame #indiegame #trailer`
 
 First comment to pin, on any of them: `it's called Wrong Way. would you flinch?`
 
 ## The same joke in another look
 
-`youre-right-beam`, `courteous-paper` and `update-paper` are the same ads in the game's other looks. Post one a week or
+In `other-looks`: `youre-right-glass`, `courteous-paper` and `update-paper` are the same ads in the game's other looks. Post one a week or
 so after the first, with the same caption: if it does much better or worse, that's the look talking.
 
 ## Before you post
