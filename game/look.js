@@ -29,6 +29,8 @@ const WORDS = {
 
 export function makeLook(canvas) {
   const g = canvas.getContext('2d', { alpha: false });
+  let quality = 1, glows = new Map(); // glow: a soft light painted once and kept
+  const glow = (col, x, y, r, a) => { const key = `${col}|${a}`; let c = glows.get(key); if (!c) { c = document.createElement('canvas'); c.width = c.height = 96; const q = c.getContext('2d'), k = q.createRadialGradient(48, 48, 5, 48, 48, 48); k.addColorStop(0, `rgba(${col},${a})`); k.addColorStop(1, `rgba(${col},0)`); q.fillStyle = k; q.fillRect(0, 0, 96, 96); glows.set(key, c); } g.drawImage(c, x - r, y - r, r * 2, r * 2); };
   let dpr = 1, sc = 1, vw = 0, vh = 0, ox = 0, H = 860, youY = 640, night = null, grain = [];
   let fx = null, clock = 0, calm = false; // calm: reduce flashing and shaking
   // cosmetics here are dye with a scratched edge
@@ -37,10 +39,10 @@ export function makeLook(canvas) {
   reset();
 
   function resize() {
-    vw = innerWidth; vh = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2.5);
+    vw = innerWidth; vh = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2.5) * quality;
     sc = Math.min(vw / W, vh / 740); H = vh / sc; ox = (vw / sc - W) / 2;
     youY = H - Math.max(188, H * 0.25);
-    canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); setScale(sc * dpr); wear.scale(sc * dpr);
+    canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); setScale(sc * dpr / quality); wear.scale(sc * dpr / quality);
     grain = [0, 1, 2].map((k) => { const c = document.createElement('canvas'); c.width = c.height = 220; const q = c.getContext('2d'); for (let i = 0; i < 420; i++) { q.fillStyle = h(i * 3 + k * 997) > 0.4 ? 'rgba(242,239,230,.20)' : 'rgba(0,0,0,.5)'; const r = h(i + k * 31) > 0.97 ? 1.8 : 0.8; q.fillRect(h(i * 7 + k) * 220, h(i * 13 + k) * 220, r, r); } return g.createPattern(c, 'repeat'); });
     night = null;
   }
@@ -160,8 +162,8 @@ export function makeLook(canvas) {
     if (f > 0) { x += (h(clock * 60 + c.id) - 0.5) * 5 * f; a += (h(clock * 70 + c.id) - 0.5) * 0.16 * f; }
     if (c.state !== 'wreck') {
       const enf = c.kind === 'enforcer', cop = c.kind === 'cop';
-      if (enf) { const q = g.createRadialGradient(x, y, 10, x, y, 74); q.addColorStop(0, 'rgba(232,36,47,.42)'); q.addColorStop(1, 'rgba(232,36,47,0)'); g.fillStyle = q; g.fillRect(x - 74, y - 74, 148, 148); }
-      if (cop) { const on = Math.floor(clock * 5 + c.x * 0.02) % 2; const q = g.createRadialGradient(x, y, 6, x, y, 80); const col = on ? '232,36,47' : '61,139,255'; q.addColorStop(0, `rgba(${col},.4)`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(x - 80, y - 80, 160, 160); }
+      if (enf) glow('232,36,47', x, y, 74, 0.42);
+      if (cop) glow(Math.floor(clock * 5 + c.x * 0.02) % 2 ? '232,36,47' : '61,139,255', x, y, 80, 0.4);
       beams(x, y + K.h / 2, 1, K.w * 0.45, (dark ? 95 : 48) + f * 60, enf ? RED : INK, (dark ? 0.5 : 0.26) + f * 0.5, boil, c.id, f > 0.2 ? 9 : 5);
     }
     g.save(); g.translate(x, y); g.rotate(-a); if (f > 0) g.scale(1 + f * 0.05, 1 - f * 0.07);
@@ -307,5 +309,5 @@ export function makeLook(canvas) {
 
   // your car, nose up, for the garage
   function portrait(q, id, w, h, paint, on) { const sp = sprite(`me:${id}`, paint || '', 0, false, on), k = Math.min(w / sp.ww, h / sp.hh) * (wear.wide(on) ? 0.62 : 1); q.drawImage(sp, (w - sp.ww * k) / 2, (h - sp.hh * k) / 2, sp.ww * k, sp.hh * k); if (on) { q.save(); q.translate(w / 2, h / 2); q.scale(k, k); wear.show(q, on, k); q.restore(); } }
-  return { portrait, resize, frame, event, reset, title, paint, toWorld, set calm(v) { calm = v; }, get calm() { return calm; }, get H() { return H; }, get youY() { return youY; } };
+  return { portrait, resize, frame, event, reset, title, paint, toWorld, set calm(v) { calm = v; }, get calm() { return calm; }, get quality() { return quality; }, set quality(v) { if (v === quality) return; quality = v; dpr = Math.min(devicePixelRatio || 1, 2.5) * v; canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); }, get H() { return H; }, get youY() { return youY; } };
 }

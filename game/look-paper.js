@@ -96,7 +96,7 @@ function face(g, K, c, f, d) {
 }
 
 const S = {
-  piece: (q, p, col, k) => lay(q, p, col, k, 1.3, 0.4), soft: 0.4,
+  hides: true, piece: (q, p, col, k) => lay(q, p, col, k, 1.3, 0.4), soft: 0.4,
   reels: REELS, words: WORDS, dyes: { jumpy: '#f6cf52' }, bake, tile, skid: 'rgba(40,28,24,.42)', barBack: 'rgba(31,27,24,.82)',
   colours: { ink: INK, pale: CREAM, blue: '#3f86ff', red: RED, gold: GOLD, orange: ORANGE, scraps: ['#2b8186', '#8b9a3a', CREAM, '#b9684a', '#7d5a8c'] },
   back(K) { // a long chain: the sun comes out from under you
