@@ -1,0 +1,29 @@
+// The game as the phone app sees it: www/index.html with a pretend wwNative that behaves like the stores and the ad
+// network, slow and unreliable included. node app/build.mjs (npm ci in app/ first), then node test/app.mjs
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const page_ = readFileSync('app/www/index.html', 'utf8').replace(/<script>[\s\S]*?<\/script>\n(?=<script type="module">)/, '<script>window.wwNative = window.__pretend</script>\n');
+const web = createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(page_); }).listen(0, '127.0.0.1'); await new Promise((r) => web.once('listening', r));
+const b = await chromium.launch(), fails = [], ok = (v, w) => { console.log(`${v ? 'ok  ' : 'FAIL'} ${w}`); if (!v) fails.push(w); };
+async function open(save, how = {}) {
+  const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage(); p.setDefaultTimeout(12000); p.on('pageerror', (e) => ok(false, String(e)));
+  await p.addInitScript(([v, h]) => {
+    if (!localStorage.getItem('wrongway.v2')) localStorage.setItem('wrongway.v2', JSON.stringify(v)); const said = (window.__said = []), own = [...(h.own || [])], wait = (ms, x) => new Promise((r) => setTimeout(r, ms, x));
+    window.__pretend = { platform: 'ios', buzz: (k) => said.push(['buzz', k]), share: async (o) => said.push(['share', o.text]), notes: { allow: async () => true, lay: async (l) => said.push(['lay', l.length, l.map((n) => new Date(n.at).getHours())]) },
+      shop: { products: async (l) => { if (h.offline) throw new Error('offline'); return l.map((id) => ({ id, price: '3,99 €' })); }, buy: async (id) => { said.push(['buy', id]); await wait(50); if (h.buy === 'throw') throw new Error('x'); if (!h.buy) own.push(id); return h.buy || 'bought'; }, owned: async () => own, restore: async () => [...own, 'wrongway.noads'], onChange() {} },
+      ads: { warm: () => said.push(['warm']), ready: () => !h.noAds, rewarded: async () => { said.push(['rewarded']); return wait(200, true); }, interstitial: async () => { said.push(['interstitial']); return wait(200, true); }, hasPrivacyForm: () => true, privacyForm: async () => said.push(['form']) } };
+  }, [{ lesson: false, wall: false, settings: { sound: false, share: true, ...how.settings }, ...save }, how]);
+  await p.goto(`http://127.0.0.1:${web.address().port}/?stage`); await p.waitForFunction(() => window.__ww); return p;
+}
+const said = (p) => p.evaluate(() => window.__said), R = (o) => ({ total: 60e6, day: '', got: [0, 0, 0], done: [false, false, false], days: 0, bestDays: 0, lastDay: '', pardoned: '', paints: ['plain'], paint: 'plain', ...o });
+const end = (p, t = 20, pay = 1000) => p.evaluate(([a, c]) => { const s = window.__ww.s; s.t = a; s.pay = c; s.me.dead = true; s.over = true; s.cause = 'pod'; }, [t, pay]);
+const charges = { wrongway: 1, menacing: 1, runs10: 1, d100: 1 }, day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+await Promise.all([
+  (async () => { const p = await open({ runs: 7, best: 9e9, charges, rewards: R() }); await p.click('#drive'); await end(p); await p.click('#more-yes'); await p.waitForFunction(() => window.__ww.s.revived === 1); ok((await said(p)).some((x) => x[0] === 'rewarded'), 'a watched ad puts you back'); await end(p); await p.waitForSelector('#end:not([hidden])'); await p.click('#share'); ok((await said(p)).some((x) => x[0] === 'share'), "shares through the phone's own sheet"); await p.click('#to-home'); await p.click('#open-shop'); ok(/3,99 €/.test(await p.textContent('#goods')) && !/Test/.test(await p.textContent('#shop')), "shows the store's own prices, and no test label"); await p.click('#goods .btn.buy >> nth=0'); await p.waitForFunction(() => window.__said.some((x) => x[0] === 'buy')); ok(true, 'buying goes to the store'); await p.click('#shop [data-back]'); await p.click('#open-settings'); ok(await p.isVisible('#row-ads') && await p.isVisible('#row-remind') && !(await p.isVisible('#row-share')), 'settings show what the phone can do'); })(),
+  (async () => { const p = await open({ runs: 7, best: 9e9, charges, rewards: R() }, { noAds: true, offline: true }); await p.click('#drive'); await end(p); await p.waitForSelector('#end:not([hidden])'); ok(!(await p.isVisible('#double')), 'no ad ready: nothing is offered for one'); await p.click('#to-home'); await p.click('#open-shop'); await p.waitForTimeout(200); ok(!/[$€]/.test(await p.textContent('#goods')) && await p.isDisabled('#goods .btn.buy >> nth=0'), 'no signal: no made-up prices'); })(),
+  (async () => { const p = await open({ runs: 7, charges, rewards: R() }, { own: ['wrongway.immunity'] }); await p.waitForTimeout(200); await p.click('#drive'); await end(p); await p.click('#more-yes'); await p.waitForFunction(() => window.__ww.s.revived === 1); ok(!(await said(p)).some((x) => x[0] === 'rewarded'), 'owned on this store account: no ads, and it knew at launch'); })(),
+  (async () => { const p = await open({ runs: 3, charges, rewards: R({ days: 1, bestDays: 1, lastDay: day(-1) }) }); await p.click('#daily'); await end(p); await p.waitForSelector('#end:not([hidden])'); await p.click('#to-home'); await p.waitForSelector('#ask:not([hidden])'); await p.click('#ask .go'); await p.waitForFunction(() => window.__said.some((x) => x[0] === 'lay' && x[1] === 7)); ok((await said(p)).filter((x) => x[0] === 'lay').at(-1)[2].every((h) => h === 18), 'a second day at large: one question, then a week of reminders at six'); })(),
+].map((x) => x.catch((e) => ok(false, e.message.split('\n')[0]))));
+await b.close(); web.close(); process.exit(fails.length ? 1 : 0);
