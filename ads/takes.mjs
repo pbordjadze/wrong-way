@@ -23,7 +23,7 @@ const clip = (from, car, type, f, before, after, more = () => 0, n = 500, secs =
 HANDS.steady = (s, t, AD) => { const w = s.cars.find((c) => c.wall !== undefined && c.state === 'drive' && c.z < 1000 && c.z > 100); if (w && !s.cars.some((c) => c.state === 'drive' && c.wall === undefined && c.z > -40 && c.z < w.z)) { if (AD.mem.wall !== w.wall) { AD.mem.wall = w.wall; const near = s.cars.filter((c) => c.wall === w.wall && c.kind === 'cop').sort((a, b) => Math.abs(a.x - 215) - Math.abs(b.x - 215))[0]; AD.mem.wx = near ? near.x + 6 : s.me.x; } return AD.mem.wx; } };
 export const TAKES = {
   // cars that agree with everything, and one that can't
-  agree: { list: [0, 1].flatMap((from) => runs(700, { from, bot: { react: 0.14, jit: 5 }, hand: 'lorry' })), secs: 18, score: (r) => {
+  agree: { list: [0, 1].flatMap((from) => runs(1500, { from, bot: { react: 0.14, jit: 5 }, hand: 'lorry' })), secs: 18, score: (r) => {
     if (r.cause !== 'lorry' || r.t < 11 || r.t > 16.8) return null; const d = first(r, 'die')[0], w = d - 11.2, F = all(r, 'flinch', w).map((e) => e[0]), g = F.slice(1).map((x, i) => x - F[i]), last = d - F.at(-1);
     if (F.length < 8 || F[0] - w > 1 || last < 1 || last > 2.2 || all(r, 'burn', w).length || first(r, 'die')[4] < 120 || first(r, 'die')[4] > 310) return null;
     return { score: pile(r, w, d) * 0.7 - g.filter((x) => x < 0.6).length * 0.8 - Math.max(...g) * 1.5, start: F[0] - 0.35, die: d - F[0] + 0.35 }; } },
@@ -49,9 +49,9 @@ export const TAKES = {
 };
 
 // The quiz: stop just before a row, try pointing at each car in it, and keep a row whose three answers differ most.
-const ROW = (s) => { const L = s.cars.filter((c) => c.state === 'drive' && c.z > 200 && c.z < 560).sort((a, b) => a.z - b.z); if (L.length < 5 || s.t < 4 || s.cars.some((c) => c.fear > 0 || (c.state !== 'drive' && c.z > -500)) || s.burn > 0 || s.chain > 9 || L[0].z < 235 || L[0].z > 290 || s.lead < 0.5 || s.cars.some((c) => c.z > -60 && c.z < 200 && c.state === 'drive')) return null; return L; };
+const ROW = (s) => { const L = s.cars.filter((c) => c.state === 'drive' && c.z > 200 && c.z < 560).sort((a, b) => a.z - b.z); if (L.length < 5 || s.t < 4 || s.cars.some((c) => c.fear > 0 || (c.state !== 'drive' && c.z > -330)) || s.burn > 0 || s.chain > 9 || L[0].z < 235 || L[0].z > 310 || s.lead < 0.5 || s.cars.some((c) => c.z > -60 && c.z < 200 && c.state === 'drive')) return null; return L; };
 async function quiz() {
-  const list = [1, 2, 3].flatMap((from) => runs(900, { from })), A = await scan(list, 14, 4, ROW), asks = [];
+  const list = [1, 2, 3].flatMap((from) => runs(1800, { from })), A = await scan(list, 14, 4, ROW), asks = [];
   for (const r of A) if (r.stop) { const row = r.stop.row.filter((c) => c[2] < r.stop.row[0][2] + 90); if (row.length < 4 || !row.some((c) => c[0] === 'lorry' || c[0] === 'tanker')) continue; row.forEach((c, i) => asks.push({ key: `${r.seed}/${r.from}`, seed: r.seed, rseed: r.rseed, bot: r.bot, from: r.from, stop: r.stop.t, aim: c[1], kind: c[0], z: c[2], i })); }
   console.log(`quiz: ${asks.length / 5 | 0} rows to try`);
   const R = await scan(asks.map((a) => ({ ...a, aimAt: a.aim, aimFrom: a.stop })), 18, 4, null, 2.6), by = new Map();

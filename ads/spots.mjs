@@ -30,7 +30,7 @@ export const SPOTS = {
           if (!m.said && m.l && m.l.z < 760) { m.said = t; AD.voice('lorry', 0, 1.25); }
           O.finger(s);
           for (const b of m.b) { const c = s.cars.find((k) => k.id === b.id); if (!c || c.z < -30 || t - b.t > 1.25 || m.said && t > m.said + 0.3) continue; const [x, y] = O.at(c.x, c.z); O.bubble(x, y - 60, b.text, Math.min((t - b.t) / 0.14, (1.25 - t + b.t) / 0.1)); }
-          if (m.said && !s.me.dead) { const [x, y] = O.at(m.l.x, m.l.z); O.bubble(x, y - 120, "I'm a large lorry model. I can't turn.", (t - m.said) / 0.15, { size: 54, max: 560, fill: '#ffc83c' }); }
+          if (m.said && m.l.z < 600 && !s.me.dead) { m.sh ??= t; const [x, y] = O.at(m.l.x, m.l.z); O.bubble(x, y - 120, "I'm a large lorry model. I can't turn.", (t - m.sh) / 0.15, { size: 54, max: 560, fill: '#ffc83c' }); }
           O.cap(t, -1, 2.1, 'every car is an AI now', 300, { size: 70, max: 1010 }); O.cap(t, 2.3, 4.6, 'they agree with everything', 300, { size: 70, max: 1010 });
         } },
       end(),
@@ -90,7 +90,7 @@ export const SPOTS = {
 
   // 5. There is never a gap.
   'no-gap': {
-    shots: [
+    look: 'tour', shots: [
       { ...wall, start: wall.start + 1.4, dur: 6.2, vars: { at: wall.at - 1.4, noScore: 1, clean: 1 }, rate: (t) => (t < 0.7 ? 1 : 0.42),
         draw: (O, t, s, AD) => { const m = AD.mem; for (const e of AD.events) if (e.type === 'strike') { m.hit = t; }
           if (!m.hit) { O.cap(t, -1, 1.25, 'there is no gap', 330, { size: 96 }); O.cap(t, 1.3, 2.6, "there's never a gap", 330, { size: 96, max: 940 }); if (t > 2.65) O.say('HOLD', 1020, { size: 170 + Math.sin(t * 40) * 3, k: (t - 2.65) / 0.12, col: O.GOLD }); }
@@ -116,16 +116,17 @@ export const SPOTS = {
 
   // 6. The trailer.
   trailer: {
+    look: 'tour', // every place drawn by a different hand, as in the game, and torn open at the wall
     music: (t) => ({ running: t < 18.4, dead: false, place: t < 3.4 ? 'expressway' : 'bridge', v: 420, chain: t < 1.9 ? 1 : Math.min(26, 5 + t * 1.9), lead: 1 }),
     shots: [
-      { look: 'film', vars: { noScore: 1, clean: 2 }, ...court, dur: 1.9, draw: (O, t, s, AD) => { AD.ghost = 1; O.cap(t, -1, 9, 'Everything drives itself now.', 620, { size: 104, max: 900 }); } },
-      { look: 'film', vars: { noScore: 1, clean: 2 }, ...court, start: court.crash + 0.2, dur: 1.8, draw: (O, t, s) => { O.cap(t, 0, 9, 'Except you.', 620, { size: 120 }); } },
-      { look: 'paper', vars: { noScore: 1, clean: 2 }, ...take('pileup'), dur: 1.7 }, { look: 'film', vars: { noScore: 1, clean: 2 }, ...take('tanker'), dur: 1.9 },
-      { look: 'beam', vars: { noScore: 1, clean: 2 }, ...take('hunter'), dur: 1.6, draw: (O, t) => { O.cap(t, 0, 9, 'Some of them mind.', 420, { size: 92 }); } },
-      { look: 'paper', vars: { noScore: 1, clean: 2 }, ...take('cops'), dur: 1.6, draw: (O, t) => O.cap(t, 0, 9, 'Some of them really mind.', 420, { size: 92 }) },
-      { look: 'beam', vars: { noScore: 1, clean: 2 }, ...take('street'), dur: 1.7 },
-      { look: 'paper', vars: { noScore: 1, clean: 2 }, ...take('burn'), dur: 2.7 },
-      { look: 'film', vars: { noScore: 1, clean: 2 }, ...take('strike'), start: T.strike[0].start - 0.2, dur: 3.6, rate: (t) => (t < 1 ? 0.75 : 1), draw: (O, t, s, AD) => { for (const e of AD.events) if (e.type === 'strike') AD.mem.h = t; if (!AD.mem.h) O.cap(t, 0, 9, 'Hold your nerve.', 420, { size: 104, max: 940 }); } },
+      { vars: { noScore: 1, clean: 2 }, ...court, dur: 1.9, draw: (O, t, s, AD) => { AD.ghost = 1; O.cap(t, -1, 9, 'Everything drives itself now.', 620, { size: 104, max: 900 }); } },
+      { vars: { noScore: 1, clean: 2 }, ...court, start: court.crash + 0.2, dur: 1.8, draw: (O, t, s) => { O.cap(t, 0, 9, 'Except you.', 620, { size: 120 }); } },
+      { vars: { noScore: 1, clean: 2 }, ...take('pileup'), dur: 1.7 }, { vars: { noScore: 1, clean: 2 }, ...take('tanker'), dur: 1.9 },
+      { vars: { noScore: 1, clean: 2 }, ...take('hunter'), dur: 1.6, draw: (O, t) => { O.cap(t, 0, 9, 'Some of them mind.', 420, { size: 92 }); } },
+      { vars: { noScore: 1, clean: 2 }, ...take('cops'), dur: 1.6, draw: (O, t) => O.cap(t, 0, 9, 'Some of them really mind.', 420, { size: 92 }) },
+      { vars: { noScore: 1, clean: 2 }, ...take('street'), dur: 1.7 },
+      { vars: { noScore: 1, clean: 2 }, ...take('burn'), dur: 2.7 },
+      { vars: { noScore: 1, clean: 2 }, ...take('strike'), start: T.strike[0].start - 0.2, dur: 3.6, rate: (t) => (t < 1 ? 0.75 : 1), draw: (O, t, s, AD) => { for (const e of AD.events) if (e.type === 'strike') AD.mem.h = t; if (!AD.mem.h) O.cap(t, 0, 9, 'Hold your nerve.', 420, { size: 104, max: 940 }); } },
       end(),
     ] },
 };

@@ -1,93 +1,87 @@
 {
  "agree": [
-  { "seed": 6483, "rseed": 494, "bot": { "react": 0.14, "jit": 5 }, "from": 1, "hand": "lorry", "score": 0.955000000000001, "start": 3.77, "die": 10.659999999999998 },
-  { "seed": 4923, "rseed": 374, "bot": { "react": 0.14, "jit": 5 }, "from": 0, "hand": "lorry", "score": 0.6500000000000008, "start": 2.27, "die": 11.51 },
-  { "seed": 971, "rseed": 70, "bot": { "react": 0.14, "jit": 5 }, "from": 0, "hand": "lorry", "score": -0.07999999999999985, "start": 2.12, "die": 10.95 },
-  { "seed": 3818, "rseed": 289, "bot": { "react": 0.14, "jit": 5 }, "from": 0, "hand": "lorry", "score": -0.3750000000000009, "start": 2.27, "die": 10.729999999999999 },
-  { "seed": 6847, "rseed": 522, "bot": { "react": 0.14, "jit": 5 }, "from": 1, "hand": "lorry", "score": -0.5550000000000002, "start": 1.9699999999999998, "die": 11.399999999999999 }
+  { "seed": 15557, "rseed": 1192, "bot": { "react": 0.14, "jit": 5 }, "from": 1, "hand": "lorry", "score": -1.4350000000000005, "start": 1.8199999999999998, "die": 11.43 },
+  { "seed": 14595, "rseed": 1118, "bot": { "react": 0.14, "jit": 5 }, "from": 0, "hand": "lorry", "score": -1.6049999999999995, "start": 1.5499999999999998, "die": 10.68 },
+  { "seed": 6236, "rseed": 475, "bot": { "react": 0.14, "jit": 5 }, "from": 0, "hand": "lorry", "score": -3.7600000000000002, "start": 4.87, "die": 11.4 },
+  { "seed": 12788, "rseed": 979, "bot": { "react": 0.14, "jit": 5 }, "from": 1, "hand": "lorry", "score": -4.855000000000002, "start": 2.13, "die": 11.27 },
+  { "seed": 4468, "rseed": 339, "bot": { "react": 0.14, "jit": 5 }, "from": 0, "hand": "lorry", "score": -5.175000000000001, "start": 1.5499999999999998, "die": 10.649999999999999 }
  ],
  "courteous": [
-  { "seed": 17598, "rseed": 1349, "bot": { "react": 0.12, "jit": 4 }, "from": 0, "hand": "late", "score": 70, "start": 1, "crash": 3.6500000000000004 },
-  { "seed": 26763, "rseed": 2054, "bot": { "react": 0.12, "jit": 4 }, "from": 0, "hand": "late", "score": 65, "start": 1, "crash": 3.55 },
-  { "seed": 7900, "rseed": 603, "bot": { "react": 0.12, "jit": 4 }, "from": 0, "hand": "late", "score": 61.5, "start": 1, "crash": 3.6500000000000004 },
-  { "seed": 17559, "rseed": 1346, "bot": { "react": 0.12, "jit": 4 }, "from": 0, "hand": "late", "score": 59.5, "start": 1, "crash": 3.6500000000000004 },
-  { "seed": 7627, "rseed": 582, "bot": { "react": 0.12, "jit": 4 }, "from": 0, "hand": "late", "score": 59, "start": 1, "crash": 3.5 }
+  { "seed": 9343, "rseed": 714, "bot": { "react": 0.12, "jit": 4 }, "from": 0, "hand": "late", "score": 63.5, "start": 1, "crash": 3.9699999999999998 }
  ],
  "wall": [
-  { "seed": 1725, "rseed": 128, "bot": { "react": 0.07, "jit": 2 }, "from": 0, "hand": "steady", "score": -0.4166666666666667, "start": 44.65, "at": 3.2 },
-  { "seed": 9538, "rseed": 729, "bot": { "react": 0.07, "jit": 2 }, "from": 0, "hand": "steady", "score": -0.4166666666666667, "start": 44.8, "at": 3.2 },
-  { "seed": 12697, "rseed": 972, "bot": { "react": 0.07, "jit": 2 }, "from": 0, "hand": "steady", "score": -0.4166666666666667, "start": 44, "at": 3.2 },
-  { "seed": 152, "rseed": 7, "bot": { "react": 0.07, "jit": 2 }, "from": 0, "hand": "steady", "score": -2.4166666666666665, "start": 45.4, "at": 3.2 },
-  { "seed": 633, "rseed": 44, "bot": { "react": 0.07, "jit": 2 }, "from": 0, "hand": "steady", "score": -2.4166666666666665, "start": 44.12, "at": 3.2 }
+  { "seed": 1504, "rseed": 111, "bot": { "react": 0.07, "jit": 2 }, "from": 0, "hand": "steady", "score": -2.4166666666666665, "start": 35.37, "at": 3.2 },
+  { "seed": 2635, "rseed": 198, "bot": { "react": 0.07, "jit": 2 }, "from": 0, "hand": "steady", "score": -2.4166666666666665, "start": 35.199999999999996, "at": 3.2 },
+  { "seed": 5183, "rseed": 394, "bot": { "react": 0.07, "jit": 2 }, "from": 0, "hand": "steady", "score": -2.4166666666666665, "start": 34.629999999999995, "at": 3.2 },
+  { "seed": 11709, "rseed": 896, "bot": { "react": 0.07, "jit": 2 }, "from": 0, "hand": "steady", "score": -2.4166666666666665, "start": 36.37, "at": 3.2 },
+  { "seed": 178, "rseed": 9, "bot": { "react": 0.07, "jit": 2 }, "from": 0, "hand": "steady", "score": -4.416666666666667, "start": 35.9, "at": 3.2 }
  ],
  "charges": [
-  { "seed": 1621, "rseed": 120, "bot": { "react": 0.15, "jit": 6 }, "from": 3, "car": "hatch", "score": 16.4, "start": 6.5, "die": 12.5 },
-  { "seed": 9369, "rseed": 716, "bot": { "react": 0.15, "jit": 6 }, "from": 3, "car": "hatch", "score": 16.4, "start": 4.25, "die": 12.5 },
-  { "seed": 3506, "rseed": 265, "bot": { "react": 0.15, "jit": 6 }, "from": 3, "car": "hatch", "score": 16.2, "start": 6.300000000000001, "die": 12.5 },
-  { "seed": 3857, "rseed": 292, "bot": { "react": 0.15, "jit": 6 }, "from": 3, "car": "hatch", "score": 16.2, "start": 3.2699999999999996, "die": 12.5 },
-  { "seed": 11904, "rseed": 911, "bot": { "react": 0.15, "jit": 6 }, "from": 3, "car": "hatch", "score": 16.2, "start": 2.0500000000000007, "die": 12.5 }
+  { "seed": 7601, "rseed": 580, "bot": { "react": 0.15, "jit": 6 }, "from": 3, "car": "hatch", "score": 16.8, "start": 3.4800000000000004, "die": 12.5 },
+  { "seed": 13659, "rseed": 1046, "bot": { "react": 0.15, "jit": 6 }, "from": 3, "car": "hatch", "score": 16.6, "start": 5.280000000000001, "die": 12.5 },
+  { "seed": 8329, "rseed": 636, "bot": { "react": 0.15, "jit": 6 }, "from": 4, "car": "hatch", "score": 16.4, "start": 1.6, "die": 12.370000000000001 },
+  { "seed": 5222, "rseed": 397, "bot": { "react": 0.15, "jit": 6 }, "from": 3, "car": "hatch", "score": 16.2, "start": 1.6500000000000004, "die": 12.5 },
+  { "seed": 12281, "rseed": 940, "bot": { "react": 0.15, "jit": 6 }, "from": 3, "car": "hatch", "score": 16.2, "start": 4.199999999999999, "die": 12.5 }
  ],
  "pileup": [
-  { "seed": 1114, "rseed": 81, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "icecream", "score": 7.5, "start": 4.9799999999999995, "at": 0.9 },
-  { "seed": 2076, "rseed": 155, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "icecream", "score": 7.5, "start": 5.119999999999999, "at": 0.9 },
-  { "seed": 2713, "rseed": 204, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "icecream", "score": 7.5, "start": 18.470000000000002, "at": 0.9 },
-  { "seed": 4455, "rseed": 338, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "icecream", "score": 7.5, "start": 2.87, "at": 0.9 },
-  { "seed": 5170, "rseed": 393, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "icecream", "score": 7.5, "start": 7.68, "at": 0.9 }
+  { "seed": 1803, "rseed": 134, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "icecream", "score": 8, "start": 18, "at": 0.9 },
+  { "seed": 360, "rseed": 23, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "icecream", "score": 7.5, "start": 6.449999999999999, "at": 0.9 },
+  { "seed": 1361, "rseed": 100, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "icecream", "score": 7.5, "start": 16.580000000000002, "at": 0.9 },
+  { "seed": 2973, "rseed": 224, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "icecream", "score": 7.5, "start": 3, "at": 0.9 },
+  { "seed": 3233, "rseed": 244, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "icecream", "score": 7.5, "start": 8.219999999999999, "at": 0.9 }
  ],
  "tanker": [
-  { "seed": 6249, "rseed": 476, "bot": { "react": 0.12, "jit": 4 }, "from": 2, "car": "racer", "score": 9.5, "start": 9.65, "at": 0.75 },
-  { "seed": 1647, "rseed": 122, "bot": { "react": 0.12, "jit": 4 }, "from": 2, "car": "racer", "score": 9, "start": 20.22, "at": 0.75 },
-  { "seed": 5118, "rseed": 389, "bot": { "react": 0.12, "jit": 4 }, "from": 2, "car": "racer", "score": 9, "start": 8.9, "at": 0.75 },
-  { "seed": 5820, "rseed": 443, "bot": { "react": 0.12, "jit": 4 }, "from": 2, "car": "racer", "score": 9, "start": 11.17, "at": 0.75 },
-  { "seed": 581, "rseed": 40, "bot": { "react": 0.12, "jit": 4 }, "from": 2, "car": "racer", "score": 8, "start": 17.83, "at": 0.75 }
+  { "seed": 1101, "rseed": 80, "bot": { "react": 0.12, "jit": 4 }, "from": 2, "car": "racer", "score": 8, "start": 19.55, "at": 0.75 },
+  { "seed": 2050, "rseed": 153, "bot": { "react": 0.12, "jit": 4 }, "from": 2, "car": "racer", "score": 8, "start": 15.17, "at": 0.75 },
+  { "seed": 2661, "rseed": 200, "bot": { "react": 0.12, "jit": 4 }, "from": 2, "car": "racer", "score": 8, "start": 8.35, "at": 0.75 },
+  { "seed": 3844, "rseed": 291, "bot": { "react": 0.12, "jit": 4 }, "from": 2, "car": "racer", "score": 8, "start": 16.5, "at": 0.75 },
+  { "seed": 4156, "rseed": 315, "bot": { "react": 0.12, "jit": 4 }, "from": 2, "car": "racer", "score": 8, "start": 15.5, "at": 0.75 }
  ],
  "hunter": [
-  { "seed": 5885, "rseed": 448, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "car": "dodgem", "score": 10.5, "start": 18.32, "at": 0.9 },
-  { "seed": 334, "rseed": 21, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "car": "dodgem", "score": 10, "start": 9.549999999999999, "at": 0.9 },
-  { "seed": 1959, "rseed": 146, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "car": "dodgem", "score": 10, "start": 19.28, "at": 0.9 },
-  { "seed": 3129, "rseed": 236, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "car": "dodgem", "score": 10, "start": 18.78, "at": 0.9 },
-  { "seed": 2323, "rseed": 174, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "car": "dodgem", "score": 9, "start": 19.3, "at": 0.9 }
+  { "seed": 3597, "rseed": 272, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "car": "dodgem", "score": 9, "start": 15.63, "at": 0.9 },
+  { "seed": 2388, "rseed": 179, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "car": "dodgem", "score": 8.5, "start": 17.400000000000002, "at": 0.9 },
+  { "seed": 3038, "rseed": 229, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "car": "dodgem", "score": 8, "start": 15.53, "at": 0.9 },
+  { "seed": 3337, "rseed": 252, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "car": "dodgem", "score": 7.5, "start": 14.23, "at": 0.9 },
+  { "seed": 594, "rseed": 41, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "car": "dodgem", "score": 7, "start": 18.520000000000003, "at": 0.9 }
  ],
  "street": [
-  { "seed": 1452, "rseed": 107, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hearse", "score": 9.5, "start": 9.27, "at": 1 },
-  { "seed": 5183, "rseed": 394, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hearse", "score": 9.5, "start": 22.18, "at": 1 },
-  { "seed": 1400, "rseed": 103, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hearse", "score": 9, "start": 15.379999999999999, "at": 1 },
-  { "seed": 1855, "rseed": 138, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hearse", "score": 8.5, "start": 12.57, "at": 1 },
-  { "seed": 4637, "rseed": 352, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hearse", "score": 8.5, "start": 8.5, "at": 1 }
+  { "seed": 984, "rseed": 71, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hearse", "score": 10, "start": 13.33, "at": 1 },
+  { "seed": 750, "rseed": 53, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hearse", "score": 9, "start": 14.23, "at": 1 },
+  { "seed": 4169, "rseed": 316, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hearse", "score": 9, "start": 16.45, "at": 1 },
+  { "seed": 1647, "rseed": 122, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hearse", "score": 8.5, "start": 7.779999999999999, "at": 1 },
+  { "seed": 3480, "rseed": 263, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hearse", "score": 8.5, "start": 20.13, "at": 1 }
  ],
  "burn": [
-  { "seed": 5261, "rseed": 400, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hatch", "score": 12.5, "start": 10.4, "at": 0.6 },
-  { "seed": 9109, "rseed": 696, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hatch", "score": 12, "start": 8.950000000000001, "at": 0.6 },
-  { "seed": 3311, "rseed": 250, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hatch", "score": 11.5, "start": 21.619999999999997, "at": 0.6 },
-  { "seed": 8030, "rseed": 613, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hatch", "score": 11.5, "start": 7.37, "at": 0.6 },
-  { "seed": 594, "rseed": 41, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hatch", "score": 11, "start": 9.73, "at": 0.6 }
+  { "seed": 5001, "rseed": 380, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hatch", "score": 13, "start": 20.099999999999998, "at": 0.6 },
+  { "seed": 1452, "rseed": 107, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hatch", "score": 12.5, "start": 17.369999999999997, "at": 0.6 },
+  { "seed": 399, "rseed": 26, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hatch", "score": 11.5, "start": 9.08, "at": 0.6 },
+  { "seed": 4000, "rseed": 303, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hatch", "score": 11.5, "start": 18.349999999999998, "at": 0.6 },
+  { "seed": 4156, "rseed": 315, "bot": { "react": 0.12, "jit": 4 }, "from": 4, "car": "hatch", "score": 11.5, "start": 5.53, "at": 0.6 }
  ],
  "strike": [
-  { "seed": 451, "rseed": 30, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "hatch", "hand": "steady", "score": -0.5, "start": 52.02, "at": 0.9 },
-  { "seed": 581, "rseed": 40, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "hatch", "hand": "steady", "score": -0.5, "start": 50.33, "at": 0.9 },
-  { "seed": 646, "rseed": 45, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "hatch", "hand": "steady", "score": -0.5, "start": 51.63, "at": 0.9 },
-  { "seed": 841, "rseed": 60, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "hatch", "hand": "steady", "score": -0.5, "start": 50.230000000000004, "at": 0.9 },
-  { "seed": 984, "rseed": 71, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "hatch", "hand": "steady", "score": -0.5, "start": 53.120000000000005, "at": 0.9 }
+  { "seed": 178, "rseed": 9, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "hatch", "hand": "steady", "score": -0.5, "start": 41.870000000000005, "at": 0.9 },
+  { "seed": 295, "rseed": 18, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "hatch", "hand": "steady", "score": -0.5, "start": 41.17, "at": 0.9 },
+  { "seed": 451, "rseed": 30, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "hatch", "hand": "steady", "score": -0.5, "start": 41.95, "at": 0.9 },
+  { "seed": 815, "rseed": 58, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "hatch", "hand": "steady", "score": -0.5, "start": 43.13, "at": 0.9 },
+  { "seed": 1647, "rseed": 122, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "car": "hatch", "hand": "steady", "score": -0.5, "start": 41.65, "at": 0.9 }
  ],
  "quiz": [
-  { "score": 5, "key": "10695/3", "seed": 10695, "rseed": 818, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "stop": 6.416666666666667, "aim": 308, "kind": "pod", "z": 305.11364777634566, "i": 3, "w": 4, "died": false, "boom": false, "pick": [ { "aim": 122, "z": 349.1821505862915, "w": 1, "died": true, "boom": false, "kind": "lorry" }, { "aim": 308, "z": 305.11364777634566, "w": 4, "died": false, "boom": false, "kind": "pod" }, { "aim": 370, "z": 297.72458842505415, "w": 11, "died": false, "boom": false, "kind": "pod" } ] },
-  { "score": 3.5, "key": "11059/2", "seed": 11059, "rseed": 846, "bot": { "react": 0.12, "jit": 4 }, "from": 2, "stop": 10.816666666666666, "aim": 308, "kind": "pod", "z": 304.3331308126457, "i": 2, "w": 3, "died": false, "boom": false, "pick": [ { "aim": 246, "z": 297.4468370176859, "w": 8, "died": false, "boom": false, "kind": "pod" }, { "aim": 308, "z": 304.3331308126457, "w": 3, "died": false, "boom": false, "kind": "pod" }, { "aim": 370, "z": 287.82022183658637, "w": 4, "died": true, "boom": false, "kind": "pod" } ] },
-  { "score": 2, "key": "8173/2", "seed": 8173, "rseed": 624, "bot": { "react": 0.12, "jit": 4 }, "from": 2, "stop": 7.45, "aim": 122, "kind": "pod", "z": 285.5955982553492, "i": 0, "w": 4, "died": false, "boom": false, "pick": [ { "aim": 60, "z": 288.9258204033318, "w": 4, "died": true, "boom": false, "kind": "pod" }, { "aim": 122, "z": 285.5955982553492, "w": 4, "died": false, "boom": false, "kind": "pod" }, { "aim": 184, "z": 287.555433175126, "w": 8, "died": false, "boom": false, "kind": "pod" } ] },
-  { "score": 1.5, "key": "100/3", "seed": 100, "rseed": 3, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "stop": 4.35, "aim": 184, "kind": "pod", "z": 303.84998146274506, "i": 3, "w": 5, "died": false, "boom": false, "pick": [ { "aim": 122, "z": 283.727374476077, "w": 9, "died": false, "boom": false, "kind": "pod" }, { "aim": 184, "z": 303.84998146274506, "w": 5, "died": false, "boom": false, "kind": "pod" }, { "aim": 308, "z": 357.13101812142344, "w": 1, "died": true, "boom": false, "kind": "lorry" } ] },
-  { "score": -2, "key": "11046/3", "seed": 11046, "rseed": 845, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "stop": 5.4, "aim": 308, "kind": "pod", "z": 293.0695500934016, "i": 1, "w": 6, "died": false, "boom": false, "pick": [ { "aim": 60, "z": 282.4367082478929, "w": 5, "died": true, "boom": false, "kind": "jumpy" }, { "aim": 246, "z": 309.0463036668005, "w": 7, "died": false, "boom": false, "kind": "pod" }, { "aim": 308, "z": 293.0695500934016, "w": 6, "died": false, "boom": false, "kind": "pod" } ] }
+  { "score": 5, "key": "13178/3", "seed": 13178, "rseed": 1009, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "stop": 5.116666666666666, "aim": 246, "kind": "pod", "z": 263.12504713874716, "i": 1, "w": 4, "died": false, "boom": false, "pick": [ { "aim": 246, "z": 263.12504713874716, "w": 4, "died": false, "boom": false, "kind": "pod" }, { "aim": 308, "z": 264.3489978507574, "w": 11, "died": false, "boom": false, "kind": "pod" }, { "aim": 370, "z": 275.9655491237943, "w": 1, "died": true, "boom": false, "kind": "pod" } ] },
+  { "score": -1, "key": "5547/2", "seed": 5547, "rseed": 422, "bot": { "react": 0.12, "jit": 4 }, "from": 2, "stop": 8.25, "aim": 60, "kind": "pod", "z": 306.86523683235635, "i": 2, "w": 10, "died": false, "boom": true, "pick": [ { "aim": 60, "z": 306.86523683235635, "w": 10, "died": false, "boom": true, "kind": "pod" }, { "aim": 184, "z": 297.03858856769864, "w": 11, "died": false, "boom": true, "kind": "pod" }, { "aim": 246, "z": 303.41934174771075, "w": 7, "died": true, "boom": true, "kind": "pod" } ] },
+  { "score": -3.5, "key": "18287/2", "seed": 18287, "rseed": 1402, "bot": { "react": 0.12, "jit": 4 }, "from": 2, "stop": 6.016666666666667, "aim": 308, "kind": "pod", "z": 259.8049585162033, "i": 1, "w": 9, "died": false, "boom": false, "pick": [ { "aim": 184, "z": 261.42941888694884, "w": 10, "died": false, "boom": false, "kind": "pod" }, { "aim": 308, "z": 259.8049585162033, "w": 9, "died": false, "boom": false, "kind": "pod" }, { "aim": 370, "z": 256.3219124990818, "w": 1, "died": true, "boom": false, "kind": "pod" } ] }
  ],
  "cops": [
-  { "seed": 8030, "rseed": 613, "bot": { "react": 0.2, "jit": 5, "nerve": false }, "from": 1, "lead": 0.01, "start": 23, "score": -0.1 },
-  { "seed": 6158, "rseed": 469, "bot": { "react": 0.2, "jit": 5, "nerve": false }, "from": 3, "lead": 0.02, "start": 13, "score": -0.2 },
-  { "seed": 4806, "rseed": 365, "bot": { "react": 0.2, "jit": 5, "nerve": false }, "from": 1, "lead": 0.03, "start": 19.5, "score": -0.3 },
-  { "seed": 10877, "rseed": 832, "bot": { "react": 0.2, "jit": 5, "nerve": false }, "from": 3, "lead": 0.03, "start": 9.5, "score": -0.3 },
-  { "seed": 11592, "rseed": 887, "bot": { "react": 0.2, "jit": 5, "nerve": false }, "from": 3, "lead": 0.03, "start": 13.5, "score": -0.3 }
+  { "seed": 4884, "rseed": 371, "bot": { "react": 0.2, "jit": 5, "nerve": false }, "from": 1, "lead": 0.04, "start": 17, "score": -0.4 },
+  { "seed": 1166, "rseed": 85, "bot": { "react": 0.2, "jit": 5, "nerve": false }, "from": 3, "lead": 0.04, "start": 9, "score": -0.4 },
+  { "seed": 8628, "rseed": 659, "bot": { "react": 0.2, "jit": 5, "nerve": false }, "from": 3, "lead": 0.05, "start": 9.5, "score": -0.5 },
+  { "seed": 7003, "rseed": 534, "bot": { "react": 0.2, "jit": 5, "nerve": false }, "from": 3, "lead": 0.06, "start": 16, "score": -0.6 },
+  { "seed": 11501, "rseed": 880, "bot": { "react": 0.2, "jit": 5, "nerve": false }, "from": 3, "lead": 0.06, "start": 18.5, "score": -0.6 }
  ],
  "update": [
-  { "seed": 2232, "rseed": 167, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "updAt": 3.2, "score": 13, "start": 1.9 },
-  { "seed": 6301, "rseed": 480, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "updAt": 3.2, "score": 11.8, "start": 1.9 },
-  { "seed": 6548, "rseed": 499, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "updAt": 3.2, "score": 11, "start": 1.9 },
-  { "seed": 2895, "rseed": 218, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "updAt": 3.2, "score": 10.600000000000001, "start": 1.9 },
-  { "seed": 3116, "rseed": 235, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "updAt": 3.2, "score": 9.8, "start": 1.9 }
+  { "seed": 1010, "rseed": 73, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "updAt": 3.2, "score": 13.600000000000001, "start": 1.9 },
+  { "seed": 4377, "rseed": 332, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "updAt": 3.2, "score": 11.4, "start": 1.9 },
+  { "seed": 4845, "rseed": 368, "bot": { "react": 0.12, "jit": 4 }, "from": 1, "updAt": 3.2, "score": 11.2, "start": 1.9 },
+  { "seed": 7081, "rseed": 540, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "updAt": 3.2, "score": 10.4, "start": 1.9 },
+  { "seed": 6860, "rseed": 523, "bot": { "react": 0.12, "jit": 4 }, "from": 3, "updAt": 3.2, "score": 9.8, "start": 1.9 }
  ]
 }

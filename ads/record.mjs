@@ -36,7 +36,7 @@ async function film(browser, spot, i, base, dir, only) { // one shot, into numbe
   const n = Math.round(shot.dur * FPS), pre = Math.min(shot.start || 0, 1.5);
   await page.evaluate(([sh, src, pre]) => { AD.t = -1; AD.draw = null; AD.begin(sh); AD.skip(Math.round(((sh.start || 0) - pre) * 60)); for (let k = 0; k < Math.round(pre * 60); k++) AD.step(1); AD.log = []; AD.draw = src ? new Function('O', 't', 's', 'AD', `return (${src})(O, t, s, AD)`) : null; AD.rate = sh.rate ? new Function('t', `return (${sh.rate})(t)`) : () => 1; },
     [{ ...shot, draw: 0, charges: 0, rate: shot.rate?.toString(), hand: shot.hand?.toString() }, shot.draw?.toString(), pre]);
-  const per = 60 / FPS;
+  const per = 60 / FPS; await page.screenshot({ type: 'jpeg' }); // one to throw away: the first can come before the canvas is up
   for (let f = 0; f < n; f++) {
     await page.evaluate(([t, per]) => { for (let k = 0; k < per; k++) { AD.t = t + k / 60; const r = AD.rate(AD.t); AD.step(r); AD.all = k ? [...AD.all, ...AD.events] : AD.events; } AD.events = AD.all; AD.paint(t); }, [f / FPS, per]);
     if (only !== undefined && f !== only) continue;
