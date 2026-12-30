@@ -36,7 +36,7 @@
   };
   AD.voice = (id, pan = 0, vol = 1) => AD.log.push(['v', AD.t, id, pan, vol]); AD.cut = (id) => AD.log.push(['c', AD.t, id]); AD.sfx = (id) => AD.log.push(['x', AD.t, id]);
   AD.skip = (n) => { // get to a moment without drawing it
-    const l = window.__ww.look, f = l.frame; l.frame = () => {}; for (let i = 0; i < n; i++) AD.step(1); l.frame = f; };
+    const l = window.__ww.look, f = l.frame, e = l.event; l.frame = l.event = () => {}; for (let i = 0; i < n; i++) AD.step(1); l.frame = f; l.event = e; }; // events too: nothing painted on the road would scroll away
 
   // ---- the ad's own drawing ----
   const c = AD.canvas = document.createElement('canvas'), g = AD.g = c.getContext('2d');

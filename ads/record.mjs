@@ -25,7 +25,7 @@ export const open = async (browser, { car = 'hatch', charges: had, w = 432, h = 
   await page.addInitScript((save) => { localStorage.setItem('wrongway.v2', save); }, JSON.stringify({ lesson: false, wall: false, place: 4, car, charges, runs: 41, look, settings: { sound: true } }));
   await page.addInitScript({ path: 'ads/page.js' });
   await page.goto(`file://${HTML}?stage&look=${look}`);
-  await page.addStyleTag({ content: `#bar{display:none!important} body>div[style*="safe-area"]{height:${70}px!important} *{animation-duration:0s!important}` });
+  await page.addStyleTag({ content: `#bar,#end .btn{display:none!important} body>div[style*="safe-area"]{height:${70}px!important} *{animation-duration:0s!important}` });
   await page.evaluate(() => Promise.all(['900 40px Overpass', '700 40px Overpass', '400 40px Overpass', "700 40px 'Overpass Mono'", "400 40px 'Overpass Mono'"].map((f) => document.fonts.load(f))));
   return page;
 };

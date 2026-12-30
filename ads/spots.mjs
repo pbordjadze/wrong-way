@@ -1,6 +1,7 @@
 // The ads. Each is a list of shots; a shot is a take (takes.mjs), how long it lasts, and what's drawn over it.
 //   draw(O, t, s, AD): O is the drawing kit in page.js, t the shot's own clock, s the run, AD.events what just happened,
 //   AD.mem this shot's memory, AD.voice(id, pan) speaks a line from ads/voice/lines.json at this moment.
+//   look: which of the game's looks to film it in (an ad can name one for all its shots; Cut Paper if none does)
 //   rate(t): 1 is the game's own speed (its slow motion included), 0 holds the frame.
 // Words stay between y 250 and y 1250, where TikTok, Reels and Shorts put nothing of their own.
 import { load, HANDS } from './takes.mjs';
@@ -11,6 +12,8 @@ export const CARDS = { soon: 'Coming to iPhone. Free.', store: 'Free on the App 
 const i = process.argv.indexOf('--card'), LINE = CARDS[i < 0 ? 'soon' : process.argv[i + 1]];
 const end = (seed, o = {}, draw) => ({ ...take('pileup'), dur: 2.6, rate: () => 0.25, vars: { LINE, bare: 1, ...o }, draw: draw || ((O, t, s, AD) => { if (!AD.mem.hit) { AD.mem.hit = 1; AD.sfx('card'); } O.end(t + 0.05, { line: AD.vars.LINE, tag: AD.vars.tag }); }) });
 
+// the quiz's answers, in the order they're shown: the dull one, the fatal one, the best
+const rank = (p) => (p.died ? 1 : p.w === Math.max(...q.pick.map((x) => (x.died ? 0 : x.w))) ? 2 : 0);
 const agree = take('agree'), wall = take('wall'), q = T.quiz[0], court = take('courteous'), crimes = take('charges');
 
 export const SPOTS = {
@@ -34,7 +37,7 @@ export const SPOTS = {
 
   // 2. A safety announcement from Courteous, the company that drives everyone.
   courteous: {
-    shots: [
+    look: 'beam', shots: [
       { ...court, dur: 14.6, vars: { crash: court.crash, noScore: 1 },
         draw: (O, t, s, AD) => {
           const m = AD.mem, g = O.g, say = (at, id, v) => { m.v ||= {}; if (t >= at && !m.v[id]) { m.v[id] = 1; AD.voice(id, 0, v); } }, crash = AD.vars.crash; AD.ghost = t < 2.2 ? 1 : t < 2.65 ? 1 - O.ease((t - 2.2) / 0.45) : 0;
@@ -60,12 +63,12 @@ export const SPOTS = {
     shots: [
       { ...take('quiz'), start: q.stop - 1.1, dur: 4.4, vars: { pick: q.pick, noScore: 1 }, rate: (t) => (t < 1.1 ? 1 : 0),
         draw: (O, t, s, AD) => { const m = AD.mem; if (!m.v && t > 0.9) { m.v = 1; AD.voice('pick'); }
-          O.cap(t, -1, 9, 'you can only scare one', 330, { size: 78, max: 1000 });
+          O.cap(t, -1, 9, 'you can only scare one', 296, { size: 70, max: 1000 });
           if (t > 1.1) { AD.vars.pick.forEach((p, i) => { const c = s.cars.filter((c) => c.z > 200).sort((a, b) => Math.abs(a.x - p.aim) - Math.abs(b.x - p.aim))[0], [x, y] = O.at(c.x, c.z), k = O.back((t - 1.1 - i * 0.12) / 0.2); if (t < 1.1 + i * 0.12) return; O.tag(x, y, 'ABC'[i], k); });
             const left = 4.4 - t; if (left < 3) { const n = Math.ceil(left); if (m.n !== n) { m.n = n; AD.sfx('tick'); } O.say(String(n), 1130, { size: 190, k: 1, col: O.GOLD }); } } } },
-      ...q.pick.map((p, i) => ({ ...take('quiz'), start: q.stop - 0.05, dur: p.died ? 2.5 : 2.7, aimAt: p.aim, aimFrom: q.stop, vars: { p, i, noScore: 1 },
+      ...[...q.pick.map((p, i) => ({ p, i }))].sort((a, b) => rank(a.p) - rank(b.p)).map(({ p, i }) => ({ ...take('quiz'), start: q.stop - 0.05, dur: p.died ? 1.75 : 2.7, aimAt: p.aim, aimFrom: q.stop, vars: { p, i, noScore: 1 },
         draw: (O, t, s, AD) => { const { p, i } = AD.vars, m = AD.mem; m.w0 ??= s.wrecks; if (t < 0.5) { const [x, y] = O.at(p.aim, p.z); O.tag(x, y, 'ABC'[i], 1 - t); } O.tag(150, 330, 'ABC'[i], 1); const n = s.wrecks - m.w0;
-          if (s.me.dead) O.cap(t, 0, 9, 'no.', 330, { size: 110, x: 560 }); else if (n) { O.say(`${n} car${n > 1 ? 's' : ''}`, 330, { size: 110, x: 560, pop: false, box: true, col: n > 7 ? O.GOLD : O.INK }); } O.finger(s); } })),
+          if (s.me.dead) O.cap(t, 0, 9, p.kind === 'lorry' || p.kind === 'tanker' ? 'not the ' + p.kind : 'no.', 330, { size: 96, x: 570 }); else if (n) { O.say(`${n} car${n > 1 ? 's' : ''}`, 330, { size: 110, x: 560, pop: false, box: true, col: n > 7 ? O.GOLD : O.INK }); } O.finger(s); } })),
       end(),
     ] },
 
@@ -80,7 +83,7 @@ export const SPOTS = {
           O.cap(t, -1, 2, "things I'm being charged with", 330, { size: 78, max: 860 });
           if (t > 2) O.list(m.L, t); else if (m.L.length) O.list(m.L, t, 470); O.finger(s);
         } },
-      { ...crimes, charges: {}, start: crimes.start + crimes.die + 1.7, dur: 2.6, still: true, draw: (O, t, s, AD) => { if (!AD.mem.k) { AD.mem.k = 1; AD.sfx('stamp'); } } },
+      { ...crimes, charges: {}, start: crimes.start + crimes.die + 1.7, dur: 2.6, still: true, vars: { noScore: 1 }, draw: (O, t, s, AD) => { if (!AD.mem.k) { AD.mem.k = 1; AD.sfx('stamp'); } } },
       end(),
     ] },
 
@@ -96,7 +99,7 @@ export const SPOTS = {
 
   // 7. Your car is installing an update.
   update: {
-    shots: [
+    look: 'beam', shots: [
       { ...take('update'), dur: 11, vars: { noScore: 1 },
         draw: (O, t, s, AD) => {
           const m = AD.mem, g = O.g, u = s.upd?.phase; if (u && u !== m.u) { m[u] = t; m.u = u; AD.voice({ warn: 'u1', on: 'u2', after: 'u3' }[u]); }
@@ -114,14 +117,14 @@ export const SPOTS = {
   trailer: {
     music: (t) => ({ running: t < 18.4, dead: false, place: t < 3.4 ? 'expressway' : 'bridge', v: 420, chain: t < 1.9 ? 1 : Math.min(26, 5 + t * 1.9), lead: 1 }),
     shots: [
-      { ...court, dur: 1.9, draw: (O, t, s, AD) => { AD.ghost = 1; O.cap(t, -1, 9, 'Everything drives itself now.', 620, { size: 104, max: 900 }); } },
-      { ...court, start: court.crash + 0.2, dur: 1.8, draw: (O, t, s) => { O.cap(t, 0, 9, 'Except you.', 620, { size: 120 }); } },
-      { ...take('pileup'), dur: 1.7 }, { ...take('tanker'), dur: 1.9 },
-      { ...take('hunter'), dur: 1.6, draw: (O, t) => { O.cap(t, 0, 9, 'Some of them mind.', 420, { size: 92 }); } },
-      { ...take('cops'), dur: 1.6, draw: (O, t) => O.cap(t, 0, 9, 'Some of them really mind.', 420, { size: 92 }) },
-      { ...take('street'), dur: 1.7 },
-      { ...take('burn'), dur: 2.7 },
-      { ...take('strike'), start: T.strike[0].start - 0.2, dur: 3.6, rate: (t) => (t < 1 ? 0.75 : 1), draw: (O, t, s, AD) => { for (const e of AD.events) if (e.type === 'strike') AD.mem.h = t; if (!AD.mem.h) O.cap(t, 0, 9, 'Hold your nerve.', 420, { size: 104, max: 940 }); } },
+      { look: 'film', vars: { noScore: 1 }, ...court, dur: 1.9, draw: (O, t, s, AD) => { AD.ghost = 1; O.cap(t, -1, 9, 'Everything drives itself now.', 620, { size: 104, max: 900 }); } },
+      { look: 'film', vars: { noScore: 1 }, ...court, start: court.crash + 0.2, dur: 1.8, draw: (O, t, s) => { O.cap(t, 0, 9, 'Except you.', 620, { size: 120 }); } },
+      { look: 'paper', vars: { noScore: 1 }, ...take('pileup'), dur: 1.7 }, { look: 'film', vars: { noScore: 1 }, ...take('tanker'), dur: 1.9 },
+      { look: 'beam', vars: { noScore: 1 }, ...take('hunter'), dur: 1.6, draw: (O, t) => { O.cap(t, 0, 9, 'Some of them mind.', 420, { size: 92 }); } },
+      { look: 'paper', vars: { noScore: 1 }, ...take('cops'), dur: 1.6, draw: (O, t) => O.cap(t, 0, 9, 'Some of them really mind.', 420, { size: 92 }) },
+      { look: 'beam', vars: { noScore: 1 }, ...take('street'), dur: 1.7 },
+      { look: 'paper', vars: { noScore: 1 }, ...take('burn'), dur: 2.7 },
+      { look: 'film', vars: { noScore: 1 }, ...take('strike'), start: T.strike[0].start - 0.2, dur: 3.6, rate: (t) => (t < 1 ? 0.75 : 1), draw: (O, t, s, AD) => { for (const e of AD.events) if (e.type === 'strike') AD.mem.h = t; if (!AD.mem.h) O.cap(t, 0, 9, 'Hold your nerve.', 420, { size: 104, max: 940 }); } },
       end(),
     ] },
 };
