@@ -104,19 +104,22 @@ export function makeLook(canvas) {
   }
   // everything cut ahead of time, behind the menus, a few milliseconds a frame
   let todo = [], planned = '', gap = 0;
-  function prepare(s, ids = Object.keys(REEL), spend = 4) {
-    const key = `${s.car.id}|${s.paint}|${ids}|${JSON.stringify(s.extras || 0)}`;
+  let theirs = null; // the run they'll drive, once someone's said; until then, whichever is on
+  const prepare = (s, spend = 4) => { theirs = s; return ready(s, undefined, spend); };
+  function ready(s, ids = Object.keys(REEL), spend = 4) {
+    const key = `${s.car.id}|${s.paint}|${ids}|${JSON.stringify(Object.entries(s.extras || {}).filter((x) => x[1]))}`;
     if (key !== planned) {
       planned = key; todo = []; const me = `me:${s.car.id}`; for (let i = letters.size; i < 44; i++) todo.push(() => { if (letters.size < 44) letters.set(`blank ${letters.size}`, document.createElement('canvas')); });
-      for (const id of ids) { for (const b of [0, 1, 2]) todo.push(Object.assign(() => land(id, REEL[id], 0, b), { big: true })); for (const w of WORDS[id] || []) for (const l of w.length > 9 && w.includes(' ') ? split(w) : [w]) for (const b of [0, 1]) todo.push(() => roadWord(l, b)); }
+      for (const id of ids) { for (const b of [0, 1, 2]) todo.push(Object.assign(() => land(id, REEL[id], 0, b), { big: true })); for (const w of [...WORDS[id] || [], 'DRIVE AT THEM']) for (const l of w.length > 9 && w.includes(' ') ? split(w) : [w]) for (const b of [0, 1]) todo.push(() => roadWord(l, b)); }
       for (const dead of [false, true]) for (const b of [0, 1, 2]) { todo.push(() => sprite(me, s.paint || '', b, dead, s.extras)); for (const id of ids) for (const d of REEL[id].dyes) todo.push(() => sprite('pod', d, b, dead)); todo.push(() => sprite('jumpy', '#e9d7a0', b, dead)); for (const q of ['enforcer', 'vip', 'cop']) todo.push(() => sprite(q, '', b, dead)); if (!dead) todo.push(() => sprite('lorry', '', b), () => sprite('tanker', '', b)); }
       for (const v of [0, 1, 2]) { for (const col of [INK, RED]) for (const n of [5, 9]) todo.push(() => beams(0, 0, 1, 9, 50, col, 1, v, 0, n)); for (const [col, n] of [[GOLD, 9], ['#bcd6ff', 9], [BLUE, 6], [RED, 6], [INK, 8]]) todo.push(() => beams(0, 0, -1, 9, 50, col, 1, v, 0, n)); }
-      todo.push(() => { for (const c of ['232,36,47', '61,139,255']) { glow(c, 0, 0, 9, 0.42); glow(c, 0, 0, 9, 0.4); } }, () => { light(); dark(); edge(0); edge(1); }); wear.ready(s.extras, todo);
+      todo.push(() => { for (const c of ['232,36,47', '61,139,255']) { glow(c, 0, 0, 9, 0.42); glow(c, 0, 0, 9, 0.4); } }, () => { light(); dusk(); edge(0); edge(1); }); wear.ready(s.extras, todo);
     }
     if (!todo.length) return false; if (gap > 0) { gap--; return true; }
     const t0 = performance.now(); g.save(); g.setTransform(1, 0, 0, 1, -9999, -9999); do { const f = todo.shift(); f(); if (f.big) { gap = 3; break; } } while (todo.length && performance.now() - t0 < spend); g.restore(); return true;
   }
 
+  function cut(x1, y1, x2, y2, seed, amp = 1) { g.moveTo(x1 + (h(seed) - 0.5) * 2 * amp, y1); g.lineTo(x2 + (h(seed + 0.7) - 0.5) * 2 * amp, y2); }
   function road(reel) {
     g.fillStyle = reel.bg; g.fillRect(-ox - 22, 0, vw / sc + 44, LEN); g.fillStyle = reel.road; g.fillRect(ROAD_L, 0, ROAD_R - ROAD_L, LEN);
     // dye soaked in from the edges
@@ -173,7 +176,7 @@ export function makeLook(canvas) {
     }
   }
   function roadWord(p, b) { const size = Math.min(40, 330 / width(p, 1)); return keep(`road|${p}|${b}`, 380, 150, 190, 25, px(), () => { g.strokeStyle = INK; write(g, p, 0, 0, size, { seed: 3 + (b), sy: 96 / size, line: 0.11, wobble: 0.035 }); }); }
-  const light = () => keep('light', 64, 300, 32, 0, 1, () => { const q = g.createLinearGradient(0, 300, 0, 0); q.addColorStop(0, 'rgba(120,170,255,.24)'); q.addColorStop(1, 'rgba(120,170,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(-10, 300); g.lineTo(10, 300); g.lineTo(30, 0); g.lineTo(-30, 0); g.fill(); }), dark = () => keep('dark', 4, 200, 0, 0, 1, () => { const q = g.createLinearGradient(0, 0, 0, 200); q.addColorStop(0, 'rgba(0,6,4,.8)'); q.addColorStop(0.55, 'rgba(0,6,4,.45)'); q.addColorStop(1, 'rgba(0,6,4,0)'); g.fillStyle = q; g.fillRect(0, 0, 4, 200); }), edge = (side) => keep(`edge|${side}`, 64, 4, 0, 0, 1, () => { const l = g.createLinearGradient(side ? 64 : 0, 0, side ? 0 : 64, 0); l.addColorStop(0, `rgba(${side ? '61,139,255' : '232,36,47'},1)`); l.addColorStop(1, `rgba(${side ? '61,139,255' : '232,36,47'},0)`); g.fillStyle = l; g.fillRect(0, 0, 64, 4); });
+  const light = () => keep('light', 64, 300, 32, 0, 1, () => { const q = g.createLinearGradient(0, 300, 0, 0); q.addColorStop(0, 'rgba(120,170,255,.24)'); q.addColorStop(1, 'rgba(120,170,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(-10, 300); g.lineTo(10, 300); g.lineTo(30, 0); g.lineTo(-30, 0); g.fill(); }), dusk = () => keep('dark', 4, 200, 0, 0, 1, () => { const q = g.createLinearGradient(0, 0, 0, 200); q.addColorStop(0, 'rgba(0,6,4,.8)'); q.addColorStop(0.55, 'rgba(0,6,4,.45)'); q.addColorStop(1, 'rgba(0,6,4,0)'); g.fillStyle = q; g.fillRect(0, 0, 4, 200); }), edge = (side) => keep(`edge|${side}`, 64, 4, 0, 0, 1, () => { const l = g.createLinearGradient(side ? 64 : 0, 0, side ? 0 : 64, 0); l.addColorStop(0, `rgba(${side ? '61,139,255' : '232,36,47'},1)`); l.addColorStop(1, `rgba(${side ? '61,139,255' : '232,36,47'},0)`); g.fillStyle = l; g.fillRect(0, 0, 64, 4); });
   function split(t) { const a = t.split(' '), m = Math.ceil(a.length / 2); return [a.slice(0, m).join(' '), a.slice(m).join(' ')]; }
 
   function beams(x, y, dir, w, len, col, a, boil, seed, n = 7) { // light as a spray of scratches
@@ -258,7 +261,7 @@ export function makeLook(canvas) {
 
   // ---- one frame ----
   function frame(s, dt, ui = {}) {
-    if (solo) prepare(s, undefined, ui.bare || s.over || s.home ? 4 : 0); clock += dt; const boil = Math.floor(clock * 12);
+    if (solo) ready(ui.bare && theirs || s, undefined, ui.bare || s.over || s.home ? 4 : 0); clock += dt; const boil = Math.floor(clock * 12);
     g.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); g.translate(ox, 0); g.globalAlpha = 1;
     fx.trauma = Math.max(0, fx.trauma - dt * 1.7); const tr = fx.trauma ** 2;
     const weave = calm ? 0 : 0.6;
@@ -279,7 +282,7 @@ export function makeLook(canvas) {
     const P = PLACES[s.place], reel = REEL[P.id], moved = s.v * dt, dark = P.id === 'tunnel';
     land(P.id, reel, s.dist, boil); dashes(s.dist, boil, s.v); words(dt, moved, boil, reel);
     fx.skids = fx.skids.filter((k) => k.d - s.dist > -260); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 3; g.beginPath(); for (const k of fx.skids) { const y = youY - (k.d - s.dist); g.moveTo(k.x - 11, y); g.lineTo(k.x0 - 11, y + k.dy); g.moveTo(k.x + 11, y); g.lineTo(k.x0 + 11, y + k.dy); } g.stroke();
-    if (dark) { const c = dark(); g.drawImage(c, 1, 0, 2, 200, -ox, 0, vw / sc, youY); }
+    if (dark) { const c = dusk(); g.drawImage(c, 1, 0, 2, 200, -ox, 0, vw / sc, youY); }
     wear.under(g, s, dt, moved, youY, calm);
     for (const big of [false, true]) for (const c of s.cars) if (c.state === 'wreck' && KINDS[c.kind].mass > 3 === big) car(s, c, boil, reel, dark);
     for (const c of s.cars) if (c.state !== 'wreck') car(s, c, boil, reel, dark);
@@ -339,5 +342,5 @@ export function makeLook(canvas) {
 
   // your car, nose up, for the garage
   function portrait(q, id, w, h, paint, on) { const sp = sprite(`me:${id}`, paint || '', 0, false, on), k = Math.min(w / sp.ww, h / sp.hh) * (wear.wide(on) ? 0.62 : 1); q.drawImage(sp, (w - sp.ww * k) / 2, (h - sp.hh * k) / 2, sp.ww * k, sp.hh * k); if (on) { q.save(); q.translate(w / 2, h / 2); q.scale(k, k); wear.show(q, on, k); q.restore(); } }
-  return { portrait, resize, frame, event, reset, prepare, lend() { solo = false; }, get prepared() { return !!planned && !todo.length; }, title, paint, toWorld, set calm(v) { calm = v; }, get calm() { return calm; }, get quality() { return quality; }, set quality(v) { if (v === quality) return; quality = v; dpr = Math.min(devicePixelRatio || 1, 2.5) * v; canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); }, get H() { return H; }, get youY() { return youY; } };
+  return { portrait, resize, frame, event, reset, prepare, ready, lend() { solo = false; }, get prepared() { return !!planned && !todo.length; }, title, paint, toWorld, set calm(v) { calm = v; }, get calm() { return calm; }, get quality() { return quality; }, set quality(v) { if (v === quality) return; quality = v; dpr = Math.min(devicePixelRatio || 1, 2.5) * v; canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); }, get H() { return H; }, get youY() { return youY; } };
 }

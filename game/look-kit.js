@@ -48,7 +48,7 @@ export function makeKit(canvas, S) {
   const TH = 1536; // a tile of road: long enough not to notice, a whole number of lane dashes (96) so nothing jumps
   K.TH = TH;
   const reset = () => { K.fx = { bits: [], rings: [], booms: [], pays: [], words: [], skids: [], litter: [], title: null, trauma: 0, flash: 0, pile: null, hud: 0 }; wear.reset(); };
-  reset(); document.fonts?.ready?.then(() => { letters.clear(); for (const k of [...cache.keys()]) if (k.startsWith('word|')) cache.delete(k); });
+  reset(); document.fonts?.ready?.then(() => { let n = 0; for (const [k, c] of [...letters]) if (!k.startsWith('blank')) { letters.delete(k); letters.set(`blank f${n++}`, c); } for (const k of [...cache.keys()]) if (k.startsWith('word|')) cache.delete(k); });
 
   // px: a look made of big pixels says how many there are to a unit, and gets a canvas that small
   const density = () => (S.px ? S.px / K.sc : Math.min(devicePixelRatio || 1, 2.5) * q_);
@@ -82,17 +82,19 @@ export function makeKit(canvas, S) {
   const PLACE_IDS = Object.keys(S.reels), nobody = (kind, seed, state, f = 0.5) => [{ kind, seed, state, id: seed, x: 200, z: 300, vx: 1, a: 0, fear: f, looseT: 1, popAt: 0 }, { x: 0, y: 0, a: 0, f, wrecked: state === 'wreck', asleep: state === 'asleep', down: false, gaze: 0 }];
   function plan(s, ids) {
     const on = s.extras || null; todo = []; K.s = s;
-    const as = (id, f) => () => { K.id = id; K.reel = S.reels[id]; K.wear = on; f(); }, car = (id, kind, seed) => { for (const state of ['drive', 'bail', 'asleep', 'wreck']) { if (state === 'wreck' && KINDS[kind].mass > 3) continue; todo.push(as(id, () => { const [c, d] = nobody(kind, seed, state), was = K.clock; for (const t of [0, 0.15, 0.3]) { K.clock = t; S.under?.(K, s, c, d); S.car(K, s, c, d); } K.clock = was; })); } };
+    const as = (id, f) => () => { K.id = id; K.reel = S.reels[id]; K.wear = on; f(); }, car = (id, kind, seed) => { for (const state of ['drive', 'bail', 'asleep', 'wreck']) { if (state === 'wreck' && KINDS[kind].mass > 3) continue; todo.push(as(id, () => { const [c, d] = nobody(kind, seed, state), was = K.clock; for (const t of [0, 0.15, 0.3]) { K.clock = t; K.burn = t > 0.2 ? 1 : 0; S.under?.(K, s, c, d); S.car(K, s, c, d); } K.clock = was; K.burn = 0; })); } };
     const mine = (id) => { for (const burn of [0, 1]) for (const dead of [false, true]) todo.push(as(id, () => { const was = K.burn, b = K.boil; K.burn = burn; for (K.boil = 0; K.boil < 3; K.boil++) S.you(K, s, `me:${s.car.id}`, { a: 0, dead, alive: !dead, chain: 0.5 }); K.burn = was; K.boil = b; })); };
     for (let i = letters.size; i < 30; i++) todo.push(() => { if (letters.size >= 30) return; const c = document.createElement('canvas'), k = K.sc * K.dpr / q_; c.width = Math.ceil(300 * k); c.height = Math.ceil(54 * k); letters.set(`blank ${letters.size}`, c); });
     ids.forEach((id, n) => {
       if (S.tile) todo.push(Object.assign(() => tile(id), { big: true })); mine(id); for (const seed of [0, 1, 2, 3]) car(id, 'pod', seed); if (n && id !== 'home') { for (const k of ['jumpy', 'cop', 'enforcer', 'vip', 'lorry', 'tanker']) car(id, k, 0); } else for (const k of ['jumpy', 'lorry', 'tanker', 'cop', 'enforcer', 'vip']) car(id, k, 0);
-      const l = []; S.warm?.(K, S.reels[id], l); for (const f of l) todo.push(as(id, f)); for (const w of S.words[id] || []) for (const part of split(w)) todo.push(as(id, () => word(part)));
+      const l = []; S.warm?.(K, S.reels[id], l); for (const f of l) todo.push(as(id, f)); for (const w of [...S.words[id] || [], ...(n ? [] : ['DRIVE AT THEM'])]) for (const part of split(w)) todo.push(as(id, () => word(part)));
     });
     todo.push(as(ids[0], () => { S.nerve(K, 0, 0, 0.3, nobody('pod', 0, 'drive')[0]); S.nerve(K, 0, 0, 0.9, nobody('pod', 0, 'drive')[0]); S.boom(K, 0.3, 1); S.back?.(K, s); S.police(K, 0.5, 0); S.police(K, 0.5, 1); })); wear.ready(on, todo);
   }
-  function prepare(s, ids = PLACE_IDS, spend = 4) { // true if there was something to do
-    const key = `${s.car.id}|${s.paint}|${ids}|${JSON.stringify(s.extras || 0)}`; if (key !== planned) { planned = key; plan(s, ids); } if (!todo.length) return false; if (gap > 0) { gap--; return true; }
+  let theirs = null; // the run they'll drive, once someone's said; until then, whichever is on
+  const prepare = (s, spend = 4) => { theirs = s; return ready(s, PLACE_IDS, spend); };
+  function ready(s, ids = PLACE_IDS, spend = 4) { // true if there was something to do
+    const key = `${s.car.id}|${s.paint}|${ids}|${JSON.stringify(Object.entries(s.extras || {}).filter((x) => x[1]))}`; if (key !== planned) { planned = key; plan(s, ids); } if (!todo.length) return false; if (gap > 0) { gap--; return true; }
     const t0 = performance.now(), was = [K.id, K.reel, K.wear, K.s]; g.save(); g.setTransform(1, 0, 0, 1, -9999, -9999); g.beginPath(); g.rect(0, 0, 1, 1); g.clip(); // off the edge of the picture
     do { const f = todo.shift(); g.save(); f(); g.restore(); if (f.big) { gap = 6; break; } } while (todo.length && performance.now() - t0 < spend);
     g.restore(); [K.id, K.reel, K.wear, K.s] = was; return true;
@@ -169,7 +171,7 @@ export function makeKit(canvas, S) {
 
   // ---- one frame ----
   function frame(s, dt, ui = {}) {
-    const fx = K.fx; K.s = s; K.wear = s.extras || null; if (solo) prepare(s, PLACE_IDS, ui.bare || s.over || s.home ? 4 : 0); K.clock += dt; K.boil = Math.floor(K.clock * 12); K.ui = ui;
+    const fx = K.fx; K.s = s; K.wear = s.extras || null; if (solo) ready(ui.bare && theirs || s, PLACE_IDS, ui.bare || s.over || s.home ? 4 : 0); K.clock += dt; K.boil = Math.floor(K.clock * 12); K.ui = ui;
     g.setTransform(K.dpr * K.sc, 0, 0, K.dpr * K.sc, 0, 0); g.translate(K.ox, 0); g.globalAlpha = 1;
     fx.trauma = Math.max(0, fx.trauma - dt * 1.7); const tr = fx.trauma ** 2;
     const want = s.burn > 0 && !s.home ? (s.burn < 0.9 && !K.calm ? (Math.floor(s.burn * 9) % 2 ? 1 : 0.25) : 1) : 0;
@@ -285,6 +287,6 @@ export function makeKit(canvas, S) {
 
   return { resize, frame, event, reset, title, paint, portrait, toWorld: (x) => x / K.sc - K.ox,
     // 1 down to 0.5: fewer pixels on the screen, for a phone that can't keep up. Nothing kept is thrown away
-    get quality() { return q_; }, set quality(v) { if (v === q_ || S.px) return; q_ = v; K.dpr = density(); canvas.width = Math.round(innerWidth * K.dpr); canvas.height = Math.round(innerHeight * K.dpr); }, lend() { solo = false; }, prepare, get prepared() { return !!planned && !todo.length; }, // for a look that borrows this one a place at a time
+    get quality() { return q_; }, set quality(v) { if (v === q_ || S.px) return; q_ = v; K.dpr = density(); canvas.width = Math.round(innerWidth * K.dpr); canvas.height = Math.round(innerHeight * K.dpr); }, lend() { solo = false; }, prepare, ready, get prepared() { return !!planned && !todo.length; }, // for a look that borrows this one a place at a time
     set calm(v) { K.calm = v; }, get calm() { return K.calm; }, get H() { return K.H; }, get youY() { return K.youY; }, get K() { return K; } };
 }
