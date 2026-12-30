@@ -2,7 +2,9 @@
 // scan lines pushed about by a voltage, and the vector monitor of Asteroids (1979), whose beam draws like a pen.
 // The road is one long scan. Everything on it is a lump in the signal with a guess drawn round it, and the guesses
 // about you are not going well.
-import { makeKit, parts, trace, size, ell, box, h, lerp, TAU } from './look-kit.js';
+import { makeKit, parts, size } from './look-kit.js';
+import { trace, ell, box, h, lerp, TAU } from './shapes.js';
+import { wrapOn } from './extras.js';
 import { W, ROAD_L, ROAD_R, LANE, LANES } from './tune.js';
 import { clamp } from './sim.js';
 
@@ -25,9 +27,10 @@ function glow(q, pts, col, k, w = 1.5, open = false) { // the beam: a halo, then
 }
 function bake(q, what, dye, wrecked, K, k) {
   const me = what.startsWith('me') || what.startsWith('rival'), big = what === 'lorry' || what === 'tanker', own = dye || FLAT[what] || (me ? BLUE : '#54f0b4'), z = size(what);
-  const list = parts(what), jit = (p, i) => (wrecked ? p.map(([x, y], j) => [x + (h(i * 13 + j * 3.1) - 0.5) * 7, y + (h(i * 7 + j * 5.3) - 0.5) * 7]) : p);
+  const list = parts(what, K.wear), jit = (p, i) => (wrecked ? p.map(([x, y], j) => [x + (h(i * 13 + j * 3.1) - 0.5) * 7, y + (h(i * 7 + j * 5.3) - 0.5) * 7]) : p);
   q.save();
-  for (const [i, [m, raw]] of list.entries()) {
+  for (const [i, [m, raw, w]] of list.entries()) {
+    if (m === 'wrap') { if (!wrecked) wrapOn(q, w, raw, (g, p, c) => { trace(g, p); g.fillStyle = c === '#2b2230' ? '#07133a' : c; g.globalAlpha = 0.8; g.fill(); g.globalAlpha = 1; }); continue; }
     const p = jit(raw, i); if (m === 'trim' && !me && !big) continue;
     if (wrecked) q.globalAlpha = 0.72;
     if (me) { trace(q, p); q.fillStyle = m === 'body' ? own : m === 'disc' ? dye || RED : { pale: '#ffffff', skin: '#ffd2a8', gold: GOLD, red: RED, pink: '#ffb5cf', blue: BLUE }[m] || '#07133a'; q.fill(); if (m === 'body' || (m === 'dark' && z.h > 40 && i > 3)) glow(q, p, m === 'body' ? own : BLUE, k, 1.6); continue; }
@@ -41,39 +44,47 @@ function bake(q, what, dye, wrecked, K, k) {
 }
 
 // the land beside the road, as the scan has it: how high the line is pushed, s in from the edge, d along
+const U = TAU / 1536; // one sheet of road: everything here has to meet itself at the end of it
 const LAND = {
-  expressway: (s, d) => Math.min(1, s / 26) * (9 + 9 * Math.sin(d * 0.013) + 7 * Math.sin(d * 0.031 + s * 0.05)),
-  city: (s, d) => (s < 7 ? 0 : 6 + h(Math.floor(d / 104) + Math.floor(s / 40) * 7) * 26),
+  expressway: (s, d) => Math.min(1, s / 26) * (9 + 9 * Math.sin(d * U * 3) + 7 * Math.sin(d * U * 8 + s * 0.05)),
+  city: (s, d) => (s < 7 ? 0 : 6 + h((Math.floor(d / 96) % 16 + 16) % 16 + Math.floor(s / 40) * 7) * 26),
   tunnel: (s) => Math.min(30, s * 1.7),
-  bridge: (s, d) => (s < 7 ? 0 : -9 + 4.5 * Math.sin(s * 0.13 + d * 0.05) + 3 * Math.sin(d * 0.021 - s * 0.07)),
-  suburbs: (s, d) => { if (s < 6) return 0; const k = (d / 88) % 1; return h(Math.floor(d / 88)) > 0.35 ? Math.max(0, 1 - Math.abs(k - 0.5) * 3.2) * 24 + 3 : 4 + 2 * Math.sin(d * 0.2); },
-  home: (s, d) => Math.min(1, s / 20) * (8 + 7 * Math.sin(d * 0.011) + 4 * Math.sin(d * 0.027)),
+  bridge: (s, d) => (s < 7 ? 0 : -9 + 4.5 * Math.sin(s * 0.13 + d * U * 12) + 3 * Math.sin(d * U * 5 - s * 0.07)),
+  suburbs: (s, d) => { if (s < 6) return 0; const n = ((d / 96) % 16 + 16) % 16, k = n % 1; return h(Math.floor(n)) > 0.35 ? Math.max(0, 1 - Math.abs(k - 0.5) * 3.2) * 24 + 3 : 4 + 2 * Math.sin(d * U * 48); },
+  home: (s, d) => Math.min(1, s / 20) * (8 + 7 * Math.sin(d * U * 3) + 4 * Math.sin(d * U * 7)),
 };
 const STEP = 12;
+function tile(q, id, r, { TH, l, r: right }) { // the road with nobody on it, scanned once
+  const land = LAND[id]; q.fillStyle = r.bg; q.fillRect(l, 0, right - l, TH); q.beginPath();
+  for (let n = -4; n <= TH / STEP + 4; n++) { const d = n * STEP, y = TH - d; q.moveTo(ROAD_L, y); q.lineTo(ROAD_R, y); for (const e of [-1, 1]) for (let u = 0; ; u += 9) { const x = e < 0 ? ROAD_L - 4 - u : ROAD_R + 4 + u, yy = y - land(u, d) * 1.35; u ? q.lineTo(x, yy) : q.moveTo(x, yy); if (x < l || x > right) break; } }
+  q.strokeStyle = `rgba(${r.line},.52)`; q.lineWidth = 1.15; q.stroke(); q.fillStyle = r.hot; q.globalAlpha = 0.62; for (let i = 1; i < LANES; i++) for (let y = 0; y < TH; y += 96) q.fillRect(ROAD_L + i * LANE - 1, y, 2, 40); q.globalAlpha = 1;
+  for (const x of [ROAD_L, ROAD_R]) { q.fillStyle = `rgba(${r.line},.3)`; q.fillRect(x - 4, 0, 8, TH); q.fillStyle = r.hot; q.fillRect(x - 1, 0, 2, TH); }
+}
 function ground(K, s, id, r, dist) {
   const { g } = K, l = -K.ox - 12, right = W + K.ox + 12, calm = K.calm, land = LAND[id], b = K.burn;
-  g.fillStyle = r.bg; g.fillRect(l - 40, -40, right - l + 80, K.H + 80);
+  if (b) { g.fillStyle = r.bg; g.fillRect(l - 40, -40, right - l + 80, K.H + 80); } else K.sheet(id, dist);
   // no signal: a long chain and all the road can do is put up its test card
   if (b > 0) { const C = ['#c9ccd2', '#cfc53a', '#2fbfcb', '#37b653', '#b93fbd', '#cf3f3f']; g.globalAlpha = b * (K.calm ? 0.4 : 0.78); for (let i = 0; i < LANES; i++) { g.fillStyle = C[i]; g.fillRect(ROAD_L + i * LANE, -40, LANE + 0.5, K.H + 80); } g.globalAlpha = 1; }
   const bumps = [], me = s.me; if (!s.home) { for (const c of s.cars) { const z = size(c.kind), big = c.kind === 'lorry' || c.kind === 'tanker'; if (big || c.state !== 'wreck') bumps.push([c.x, c.z, z.w * 0.62 + 9, z.h / 2 + 12, (big ? 26 : 17) + (c.fear || 0) * 12]); } // a dead car leaves no mark on the scan: nothing there to hit
     bumps.push([me.x, 0, 26, 40, 14]); }
   const rings = K.fx.rings.slice(-4), dim = [], hot = [], n0 = Math.ceil((dist - (K.H - K.youY) - 30) / STEP), n1 = Math.floor((dist + K.youY + 40) / STEP), col = Math.ceil((K.ox + 40) / 9);
-  g.lineWidth = 1.15; const flat = new Path2D(), lit = new Path2D();
+  g.lineWidth = 1.15; const flat = new Path2D(), lit = new Path2D(), gone = new Path2D();
   for (let n = n0; n <= n1; n++) {
     const d = n * STEP, z = d - dist, y = K.youY - z;
-    for (const e of [-1, 1]) for (let i = 0; i <= col; i++) { const u = i * 9, x = e < 0 ? ROAD_L - 4 - u : ROAD_R + 4 + u; if (x < l || x > right) break; const yy = y - land(u, d) * 1.35; i ? flat.lineTo(x, yy) : flat.moveTo(x, yy); }
+    if (b) for (const e of [-1, 1]) for (let i = 0; i <= col; i++) { const u = i * 9, x = e < 0 ? ROAD_L - 4 - u : ROAD_R + 4 + u; if (x < l || x > right) break; const yy = y - land(u, d) * 1.35; i ? flat.lineTo(x, yy) : flat.moveTo(x, yy); }
     const near = []; for (const q of bumps) { const dz = Math.abs(z - q[1]); if (dz < q[3]) near.push([q[0], q[2], q[4] * Math.min(1, (q[3] - dz) / 16)]); }
     for (const q of rings) { const dy = z - q.z, w = q.r * q.r - dy * dy; if (w > 0) { const x = Math.sqrt(w), a = 15 * (1 - q.t / q.life); near.push([q.x - x, 24, a]); near.push([q.x + x, 24, a]); } }
-    if (!near.length) { flat.moveTo(ROAD_L, y); flat.lineTo(ROAD_R, y); continue; }
+    if (!near.length) { if (b) flat.moveTo(ROAD_L, y); if (b) flat.lineTo(ROAD_R, y); continue; }
     near.sort((p, q) => p[0] - q[0]); let at = ROAD_L;
     for (let i = 0; i < near.length;) { // stretches where something pushes the beam up; between them it runs level
       let a = near[i][0] - near[i][1], z1 = near[i][0] + near[i][1], j = i + 1; while (j < near.length && near[j][0] - near[j][1] < z1) z1 = Math.max(z1, near[j][0] + near[j++][1]);
       a = Math.max(ROAD_L, a); z1 = Math.min(ROAD_R, z1); if (a > at) { flat.moveTo(at, y); flat.lineTo(a, y); }
-      if (z1 > a) { const m = Math.max(4, Math.ceil((z1 - a) / 6)); for (let q = 0; q <= m; q++) { const x = lerp(a, z1, q / m); let up = 0; for (let v = i; v < j; v++) { const t = 1 - Math.abs(x - near[v][0]) / near[v][1]; if (t > 0) up = Math.max(up, near[v][2] * t * t * (3 - 2 * t)); } q ? lit.lineTo(x, y - up) : lit.moveTo(x, y - up); } }
+      if (z1 > a) { gone.rect(a, y - 1.3, z1 - a, 2.6); const m = Math.max(4, Math.ceil((z1 - a) / 6)); for (let q = 0; q <= m; q++) { const x = lerp(a, z1, q / m); let up = 0; for (let v = i; v < j; v++) { const t = 1 - Math.abs(x - near[v][0]) / near[v][1]; if (t > 0) up = Math.max(up, near[v][2] * t * t * (3 - 2 * t)); } q ? lit.lineTo(x, y - up) : lit.moveTo(x, y - up); } }
       at = Math.max(at, z1); i = j;
     }
     if (at < ROAD_R) { flat.moveTo(at, y); flat.lineTo(ROAD_R, y); }
   }
+  if (!b) { g.fillStyle = r.bg; g.fill(gone); g.strokeStyle = `rgba(${r.line},1)`; g.stroke(lit); return; }
   g.strokeStyle = b > 0.3 ? 'rgba(4,5,12,.6)' : `rgba(${r.line},.52)`; if (b > 0.3) g.lineWidth = 2.6; g.stroke(flat);
   g.strokeStyle = b > 0.3 ? 'rgba(4,5,12,.6)' : `rgba(${r.line},1)`; g.stroke(lit);
   // lanes: the one thing it's sure of
@@ -82,10 +93,14 @@ function ground(K, s, id, r, dist) {
   g.beginPath(); for (const x of [ROAD_L, ROAD_R]) { g.moveTo(x, -40); g.lineTo(x, K.H + 40); } g.strokeStyle = `rgba(${r.line},.3)`; g.lineWidth = 8; g.stroke(); g.strokeStyle = r.hot; g.lineWidth = 2; g.stroke();
 }
 function brackets(g, a, b, n, col, w) { g.beginPath(); for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(x * a, y * (b - n)); g.lineTo(x * a, y * b); g.lineTo(x * (a - n), y * b); } g.strokeStyle = 'rgba(4,5,12,.85)'; g.lineWidth = w + 3; g.stroke(); g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
-function label(K, t, x, y, col, free = false) { const { g } = K; g.font = LABEL; const w = g.measureText(t).width + 8, xx = free ? x - w / 2 : clamp(x - w / 2, 4 - K.ox, W + K.ox - w - 4); g.fillStyle = col; g.fillRect(xx, y - 15, w, 17); g.fillStyle = '#05060d'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(t, xx + 4, y - 2.6); }
+function label(K, t, x, y, col, free = false) {
+  const c = K.stamp(`label|${t}|${col}`, t.length * 7.9 + 10, 18, (q) => { const w = t.length * 7.9 + 9; q.fillStyle = col; q.fillRect(-w / 2, -8.5, w, 17); q.font = LABEL; q.fillStyle = '#05060d'; q.textAlign = 'center'; q.textBaseline = 'alphabetic'; q.fillText(t, 0, 4.4); });
+  K.put(c, free ? x : clamp(x, 4 - K.ox + c.ww / 2, W + K.ox - c.ww / 2 - 4), y - 6.5);
+}
 
 const S = {
-  reels: REELS, words: WORDS, dyes: { jumpy: FLAT.jumpy }, bake, ground, skid: 'rgba(210,235,255,.3)', barBack: 'rgba(8,12,24,.86)',
+  piece: (q, p, col, k) => { const c = col === '#2b2230' ? '#8fa3b0' : col; trace(q, p); q.fillStyle = '#05070e'; q.fill(); q.globalAlpha = 0.45; q.fillStyle = c; q.fill(); q.globalAlpha = 1; glow(q, p, c, k, 1.1); }, soft: 0.34,
+  reels: REELS, words: WORDS, dyes: { jumpy: FLAT.jumpy }, bake, tile, ground, skid: 'rgba(210,235,255,.3)', barBack: 'rgba(8,12,24,.86)',
   colours: { ink: '#dffcf0', pale: '#ffffff', blue: '#5b9dff', red: RED, gold: GOLD, orange: ORANGE, scraps: ['#ffffff', '#7dffd2', '#ff7ad9', '#6fdcff'] },
   car(K, s, c, d) {
     const { g } = K, dye = c.kind === 'pod' ? K.reel.dyes[c.seed % 4] : '', col = dye || FLAT[c.kind], z = size(c.kind), kind = c.kind, soft = kind === 'pod' || kind === 'jumpy' || kind === 'vip';
@@ -101,7 +116,7 @@ const S = {
     g.globalAlpha = d.asleep ? 0.38 : d.wrecked ? 0.6 : 1; K.put(im); g.globalAlpha = 1;
     if (!d.wrecked && !d.asleep && soft) { g.fillStyle = col; const y = z.h / 2 - 7, r = 3 + d.f * 2.4; for (const e of [-1, 1]) { g.beginPath(); g.arc(e * (z.w / 2 - 6), y, r, 0, TAU); g.fill(); } g.fillStyle = '#fff'; for (const e of [-1, 1]) { g.beginPath(); g.arc(e * (z.w / 2 - 6), y, r * 0.5, 0, TAU); g.fill(); } }
     const up = d.home ? Math.PI : 0;
-    if (d.wrecked) { if (c.state === 'wreck' && c.id % 4 === 0) { g.save(); g.rotate((d.a || 0) + up); g.font = K.font(24); g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = BG; g.strokeText('?', 0, 9); g.fillStyle = '#fff'; g.fillText('?', 0, 9); g.restore(); } return; }
+    if (d.wrecked) { if (c.state === 'wreck' && c.id % 4 === 0) { g.save(); g.rotate((d.a || 0) + up); K.put(K.stamp('?', 30, 36, (q) => { q.font = K.font(24); q.textAlign = 'center'; q.lineWidth = 5; q.lineJoin = 'round'; q.strokeStyle = BG; q.strokeText('?', 0, 9); q.fillStyle = '#fff'; q.fillText('?', 0, 9); })); g.restore(); } return; }
     g.save(); g.rotate((d.a || 0) + up); // the guess, level with the picture however the car is turned
     if (d.home) label(K, d.f > 0.2 ? 'OH' : 'YOU', 0, 56, PALE, true);
     else if (kind === 'lorry' || kind === 'tanker') { label(K, 'NO', 0, 8, kind === 'tanker' ? GOLD : '#fff', true); }
@@ -112,7 +127,7 @@ const S = {
   you(K, s, what, d) {
     const { g } = K, on = K.burn > 0.3, paint = s.paint || BLUE;
     if (d.alive) {
-      const L = 210 + d.chain * 80, gr = g.createLinearGradient(0, -20, 0, -L); gr.addColorStop(0, on ? 'rgba(255,255,255,.55)' : 'rgba(120,175,255,.42)'); gr.addColorStop(1, 'rgba(120,175,255,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(-9, -22); g.lineTo(9, -22); g.lineTo(34, -L); g.lineTo(-34, -L); g.fill();
+      const L = 210 + d.chain * 80; g.drawImage(K.stamp(on ? 'beam on' : 'beam', 76, 300, (q) => { const gr = q.createLinearGradient(0, 150, 0, -150); gr.addColorStop(0, on ? 'rgba(255,255,255,.55)' : 'rgba(120,175,255,.42)'); gr.addColorStop(1, 'rgba(120,175,255,0)'); q.fillStyle = gr; q.beginPath(); q.moveTo(-9, 150); q.lineTo(9, 150); q.lineTo(35, -150); q.lineTo(-35, -150); q.fill(); }, 1), -38, -L, 76, L - 22);
       if (d.chain > 0.04) { const F = 18 + d.chain * 74; g.strokeStyle = on ? '#fff' : paint; g.lineWidth = 2.4; g.beginPath(); for (const e of [-9, -3, 3, 9]) { const n = F * (0.55 + 0.6 * h(e + K.boil)); g.moveTo(e, 27); g.lineTo(e + (h(K.boil + e * 2) - 0.5) * 7, 27 + n); } g.stroke(); }
       if (s.me.inv > 0 && s.burn <= 0) { g.strokeStyle = '#fff'; g.lineWidth = 2.4; g.setLineDash([7, 6]); g.beginPath(); g.arc(0, 0, 44, 0, TAU); g.stroke(); g.setLineDash([]); }
     }

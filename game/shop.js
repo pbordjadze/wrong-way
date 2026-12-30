@@ -1,19 +1,28 @@
 // What's for sale, what's owned, and when an ad may play. No DOM. The game asks makeShop(); only a provider knows
 // about a store or an ad network. MONEY.md says why each number is what it is.
 //
-// provider: { test, products(all), buy(sku), restore(), owned(), ready(kind), rewarded(placement), interstitial(), onChange(fn) }
+// provider: { test, products(all), buy(sku), collect(), finish(tx), restore(), owned(), ready(kind), rewarded(placement), interstitial(), onChange(fn) }
 //   products(the list below) -> [{ sku, price }], prices as the store words them ("$3.99", "3,99 €"). buy() -> 'bought' | 'cancelled' |
 //   'pending' | 'failed'. restore() and owned() -> [sku], the first after asking the store. rewarded() -> true only if the ad was watched through. ready(), rewarded()
 //   and interstitial() never throw or hang: no ad is false.
 
-// Everything is bought once and kept. No currency, nothing random, nothing that makes you drive better.
+//   collect() -> [{ sku, tx }]: coin packs paid for and not yet finished. finish(tx) tells the store they've been handed over.
+
+// Two kinds of thing: what's bought once and kept, and coins. Nothing random, nothing that makes you drive better.
 export const PRODUCTS = [
   // the same thing as immunity, at the price a new player gets for two days, once. Shown only while that's true.
-  { id: 'early', gives: 'immunity', sku: 'wrongway.immunity.early', usd: 4.99, name: 'Diplomatic immunity', line: 'No ads. Every look, including new ones. Bought once, yours for good.' },
-  { id: 'immunity', sku: 'wrongway.immunity', usd: 7.99, name: 'Diplomatic immunity', line: 'No ads. Every look, including new ones. Bought once, yours for good.' },
+  { id: 'early', gives: 'immunity', sku: 'wrongway.immunity.early', usd: 5.99, name: 'Diplomatic immunity', line: 'No ads. Every full look, including new ones. Double coins from every drive. Yours for good.' },
+  { id: 'immunity', sku: 'wrongway.immunity', usd: 9.99, name: 'Diplomatic immunity', line: 'No ads. Every full look, including new ones. Double coins from every drive. Yours for good.' },
   { id: 'noads', sku: 'wrongway.noads', usd: 3.99, name: 'No ads', line: 'Nothing between drives, and nothing to watch to keep driving.' },
 ]; // and one per look with a `shop` id: see lookProduct
-export const LOOK_USD = 1.99;
+// Coins: every car you wreck is one. Bigger packs give a little more for the money, and the smallest prices the rest: 10,000 is about a dollar.
+export const PACKS = [
+  { id: 'coins.10000', sku: 'wrongway.coins.10000', usd: 0.99, coins: 10000 }, { id: 'coins.35000', sku: 'wrongway.coins.35000', usd: 2.99, coins: 35000 },
+  { id: 'coins.60000', sku: 'wrongway.coins.60000', usd: 4.99, coins: 60000 },
+];
+export const COINS = { look: 35000, tier: { 1: 1500, 2: 3500, 3: 7500 }, warrant: 300, ad: 500, ADS_A_DAY: 5 };
+export const coinPrice = (x) => (x.slot ? COINS.tier[x.tier] : COINS.look); // an extra, or a look
+export const LOOK_USD = 2.99;
 export const lookProduct = (look) => ({ id: look.shop, sku: `wrongway.${look.shop.replace(/[^a-z0-9]+/g, '.')}`, usd: LOOK_USD, name: look.name, line: look.line, look: look.id });
 
 export const RULES = {
@@ -30,14 +39,14 @@ export const RULES = {
   EARLY_S: 48 * 3600,     // this long. Then it's gone from this phone for good
   NOADS_AFTER_ADS: 2,     // the No ads offer follows this ad between drives, and every fifth one after it
 };
-const fresh = () => ({ owned: [], day: '', ads: 0, allAds: 0, doubles: 0, lastAd: 0, runsAtAd: 0, earlyAt: 0, trying: null, tries: 0, offered: '' });
+const fresh = () => ({ owned: [], day: '', ads: 0, allAds: 0, doubles: 0, lastAd: 0, runsAtAd: 0, earlyAt: 0, trying: null, tries: 0, offered: '', coins: null, coinAds: 0, extras: [], worn: {}, handed: [] });
 
 // box: where it's remembered ({ get(), set(v) }). looks: LOOKS. now: seconds. today: 'YYYY-MM-DD'.
 export function makeShop({ provider, box, looks = [], now = () => Date.now() / 1000, today }) {
   const m = { ...fresh(), ...box.get() }, keep = () => box.set(m);
-  const all = [...PRODUCTS, ...looks.filter((l) => l.shop).map(lookProduct)], bySku = (sku) => all.find((p) => p.sku === sku);
+  const all = [...PRODUCTS, ...looks.filter((l) => l.shop).map(lookProduct)], sold = [...all, ...PACKS], bySku = (sku) => all.find((p) => p.sku === sku);
   let price = {}, busy = false;
-  const roll = () => { const d = today(); if (m.day !== d) { m.day = d; m.ads = 0; m.doubles = 0; } };
+  const roll = () => { const d = today(); if (m.day !== d) { m.day = d; m.ads = 0; m.doubles = 0; m.coinAds = 0; } };
   const own = (id) => { const g = all.find((p) => p.id === id)?.gives || id; if (!m.owned.includes(g)) { m.owned.push(g); keep(); } };
   const has = (id) => m.owned.includes(id);
   const earlyLeft = () => (has('immunity') || !m.earlyAt ? 0 : Math.max(0, m.earlyAt + RULES.EARLY_S - now()));
@@ -49,18 +58,39 @@ export function makeShop({ provider, box, looks = [], now = () => Date.now() / 1
   };
   // what the store says is owned is added, never taken away: an empty answer may only mean no signal
   const sync = async (ask) => { const got = []; try { for (const sku of await ask()) { const p = bySku(sku); if (p) { own(p.id); got.push(p); } } } catch {} return got; };
-  provider.onChange?.(() => sync(provider.owned)); // a parent's approval, or a purchase made on another phone
+  provider.onChange?.(async () => { await sync(provider.owned); await collect(); }); // a parent's approval, or a purchase made on another phone
+  // coins paid for go in once, whatever happens in between: saved here first, then the store is told
+  let collecting = null;
+  const collect = () => (collecting ||= (async () => {
+    let n = 0;
+    try { for (const { sku, tx } of (await provider.collect?.()) || []) { const p = PACKS.find((x) => x.sku === sku); if (!p || !tx) continue; if (!m.handed.includes(tx)) { m.handed = [...m.handed, tx].slice(-60); m.coins = (m.coins || 0) + p.coins; n += p.coins; keep(); } try { await provider.finish(tx); } catch {} } } catch {} finally { collecting = null; }
+    return n;
+  })());
   const canWatch = (placement) => adFree() || (!busy && !!provider.ready('rewarded'));
   return {
     test: !!provider.test,
     // at launch, and when the shop opens: prices, and what this store account owns
     async refresh() {
-      try { for (const p of await provider.products(all)) price[p.sku] = p.price; } catch {}
-      await sync(provider.owned);
+      try { for (const p of await provider.products(sold)) price[p.sku] = p.price; } catch {}
+      await sync(provider.owned); await collect();
     },
     // price is null until the store has answered: show the row as unavailable then, never a guess
     list: () => all.filter((p) => (p.id === 'early' ? earlyLeft() > 0 : true)).map((p) => ({ ...p, price: price[p.sku] ?? null, owned: has(p.gives || p.id) || has('immunity'), ...(p.id === 'early' ? { left: earlyLeft(), usual: price['wrongway.immunity'] ?? null } : {}) })),
-    owned: (id) => has(id) || has('immunity'),
+    owned: (id) => has(id) || (has('immunity') && !id.startsWith('coins.')),
+    packs: () => PACKS.map((p) => ({ ...p, price: price[p.sku] ?? null })),
+    async buyPack(id) { const p = PACKS.find((x) => x.id === id); if (!p || busy) return 'failed'; busy = true; try { const r = await provider.buy(p.sku); if (r === 'bought') await collect(); return r; } catch { return 'failed'; } finally { busy = false; } },
+    coins: () => m.coins || 0,
+    // once, for a phone that has played before there were coins
+    seed(n) { if (m.coins === null) { m.coins = Math.max(0, Math.round(n)); keep(); } },
+    // a finished drive: a coin for every car wrecked, and what its warrants paid. Returns what went in.
+    earn({ wrecks = 0, warrants = 0 }) { const n = wrecks * (has('immunity') ? 2 : 1) + warrants * COINS.warrant; m.coins = (m.coins || 0) + n; keep(); return n; },
+    coinAds: () => { roll(); return canWatch('coins') ? Math.max(0, COINS.ADS_A_DAY - m.coinAds) : 0; },
+    async watchForCoins() { roll(); if (m.coinAds >= COINS.ADS_A_DAY || !(await watch('coins'))) return false; m.coinAds++; m.coins = (m.coins || 0) + COINS.ad; keep(); return true; },
+    has: (x) => (x.slot ? m.extras.includes(x.id) : has(x.shop) || has('immunity')),
+    // pay for an extra or a look with coins
+    spend(x) { const n = coinPrice(x); if (!(n > 0) || (m.coins || 0) < n || (x.slot ? m.extras.includes(x.id) : !x.shop || has(x.shop) || has('immunity'))) return false; m.coins -= n; if (x.slot) { m.extras.push(x.id); m.worn = { ...m.worn, [x.slot]: x.id }; } else own(x.shop); keep(); return true; },
+    worn: () => ({ ...m.worn }),
+    wear(x) { if (!m.extras.includes(x.id)) return; m.worn = { ...m.worn, [x.slot]: m.worn[x.slot] === x.id ? null : x.id }; keep(); }, // again takes it off
     adFree,
     async buy(id) { const p = all.find((x) => x.id === id); if (!p || busy || (id === 'early' && !earlyLeft())) return 'failed'; busy = true; try { const r = await provider.buy(p.sku); if (r === 'bought') own(id); return r; } catch { return 'failed'; } finally { busy = false; } },
     restore: () => sync(provider.restore), // -> the products found, [] if none
@@ -106,13 +136,14 @@ export function makeShop({ provider, box, looks = [], now = () => Date.now() / 1
 // 'buy' asks yes or no, 'ad' stands in for an ad and resolves true when it has run its course.
 export function testProvider({ ask, box }) {
   const have = new Set(box.get() || []);
-  let skus = [];
+  let skus = [], paid = [], n = 0;
   return {
     test: true,
     products: async (all) => (skus = all).map((p) => ({ sku: p.sku, price: `$${p.usd.toFixed(2)}` })),
-    async buy(sku) { const p = skus.find((x) => x.sku === sku); if (!(await ask('buy', `Test shop: ${p?.name || sku}. Nothing is charged.`))) return 'cancelled'; have.add(sku); box.set([...have]); return 'bought'; },
+    async buy(sku) { const p = skus.find((x) => x.sku === sku); if (!(await ask('buy', `Test shop: ${p?.name || (p?.coins ? `${p.coins.toLocaleString('en-US')} coins` : sku)}. Nothing is charged.`))) return 'cancelled'; if (p?.coins) { paid.push({ sku, tx: `test-${Date.now()}-${++n}` }); return 'bought'; } have.add(sku); box.set([...have]); return 'bought'; },
+    collect: async () => [...paid], finish: async (tx) => { paid = paid.filter((x) => x.tx !== tx); },
     restore: async () => [...have], owned: async () => [...have], ready: () => true,
-    rewarded: (placement) => ask('ad', ({ continue: 'Test ad. Then you keep driving.', double: 'Test ad. Then your damages count twice.', try: 'Test ad. Then three drives in this look.' })[placement]),
+    rewarded: (placement) => ask('ad', ({ continue: 'Test ad. Then you keep driving.', double: 'Test ad. Then your damages count twice.', try: 'Test ad. Then three drives in this look.', coins: `Test ad. Then ${COINS.ad} coins.` })[placement]),
     interstitial: () => ask('ad', 'Test ad. The real one goes here.'),
   };
 }
@@ -121,6 +152,6 @@ export function testProvider({ ask, box }) {
 export const nativeProvider = ({ shop, ads }) => ({
   test: false,
   products: async (all) => (await shop.products(all.map((p) => p.sku))).map((p) => ({ sku: p.id, price: p.price })),
-  buy: (sku) => shop.buy(sku), owned: () => shop.owned(), restore: () => shop.restore(), onChange: (fn) => shop.onChange?.(fn),
+  buy: (sku) => shop.buy(sku), collect: async () => (await shop.collect?.()) || [], finish: (tx) => shop.finish?.(tx), owned: () => shop.owned(), restore: () => shop.restore(), onChange: (fn) => shop.onChange?.(fn),
   ready: (kind) => ads.ready(kind), rewarded: async () => (await ads.rewarded()) === true, interstitial: async () => (await ads.interstitial()) === true,
 });
