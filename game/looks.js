@@ -11,6 +11,6 @@
 import { makeLook } from './look.js';
 
 export const LOOKS = [
-  { id: 'film', name: 'Scratched film', line: 'Needle on black leader, and dye.', need: 0, make: makeLook, theme: {} },
+  { id: 'film', name: 'Scratched Film', line: 'Needle on black leader, and dye.', need: 10, make: makeLook, theme: {} },
 ];
 export const lookOf = (id) => LOOKS.find((l) => l.id === id) || LOOKS[0];
