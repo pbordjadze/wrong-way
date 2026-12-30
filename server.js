@@ -32,6 +32,10 @@ import LOOKKIT from './game/look-kit.js' with { type: 'text' };
 import LOOKPAPER from './game/look-paper.js' with { type: 'text' };
 import LOOKBEAM from './game/look-beam.js' with { type: 'text' };
 import LOOKGLASS from './game/look-glass.js' with { type: 'text' };
+import LOOKWASH from './game/look-wash.js' with { type: 'text' };
+import LOOKPLOT from './game/look-plot.js' with { type: 'text' };
+import LOOKOIL from './game/look-oil.js' with { type: 'text' };
+import LOOKPIXEL from './game/look-pixel.js' with { type: 'text' };
 import LOOKTOUR from './game/look-tour.js' with { type: 'text' };
 import PHONE from './game/phone.js' with { type: 'text' };
 import NET from './game/net.js' with { type: 'text' };
@@ -70,6 +74,10 @@ const FILES = {
   'game/look-paper.js': LOOKPAPER,
   'game/look-beam.js': LOOKBEAM,
   'game/look-glass.js': LOOKGLASS,
+  'game/look-wash.js': LOOKWASH,
+  'game/look-plot.js': LOOKPLOT,
+  'game/look-oil.js': LOOKOIL,
+  'game/look-pixel.js': LOOKPIXEL,
   'game/look-tour.js': LOOKTOUR,
   'game/fonts.css': FONTS,
 };

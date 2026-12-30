@@ -41,25 +41,26 @@ export function parts(what, wear) { const id = what.split(':')[1], K = size(what
 const heavy = (c) => KINDS[c.kind].mass > 3;
 export function makeKit(canvas, S) {
   const g = canvas.getContext('2d', { alpha: false });
-  const wear = makeWear({ piece: (q, p, col, k) => S.piece(q, p, col, k), soft: S.soft });
+  const wear = makeWear({ piece: (q, p, col, k) => S.piece(q, p, col, k), soft: S.soft, finish: S.finish });
   const K = { g, W, wear: null, dpr: 1, sc: 1, ox: 0, H: 860, youY: 640, vw: W, clock: 0, boil: 0, calm: false, burn: 0, fx: null, S, h };
-  let cache = new Map(), tiles = new Map(), solo = true, q_ = 1, todo = [], warmed = '';
+  let napped = 0, cache = new Map(), tiles = new Map(), solo = true, q_ = 1, todo = [], warmed = '';
   const letters = new Map();
   const TH = 1536; // a tile of road: long enough not to notice, a whole number of lane dashes (96) so nothing jumps
   K.TH = TH;
   const reset = () => { K.fx = { bits: [], rings: [], booms: [], pays: [], words: [], skids: [], litter: [], title: null, trauma: 0, flash: 0, pile: null, hud: 0 }; wear.reset(); };
   reset(); document.fonts?.ready?.then(() => { letters.clear(); for (const k of [...cache.keys()]) if (k.startsWith('word|')) cache.delete(k); });
 
+  // px: a look made of big pixels says how many there are to a unit, and gets a canvas that small
+  const density = () => (S.px ? S.px / K.sc : Math.min(devicePixelRatio || 1, 2.5) * q_);
   function resize() {
-    const w = innerWidth, hh = innerHeight; K.dpr = Math.min(devicePixelRatio || 1, 2.5) * q_;
-    K.sc = Math.min(w / W, hh / 740); K.H = hh / K.sc; K.ox = (w / K.sc - W) / 2; K.vw = w / K.sc; K.youY = K.H - Math.max(188, K.H * 0.25);
-    canvas.width = Math.round(w * K.dpr); canvas.height = Math.round(hh * K.dpr); cache = new Map(); tiles = new Map(); letters.clear(); warmed = ''; wear.scale(K.sc * K.dpr / q_); S.resize?.(K);
+    const w = innerWidth, hh = innerHeight; K.sc = Math.min(w / W, hh / 740); K.dpr = density(); K.H = hh / K.sc; K.ox = (w / K.sc - W) / 2; K.vw = w / K.sc; K.youY = K.H - Math.max(188, K.H * 0.25);
+    canvas.width = Math.round(w * K.dpr); canvas.height = Math.round(hh * K.dpr); canvas.style.imageRendering = S.px ? 'pixelated' : ''; g.imageSmoothingEnabled = !S.px; cache = new Map(); tiles = new Map(); letters.clear(); warmed = ''; wear.scale(K.sc * K.dpr / q_); S.resize?.(K);
   }
   // a small drawing kept: centred on 0,0, w x h world pixels
   K.stamp = (key, w, hh, draw, scale = K.sc * K.dpr / q_) => {
     let c = cache.get(key); if (c) return c;
     c = document.createElement('canvas'); c.width = Math.ceil(w * scale); c.height = Math.ceil(hh * scale); c.ww = w; c.hh = hh; c.k = scale;
-    const q = c.getContext('2d'); q.scale(scale, scale); q.translate(w / 2, hh / 2); draw(q, scale); cache.set(key, c); return c;
+    const q = c.getContext('2d'); q.scale(scale, scale); q.translate(w / 2, hh / 2); draw(q, scale); if (S.px) { c.ww = c.width / scale; c.hh = c.height / scale; } S.finish?.(q, c, key); cache.set(key, c); return c;
   };
   K.put = (c, x = 0, y = 0) => g.drawImage(c, x - c.ww / 2, y - c.hh / 2, c.ww, c.hh);
   K.body = (what, dye = '', wrecked = false) => { const z = size(what), on = what.startsWith('me:') ? wrapOf(K.wear) : ''; return K.stamp(`${what}|${dye}|${wrecked}|${on}`, z.w + 26, z.h + 26, (q, k) => S.bake(q, what, dye, wrecked, K, k)); };
@@ -77,12 +78,12 @@ export function makeKit(canvas, S) {
   }
   // nothing is drawn for the first time in the middle of a drive if it can help it: behind the menus the roads get painted,
   // one at a time, and at the start of a place its cars do, one a frame
-  function idle() { if (!solo) return; const id = Object.keys(S.reels).find((q) => !tiles.has(q)); if (id && S.tile && ++todo.wait > 20) { todo.wait = 0; tile(id); } }
+  function idle() { if (!solo) return; const id = Object.keys(S.reels).slice(0, 2).find((q) => !tiles.has(q)); if (id && S.tile && ++napped > 20) { napped = 0; tile(id); } }
   function warm(id, s) {
     if (warmed !== id) { warmed = id; const me = `me:${s.car.id}`, was = s.paint || ''; todo = [() => K.body(me, was), () => K.body(me, was, true)]; for (const dye of S.reels[id].dyes) for (const w of [false, true]) todo.push(() => K.body('pod', dye, w)); for (const q of ['jumpy', 'enforcer', 'vip', 'cop']) for (const w of [false, true]) todo.push(() => K.body(q, '', w)); todo.push(() => K.body('lorry'), () => K.body('tanker')); S.warm?.(K, S.reels[id], todo); }
     const next = todo.shift(); if (next) next();
   }
-  todo.wait = 0; K.sheet = sheet;
+  K.sheet = sheet;
   function ground(s, id, dist) {
     if (S.ground) return S.ground(K, s, id, S.reels[id], dist);
     sheet(id, dist);
@@ -137,12 +138,12 @@ export function makeKit(canvas, S) {
   const title = (text) => { K.fx.title = { text, t: 0 }; };
 
   const FONT = "900 100px Overpass, system-ui, sans-serif", widths = new Map();
-  K.width = (t, z) => { const key = t.replace(/\d/g, '0'); let w = widths.get(key); if (w === undefined) { g.font = FONT; w = g.measureText(key).width / 100; if (widths.size > 400) widths.clear(); if (document.fonts?.check?.(FONT) !== false) widths.set(key, w); } return w * z; };
+  K.width = S.width || ((t, z) => { const key = t.replace(/\d/g, '0'); let w = widths.get(key); if (w === undefined) { g.font = FONT; w = g.measureText(key).width / 100; if (widths.size > 400) widths.clear(); if (document.fonts?.check?.(FONT) !== false) widths.set(key, w); } return w * z; });
   K.font = (z) => `900 ${z.toFixed(1)}px Overpass, system-ui, sans-serif`;
   // Letters are dear on an old phone, so a line is drawn once, kept, and put down as a picture until it changes. The
   // canvases go round: the one not used for longest is wiped for the next line.
   const text = (t, x, y, z, role, align = 0.5) => {
-    const zz = Math.max(12, Math.ceil(z / 6) * 6), key = `${t}|${zz}|${role}`; let c = letters.get(key), k = K.sc * K.dpr / q_;
+    if (S.size) z = S.size(z, t); const zz = S.size ? z : Math.max(12, Math.ceil(z / 6) * 6), key = `${t}|${zz}|${role}`; let c = letters.get(key), k = K.sc * K.dpr / q_;
     if (!c) {
       const w = Math.ceil((K.width(t, zz) + zz) * k), hh = Math.ceil(zz * 1.8 * k); if (letters.size > 28) { const old = letters.keys().next().value; c = letters.get(old); letters.delete(old); } else c = document.createElement('canvas');
       const q = c.getContext('2d'); if (c.width < w || c.height < hh || c.width > w * 3) { c.width = w; c.height = hh; } else { q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, c.width, c.height); }
@@ -269,6 +270,6 @@ export function makeKit(canvas, S) {
 
   return { resize, frame, event, reset, title, paint, portrait, toWorld: (x) => x / K.sc - K.ox,
     // 1 down to 0.5: fewer pixels on the screen, for a phone that can't keep up. Nothing kept is thrown away
-    get quality() { return q_; }, set quality(v) { if (v === q_) return; q_ = v; K.dpr = Math.min(devicePixelRatio || 1, 2.5) * v; canvas.width = Math.round(innerWidth * K.dpr); canvas.height = Math.round(innerHeight * K.dpr); }, ready(id) { solo = false; if (S.tile && id && !tiles.has(id)) { tile(id); return true; } return false; }, // for a look that borrows this one a place at a time
+    get quality() { return q_; }, set quality(v) { if (v === q_ || S.px) return; q_ = v; K.dpr = density(); canvas.width = Math.round(innerWidth * K.dpr); canvas.height = Math.round(innerHeight * K.dpr); }, ready(id) { solo = false; if (S.tile && id && !tiles.has(id)) { tile(id); return true; } return false; }, // for a look that borrows this one a place at a time
     set calm(v) { K.calm = v; }, get calm() { return K.calm; }, get H() { return K.H; }, get youY() { return K.youY; }, get K() { return K; } };
 }

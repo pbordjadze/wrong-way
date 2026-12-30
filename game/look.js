@@ -50,7 +50,7 @@ export function makeLook(canvas) {
     vw = innerWidth; vh = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2.5) * quality;
     sc = Math.min(vw / W, vh / 740); H = vh / sc; ox = (vw / sc - W) / 2;
     youY = H - Math.max(188, H * 0.25);
-    canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); setScale(sc * dpr / quality); wear.scale(sc * dpr / quality); kept.clear(); lands.clear(); todo = null;
+    canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); canvas.style.imageRendering = ''; setScale(sc * dpr / quality); wear.scale(sc * dpr / quality); kept.clear(); lands.clear(); todo = null;
     grain = [0, 1, 2].map((k) => { const c = document.createElement('canvas'); c.width = c.height = 220; const q = c.getContext('2d'); for (let i = 0; i < 420; i++) { q.fillStyle = h(i * 3 + k * 997) > 0.4 ? 'rgba(242,239,230,.20)' : 'rgba(0,0,0,.5)'; const r = h(i + k * 31) > 0.97 ? 1.8 : 0.8; q.fillRect(h(i * 7 + k) * 220, h(i * 13 + k) * 220, r, r); } return g.createPattern(c, 'repeat'); });
     night = null;
   }
