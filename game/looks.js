@@ -1,0 +1,14 @@
+// The game's looks. Each is one module that draws everything; the rules never know which is on. To add one: write
+// game/look-<id>.js, add it here and to FILES in server.js.
+//
+// make(canvas) returns { resize(), frame(s, dt, ui), event(s, e), reset(), title(text), paint(text, z), toWorld(clientX),
+//   portrait(g, carId, w, h), calm (get/set), H, youY }  (look.js is the reference).
+//   s: the run (sim.js). dt: seconds since the last drawing, 0 while frozen. ui: { bare (behind the menu: no numbers, no
+//   flashes), safeTop (px), rival, rivalPay (in a duel) }. portrait draws your car nose up into a w x h box.
+// theme: CSS variables for the menus. need: charges that unlock it (0: from the start); shop: an id the store sells.
+import { makeLook } from './look.js';
+
+export const LOOKS = [
+  { id: 'film', name: 'Scratched film', line: 'Needle on black leader, and dye.', need: 0, make: makeLook, theme: {} },
+];
+export const lookOf = (id) => LOOKS.find((l) => l.id === id) || LOOKS[0];

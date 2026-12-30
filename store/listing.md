@@ -1,6 +1,7 @@
 # App Store listing (draft)
 
-The pictures beside this file come from the real game (`node tools/store.mjs`).
+The icon and screenshots beside this file are from the real game but provisional: the look may change, so run
+`node tools/store.mjs` again once it's picked.
 
 - **Name:** Wrong Way (check it's free in App Store Connect; fallback: Wrong Way: Pileup)
 - **Subtitle (30 max):** They blink first.
@@ -14,7 +15,7 @@ The pictures beside this file come from the real game (`node tools/store.mjs`).
 
 **Description:**
 
-It's the future. Every car drives itself, politely, in its lane. You'd just like to drive.
+It's the future. Every car is driven by Courteous, a company that takes safety very seriously and has written a long paper about it. You'd just like to drive.
 
 Point your car at somebody and hold your nerve. They'll blink first. They'll swerve, into the car beside them, and that one into the next. You did that. With one thumb.
 

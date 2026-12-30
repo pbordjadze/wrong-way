@@ -1,16 +1,22 @@
 // Screens, input and the loop. The rules are in sim.js, the picture in look.js.
 import { T, CARS, PLACES, RELEASE, W } from './tune.js';
 import { newRun, step, metres } from './sim.js';
-import { makeLook, money } from './look.js';
-import { sprite } from './cars.js';
+import { money } from './look.js';
+import { LOOKS, lookOf } from './looks.js';
 import { sound } from './sound.js';
 import { save, keep, wipe, book, today, count, unlocked } from './save.js';
 import { CHARGES } from './charges.js';
+import { statement } from './courteous.js';
 import { thumb } from './driver.js';
 import { joinRoom, logRun } from './net.js';
 
 const $ = (id) => document.getElementById(id), DT = 1 / 120;
-const canvas = $('game'), look = makeLook(canvas);
+const canvas = $('game'); let look;
+// a look owns everything drawn, so changing it is making another and handing it the run in progress
+function wear(id) {
+  const L = lookOf(id), root = document.documentElement.style; look = L.make(canvas); look.resize(); look.calm = save.settings.calm;
+  for (const k of new Set(LOOKS.flatMap((l) => Object.keys(l.theme)))) L.theme[k] ? root.setProperty(k, L.theme[k]) : root.removeProperty(k);
+}
 const BUILD = document.querySelector('meta[name=ww-version]')?.content || '', ONLINE = !!BUILD; // no server: no duel, no log, no version check
 let screen = 'home', s = null, bot = null, acc = 0, last = 0, slow = 1, slowT = 0, stop = 0, endT = 0, from = Math.min(save.place, 4), paused = false, count3 = 0, result = null;
 let duel = null; // { room, peers, seed, rival: {x,z,pay,car,over}, sendT, waiting }
@@ -84,7 +90,7 @@ function frame(now) {
 function finish() {
   if (result) return;
   if (s.mode === 'drive' && s.lesson !== null && (s.lesson >= 4 || s.flinches >= 6)) save.lesson = false;
-  s.booked = true; result = book(s); from = s.finished ? 0 : from;
+  s.booked = true; result = book(s); result.says = statement(s); from = s.finished ? 0 : from;
   if (s.mode === 'duel' && duel) { duel.room.send({ t: 'end', pay: s.pay }); duel.done = true; }
   if (ONLINE && save.settings.share) logRun({ mode: s.mode, seconds: Math.round(s.t), metres: Math.round(metres(s)), cause: s.cause || '', closeCalls: s.shaves, bestStreak: s.bestChain, crashes: s.crashes, runNo: save.runs, pay: s.pay, flinches: s.flinches, wrecks: s.wrecks, pile: s.bestPile, burns: s.burns, place: s.startPlace + s.placesDone, from: s.startPlace, car: s.car.id });
   ticket(); show('end');
@@ -105,7 +111,8 @@ function ticket() {
   else if (result.best) note = s.mode === 'daily' ? "total damages. today's best" : 'total damages. your worst yet';
   else if (s.mode === 'drive' && save.best > s.pay) note = `total damages. worst: ${money(save.best)}`;
   mk('small', note, '', tot);
-  if (result.charges.length || result.cars.length) { const ul = mk('ul', undefined, 'new'); for (const c of result.charges.slice(0, 4)) mk('li', `+ ${c.name}`, '', ul); if (result.charges.length > 4) mk('li', `+ ${result.charges.length - 4} more`, '', ul); for (const c of result.cars) mk('li', `New in the garage: ${c.name}`, 'won', ul); }
+  if (s.mode !== 'duel') { const p = mk('p', result.says, 'says'); mk('span', 'Courteous, the company that drives everyone', '', p); }
+  if (result.charges.length || result.cars.length) { const ul = mk('ul', undefined, 'new'); for (const c of result.charges.slice(0, 3)) mk('li', `+ ${c.name}`, '', ul); if (result.charges.length > 3) mk('li', `+ ${result.charges.length - 3} more`, '', ul); for (const c of result.cars) mk('li', `New in the garage: ${c.name}`, 'won', ul); }
   let st = STAMP[s.cause] || 'WRECKED'; if (s.mode === 'duel' && duel) st = s.pay >= (duel.rival.final ?? duel.rival.pay ?? 0) ? 'YOU WIN' : 'YOU LOSE';
   const b = mk('div', st, 'stamp'); b.style.position = 'static'; b.style.cssText += ';width:max-content;margin:12px 0 0 auto';
 }
@@ -145,7 +152,7 @@ function fillGarage() {
   const box = $('cars'); box.textContent = '';
   for (const c of CARS) {
     const ok = unlocked(c), b = document.createElement('button'), cv = document.createElement('canvas'), txt = document.createElement('div');
-    b.type = 'button'; b.className = `car${save.car === c.id ? ' on' : ''}${ok ? '' : ' no'}`; cv.width = 186; cv.height = 240; const q = cv.getContext('2d'), sp = sprite(`me:${c.id}`, '', 0), k = 2.9; q.drawImage(sp, 93 - sp.ww * k / 2, 120 - sp.hh * k / 2, sp.ww * k, sp.hh * k);
+    b.type = 'button'; b.className = `car${save.car === c.id ? ' on' : ''}${ok ? '' : ' no'}`; cv.width = 186; cv.height = 240; look.portrait(cv.getContext('2d'), c.id, 186, 240);
     txt.append(Object.assign(document.createElement('b'), { textContent: c.name }), Object.assign(document.createElement('span'), { textContent: ok ? c.line : `${c.need - count()} more charge${c.need - count() === 1 ? '' : 's'} on your rap sheet` })); b.append(cv, txt); b.disabled = !ok;
     b.onclick = () => { save.car = c.id; keep(); sound.click(); fillGarage(); }; box.append(b);
   }
@@ -194,6 +201,6 @@ async function checkVersion() { // a new deploy reaches phones between runs, nev
 setInterval(checkVersion, 60e3);
 
 // for tests and screenshots: ?stage lets a script hold and step the game
-if (/[?&]stage/.test(location.search)) window.__wwbot = { thumb, step }, window.__ww = { get s() { return s; }, set s(v) { s = v; bot = null; }, get screen() { return screen; }, play, look, finish, hold(v) { held = v; }, setBot(o) { bot = null; const t = thumb(o); setInterval(() => { if (screen === 'play' && !s.over) t(s); }, 16); }, from(v) { from = v; } };
+if (/[?&]stage/.test(location.search)) window.__wwbot = { thumb, step }, window.__ww = { get s() { return s; }, set s(v) { s = v; bot = null; }, get screen() { return screen; }, play, get look() { return look; }, wear, finish, hold(v) { held = v; }, setBot(o) { bot = null; const t = thumb(o); setInterval(() => { if (screen === 'play' && !s.over) t(s); }, 16); }, from(v) { from = v; } };
 
-look.resize(); apply(); show('home'); requestAnimationFrame(frame);
+wear(save.look); apply(); show('home'); requestAnimationFrame(frame);

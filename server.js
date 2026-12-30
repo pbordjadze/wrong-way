@@ -20,6 +20,8 @@ import SOUND from './game/sound.js' with { type: 'text' };
 import SAVE from './game/save.js' with { type: 'text' };
 import CHARGES from './game/charges.js' with { type: 'text' };
 import DRIVER from './game/driver.js' with { type: 'text' };
+import COURTEOUS from './game/courteous.js' with { type: 'text' };
+import LOOKS from './game/looks.js' with { type: 'text' };
 import NET from './game/net.js' with { type: 'text' };
 import MAIN from './game/main.js' with { type: 'text' };
 import FONTS from './game/fonts.css' with { type: 'text' };
@@ -31,7 +33,7 @@ import { TREE } from './lab/tree.js';
 
 const BASE = '/wrong-way/';
 const FILES = {
-  'game/tune.js': TUNE, 'game/sim.js': SIM, 'game/cars.js': CARS, 'game/letters.js': LETTERS, 'game/look.js': LOOK, 'game/sound.js': SOUND, 'game/save.js': SAVE, 'game/charges.js': CHARGES, 'game/driver.js': DRIVER, 'game/net.js': NET, 'game/main.js': MAIN,
+  'game/tune.js': TUNE, 'game/sim.js': SIM, 'game/cars.js': CARS, 'game/letters.js': LETTERS, 'game/look.js': LOOK, 'game/sound.js': SOUND, 'game/save.js': SAVE, 'game/charges.js': CHARGES, 'game/driver.js': DRIVER, 'game/courteous.js': COURTEOUS, 'game/looks.js': LOOKS, 'game/net.js': NET, 'game/main.js': MAIN,
   'game/fonts.css': FONTS,
 };
 const PRIVATE = { 'cache-control': 'private, no-cache', 'x-robots-tag': 'noindex, nofollow' };

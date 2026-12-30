@@ -15,7 +15,8 @@ Everything drives itself now, except you, and you're going the wrong way. One th
   film turns negative and for 5 s you go through everything.
 - **Five places**, each adding one kind of driver, each ending in a wall of police cars with no gap: hold your nerve.
   You can start from any place you've reached. Past the last one is the ending (don't spoil it; it's `startHome` in `sim.js`).
-- **Score is damage in dollars**, handed to you as a traffic citation. 30 charges on the rap sheet unlock six cars.
+- **Score is damage in dollars**, handed to you as a traffic citation. 30 charges on the rap sheet unlock six cars. Courteous, the company that drives
+  everyone, comments on each citation: a light joke about self-driving car makers and AI labs (Paul, 2026-12-29 ET).
 - **Today's road** is the same for everyone that day. **Duel** is 75 seconds of the same road on two phones, most damage wins.
 
 Every cue is drawn on the car it's about, so the game plays the same muted. Keep it to one verb: the earlier version
@@ -25,8 +26,9 @@ lost its fun as systems piled up (Paul picked this direction 2026-12-29 ET).
 
 - `game/tune.js`: every number, the kinds of car, the places, the formations (`FORMS`, drawn as strings) and your cars.
 - `game/sim.js`: the rules, with no DOM. The road comes from a seed; physics from another, so formations never depend on how you drive.
-- `game/look.js` (the picture), `game/cars.js` (every vehicle), `game/letters.js` (the scratched lettering). See `looks/scratched-film.md`.
+- `game/looks.js`: the list of looks and the shape each has to have. `game/look.js` (scratched film), `game/cars.js` (every vehicle), `game/letters.js` (the scratched lettering). See `looks/scratched-film.md`.
 - `game/sound.js`: all synthesized. `game/charges.js`: the rap sheet. `game/save.js`: what the phone remembers (localStorage).
+- `game/courteous.js`: the company's one-line statement on each citation, meant to be edited by hand. No real company is ever named.
 - `game/driver.js`: something that can drive; the bots and the demo behind the menu. `game/net.js`: the duel's room and the run log.
 - `game/main.js`: screens, input and the loop. `index.html`, `login.html`: the pages. `game/fonts.css`: Overpass, embedded (SIL OFL).
 - `lab/tree.js`: the idea tree drawn at `/wrong-way/lab` (see The lab).

@@ -2,7 +2,7 @@
 import { CARS } from './tune.js';
 import { CHARGES } from './charges.js';
 const KEY = 'wrongway.v2';
-const FRESH = { runs: 0, best: 0, bestChain: 0, bestPile: 0, wrecks: 0, pay: 0, place: 0, finished: 0, charges: {}, car: 'hatch', lesson: true, wall: true, daily: { day: '', best: 0, runs: 0 },
+const FRESH = { runs: 0, best: 0, bestChain: 0, bestPile: 0, wrecks: 0, pay: 0, place: 0, finished: 0, charges: {}, car: 'hatch', look: 'film', lesson: true, wall: true, daily: { day: '', best: 0, runs: 0 },
   duels: { won: 0, lost: 0 }, settings: { sound: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, share: true } };
 function load() {
   try { const p = JSON.parse(localStorage.getItem(KEY)) || {}; return { ...FRESH, ...p, daily: { ...FRESH.daily, ...p.daily }, duels: { ...FRESH.duels, ...p.duels }, settings: { ...FRESH.settings, ...p.settings }, charges: { ...p.charges } }; }

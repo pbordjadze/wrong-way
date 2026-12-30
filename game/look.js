@@ -21,7 +21,7 @@ export const REEL = {
   home:       { bg: '#2b1b10', road: '#33220f', edge: '#ffc83c', glow: 'rgba(255,200,90,.26)', dyes: ['#a88468', '#8d7a58', '#7c8a70', '#b5806a'] },
 };
 const WORDS = {
-  expressway: ['WRONG WAY', 'TURN AROUND', 'WRONG WAY'], city: ['NO REALLY', 'TURN AROUND', 'WHY'], tunnel: ['GO BACK', 'THEY TRUST US'],
+  expressway: ['WRONG WAY', 'TURN AROUND', 'WRONG WAY'], city: ['FULLY DRIVERLESS', 'NEXT YEAR', 'TURN AROUND'], tunnel: ['HANDS OFF THE WHEEL', 'THEY TRUST US'],
   bridge: ['PLEASE STOP', "THEY'RE LATE", 'ALMOST HOME'], suburbs: ['SLOW DOWN', 'THEY LIVE HERE', 'DO YOU'],
 };
 
@@ -289,5 +289,7 @@ export function makeLook(canvas) {
     }
   }
 
-  return { resize, frame, event, reset, title, paint, toWorld, set calm(v) { calm = v; }, get calm() { return calm; }, get H() { return H; }, get youY() { return youY; } };
+  // your car, nose up, for the garage
+  function portrait(q, id, w, h) { const sp = sprite(`me:${id}`, '', 0), k = Math.min(w / sp.ww, h / sp.hh); q.drawImage(sp, (w - sp.ww * k) / 2, (h - sp.hh * k) / 2, sp.ww * k, sp.hh * k); }
+  return { portrait, resize, frame, event, reset, title, paint, toWorld, set calm(v) { calm = v; }, get calm() { return calm; }, get H() { return H; }, get youY() { return youY; } };
 }
