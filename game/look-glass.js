@@ -85,7 +85,7 @@ function eyes(g, c, d) { // two holes in the card, and how wide they are is how 
 const petals = (g, R, n, inner, cols, turn, lead) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU + turn, w = Math.PI / n; g.beginPath(); g.moveTo(Math.cos(a - w) * inner, Math.sin(a - w) * inner); g.quadraticCurveTo(Math.cos(a - w) * R, Math.sin(a - w) * R, Math.cos(a) * R * 1.1, Math.sin(a) * R * 1.1); g.quadraticCurveTo(Math.cos(a + w) * R, Math.sin(a + w) * R, Math.cos(a + w) * inner, Math.sin(a + w) * inner); g.closePath(); g.fillStyle = cols[i % cols.length]; g.fill(); g.strokeStyle = INK; g.lineWidth = lead; g.stroke(); } };
 
 const S = {
-  piece: (q, p, col) => pane(q, p, col, 1.1, 0.45), soft: 0.5,
+  hides: true, piece: (q, p, col) => pane(q, p, col, 1.1, 0.45), soft: 0.5,
   reels: REELS, words: WORDS, dyes: { jumpy: '#ffd21f' }, bake, tile, skid: 'rgba(23,11,28,.42)', barBack: 'rgba(23,11,28,.85)',
   colours: { ink: INK, pale: '#ffffff', blue: '#5a9bff', red: RED, gold: GOLD, orange: ORANGE, scraps: ['#12a08c', '#f0202e', '#7a2fb0', '#ffc928', '#ff7a1a'] },
   back(K, s) { // a long chain: nothing between you and the lamp
@@ -112,7 +112,7 @@ const S = {
   you(K, s, what, d) {
     const { g } = K, on = K.burn > 0.3, paint = s.paint || BLUE;
     if (d.alive) {
-      const L = 210 + d.chain * 90, gr = g.createLinearGradient(0, -18, 0, -L); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(-9, -22); g.lineTo(9, -22); g.lineTo(36, -L); g.lineTo(-36, -L); g.fill();
+      const L = 210 + d.chain * 90; g.drawImage(K.stamp('beam', 76, 300, (q) => { const gr = q.createLinearGradient(0, 150, 0, -150); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.beginPath(); q.moveTo(-9, 150); q.lineTo(9, 150); q.lineTo(37, -150); q.lineTo(-37, -150); q.fill(); }, 1), -38, -L, 76, L - 22);
       if (d.chain > 0.04) { const F = 20 + d.chain * 62, n = K.boil; for (const [col, z, w] of [[INK, 1.06, 13], [on ? RED : '#1048d8', 1, 10], [on ? ORANGE : '#3aa0ff', 0.68, 7], [on ? '#fff3b0' : '#d8f4ff', 0.38, 4]]) { g.fillStyle = col; g.beginPath(); g.moveTo(-w, 22); g.quadraticCurveTo(-w * 1.2, 24 + F * z * 0.5, (h(n) - 0.5) * 8, 24 + F * z * (0.85 + h(n + 1) * 0.25)); g.quadraticCurveTo(w * 1.2, 24 + F * z * 0.5, w, 22); g.fill(); } }
       if (s.me.inv > 0 && s.burn <= 0) { for (const [c, w] of [[INK, 7], ['#ffffff', 3.6]]) { g.strokeStyle = c; g.lineWidth = w; g.setLineDash([13, 7]); g.beginPath(); g.arc(0, 0, 45, 0, TAU); g.stroke(); } g.setLineDash([]); }
     }
@@ -120,7 +120,7 @@ const S = {
   },
   rival(K, r) { K.put(K.body(`me:${r.car || 'hatch'}`, ORANGE)); },
   bits(K, bits) { const { g } = K; for (const b of bits) { const k = 1 - b.t / b.life, c = Math.cos(b.a) * b.r * 1.25, s = Math.sin(b.a) * b.r * 1.25, y = K.youY - b.z; g.globalAlpha = Math.min(1, k * 3); g.fillStyle = b.col; g.beginPath(); g.moveTo(b.x + c * 1.5, y + s * 1.5); g.lineTo(b.x - s, y + c); g.lineTo(b.x - c * 1.2, y - s * 1.2); g.fill(); } },
-  litter(K, L, dist) { const { g } = K; g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.85; for (const b of L) { const y = K.youY - (b.d - dist), c = Math.cos(b.a) * b.r * 1.5, s = Math.sin(b.a) * b.r * 1.5; g.fillStyle = b.col; g.beginPath(); g.moveTo(b.x + c * 1.4, y + s * 1.4); g.lineTo(b.x - s, y + c); g.lineTo(b.x - c, y - s); g.fill(); } g.restore(); },
+  litter(K, L, dist) { const { g } = K; g.save(); g.globalAlpha = 0.8; for (const b of L) { const y = K.youY - (b.d - dist), c = Math.cos(b.a) * b.r * 1.5, s = Math.sin(b.a) * b.r * 1.5; g.fillStyle = b.col; g.beginPath(); g.moveTo(b.x + c * 1.4, y + s * 1.4); g.lineTo(b.x - s, y + c); g.lineTo(b.x - c, y - s); g.fill(); } g.restore(); },
   ring(K, x, y, r, k, col) { const { g } = K; g.globalAlpha = Math.min(1, k * 1.5); g.beginPath(); g.arc(x, y, r, 0, TAU); g.strokeStyle = INK; g.lineWidth = 8 * k + 2; g.stroke(); g.strokeStyle = col === INK ? '#fff6c8' : col; g.lineWidth = 4 * k + 0.6; g.stroke(); },
   boom(K, t, seed) { const { g } = K, z = Math.min(1, t * 5), a = 1 - Math.max(0, t - 0.6) * 2.5; g.globalAlpha = a; petals(g, 142 * z, 16, 70 * z, [RED, '#c01058', ORANGE], seed + t * 0.5, 4); petals(g, 100 * z, 12, 40 * z, [GOLD, ORANGE], seed - t * 0.8, 3.4); petals(g, 58 * z, 8, 6, ['#fffbe0', '#ffe27a'], seed + t, 3); g.globalAlpha = 1; },
   text(K, t, x, y, z, role) { const { g } = K; g.strokeStyle = INK; g.lineWidth = z * 0.34; g.strokeText(t, x, y); g.fillStyle = { ink: '#fff8dc', gold: GOLD, blue: '#7fc0ff', orange: '#ff9a4a' }[role]; g.fillText(t, x, y); },
