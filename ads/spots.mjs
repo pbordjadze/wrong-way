@@ -1,0 +1,1 @@
+export const SPOTS = { test: { shots: [{ seed: 417, from: 1, start: 5, dur: 4, draw: (O, t, s, AD) => { O.finger(s); O.cap(t, 0.2, 2, 'every car is an AI now', 520); for (const c of s.cars) if (c.state === 'bail' && c.looseT < .5) { const [x, y] = O.at(c.x, c.z); O.bubble(x, y, "You're absolutely right!", 1); } O.end(t - 2.5); } }] } };

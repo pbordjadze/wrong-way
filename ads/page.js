@@ -1,0 +1,78 @@
+// Runs inside the game's page, before the game does. It swaps the browser's clock for one we turn by hand, so a run can
+// be filmed one frame at a time and come out the same every time; it notes every sound the game asks for (record.mjs
+// plays them again into a file); and it holds the few things an ad draws on top of the real picture.
+(() => {
+  let now = 0, q = [], seed = 1;
+  window.requestAnimationFrame = (f) => { q.push(f); return q.length; };
+  window.cancelAnimationFrame = () => {};
+  performance.now = () => now;
+  Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  window.AudioContext = undefined; window.webkitAudioContext = undefined; // silent while filming; listen() hands the game a recorder instead
+  const AD = window.AD = { log: [], t: 0, events: [], mem: {} };
+  AD.tick = (dt) => { now += dt * 1000; const r = q; q = []; for (const f of r) f(now); };
+
+  // ---- a thumb: the game's own bot, moved the way a hand moves ----
+  AD.begin = (shot) => {
+    const w = window.__ww; seed = 4242; AD.shot = shot; AD.mem = {}; AD.fi = 0; AD.over = 0;
+    if (shot.from) w.from(shot.from);
+    const snd = w.sound || {};
+    if (!AD.wrapped) { AD.wrapped = true; const ev = snd.event, fr = snd.frame;
+      snd.event = (s, e) => { AD.events.push(e); AD.log.push(['e', AD.t, { chain: s.chain }, e]); ev && ev(s, e); };
+      snd.frame = (st) => { AD.log.push(['f', AD.t, { ...st }]); fr && fr(st); }; }
+    w.play(shot.mode || 'drive', shot.seed); w.look.title('');
+    let r = (shot.rseed || 7) * 9301 + 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    AD.bot = window.__wwbot.thumb({ react: 0.12, jit: 4, ...(shot.bot || {}), rnd });
+    AD.goal = w.s.me.x; AD.hand = shot.hand ? new Function('s', 't', 'AD', `return (${shot.hand})(s, t, AD)`) : null;
+  };
+  AD.step = (rate = 1) => { // one 60th of a second of the game
+    const w = window.__ww, s = w.s, dt = rate / 60; AD.events = [];
+    if (s && !s.over) { const tx = s.me.tx; AD.bot(s); AD.goal = s.me.tx; s.me.tx = tx;
+      if (AD.hand) { const g = AD.hand(s, AD.fi / 60, AD); if (g !== undefined && g !== null) AD.goal = g; }
+      s.me.tx += (AD.goal - s.me.tx) * (1 - Math.exp(-dt * (AD.shot.grip || 24))); }
+    AD.tick(dt); AD.fi++;
+  };
+  AD.skip = (n) => { // get to a moment without drawing it
+    const l = window.__ww.look, f = l.frame; l.frame = () => {}; for (let i = 0; i < n; i++) AD.step(1); l.frame = f; };
+
+  // ---- the ad's own drawing ----
+  const c = AD.canvas = document.createElement('canvas'), g = AD.g = c.getContext('2d');
+  c.id = 'ad'; c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:99;pointer-events:none';
+  addEventListener('DOMContentLoaded', () => { c.width = innerWidth; c.height = innerHeight; document.body.append(c); });
+  const INK = '#f2efe6', RED = '#e8242f', BLUE = '#3d8bff', GOLD = '#ffc83c', BLACK = '#07080c';
+  const O = AD.O = { g, INK, RED, BLUE, GOLD, BLACK, W: 1080, H: 1920 };
+  O.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  O.ease = (k) => { k = O.clamp(k, 0, 1); return 1 - (1 - k) ** 3; };
+  O.back = (k) => { k = O.clamp(k, 0, 1); const q = 1.9; return 1 + (q + 1) * (k - 1) ** 3 + q * (k - 1) ** 2; };
+  O.at = (x, z) => { const l = window.__ww.look, sc = innerWidth / 430 < innerHeight / 740 ? innerWidth / 430 : innerHeight / 740, ox = (innerWidth / sc - 430) / 2; return [(x + ox) * sc, (l.youY - z) * sc, sc]; };
+  O.font = (px, w = 900, mono) => `${w} ${px}px ${mono ? "'Overpass Mono', monospace" : 'Overpass'}`;
+  O.wrap = (text, max) => { const out = []; for (const para of text.split('\n')) { let line = ''; for (const word of para.split(' ')) { const t = line ? `${line} ${word}` : word; if (g.measureText(t).width > max && line) { out.push(line); line = word; } else line = t; } out.push(line); } return out; };
+  // words over the picture: white, thick dark edge, readable on anything
+  O.say = (text, y, { size = 84, col = INK, k = 1, max = 860, x = 540, w = 900, align = 'center', edge = 0.2, lead = 1.06, pop = true } = {}) => {
+    if (k <= 0) return; g.save(); g.font = O.font(size, w); g.textAlign = align; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+    const L = O.wrap(text, max), z = pop ? 0.86 + 0.14 * O.back(k) : 1; g.globalAlpha = Math.min(1, k * 2.5);
+    g.translate(x, y); g.scale(z, z);
+    L.forEach((l, i) => { const yy = (i - (L.length - 1) / 2) * size * lead + size * 0.36; if (edge) { g.strokeStyle = 'rgba(5,6,9,.92)'; g.lineWidth = size * edge; g.strokeText(l, 0, yy); } g.fillStyle = col; g.fillText(l, 0, yy); });
+    g.restore(); };
+  // a caption that comes and goes: t is the shot's time
+  O.cap = (t, a, b, text, y, o = {}) => { if (t < a || t > b) return; O.say(text, y, { ...o, k: Math.min((t - a) / 0.16, (b - t) / 0.1, 1) }); };
+  // what a car says
+  O.bubble = (px, py, text, k, { size = 46, fill = '#fff', ink = '#14161c', max = 520, up = 120 } = {}) => {
+    if (k <= 0) return; g.save(); g.font = O.font(size, 700); const L = O.wrap(text, max), w = Math.max(...L.map((l) => g.measureText(l).width)) + size * 1.1, h = L.length * size * 1.14 + size * 0.72;
+    const cx = O.clamp(px, w / 2 + 44, 1080 - w / 2 - 44), cy = O.clamp(py - up - h / 2, 400 + h / 2, 1500), z = 0.6 + 0.4 * O.back(k); g.globalAlpha = Math.min(1, k * 3);
+    g.translate(cx, cy + h / 2); g.scale(z, z); g.translate(0, -h / 2); const r = size * 0.55, tx = O.clamp(px - cx, -w / 2 + r * 2, w / 2 - r * 2);
+    g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 24; g.shadowOffsetY = 6; g.fillStyle = fill; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, r); g.fill();
+    g.beginPath(); g.moveTo(tx - 20, h / 2 - 2); g.lineTo(tx + 20, h / 2 - 2); g.lineTo(tx + O.clamp(px - cx - tx, -30, 30), h / 2 + 34); g.fill(); g.shadowColor = 'transparent';
+    g.fillStyle = ink; g.textAlign = 'center'; L.forEach((l, i) => g.fillText(l, 0, -h / 2 + size * 1.18 + i * size * 1.14)); g.restore(); };
+  // The Sign. m: 0 a plain no-entry bar, 1 the smirk
+  O.sign = (x, y, r, m = 1, rot = 0) => { g.save(); g.translate(x, y); g.rotate(rot); const u = r / 44; g.scale(u, u); g.translate(-50, -50); g.beginPath(); g.arc(50, 50, 44, 0, 7); g.fillStyle = RED; g.fill(); g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke();
+    g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(27, 50); g.lineTo(58, 50); g.quadraticCurveTo(68, 50, 73 - m, 50 - 10 * m); g.stroke(); g.restore(); };
+  O.panel = (text, y, size) => { g.save(); g.font = O.font(size); const w = g.measureText(text).width + size * 0.72, h = size * 1.24; g.translate(540, y); g.fillStyle = RED; g.beginPath(); g.roundRect(-w / 2 - 10, -h / 2 - 10, w + 20, h + 20, 14); g.fill(); g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 8); g.stroke(); g.fillStyle = INK; g.textAlign = 'center'; g.fillText(text, 0, size * 0.36); g.restore(); };
+  // the last card, over whatever the game is showing. line: what to do next
+  O.end = (t, { tag = 'They blink first.', line = '', dark = 0.88 } = {}) => { if (t < 0) return;
+    g.fillStyle = `rgba(7,8,12,${dark * Math.min(1, t * 8)})`; g.fillRect(0, 0, 1080, 1920);
+    const a = O.back(t / 0.28); g.save(); g.translate(540, 640); g.scale(a, a); g.translate(-540, -640); O.sign(540, 640, 170, O.ease((t - 0.55) / 0.22)); g.restore();
+    if (t > 0.18) { const b = O.back((t - 0.18) / 0.25); g.save(); g.translate(540, 930); g.scale(b, b); g.translate(-540, -930); O.panel('WRONG WAY', 930, 142); g.restore(); }
+    O.say(tag, 1096, { size: 62, k: (t - 0.75) / 0.2, edge: 0 }); if (line) O.say(line, 1196, { size: 46, w: 700, col: GOLD, k: (t - 1.05) / 0.2, edge: 0 }); };
+  O.finger = (s) => { const [x] = O.at(s.me.tx, 0), y = 1700; g.save(); g.fillStyle = 'rgba(242,239,230,.28)'; g.strokeStyle = 'rgba(242,239,230,.75)'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 50, 0, 7); g.fill(); g.stroke(); g.restore(); };
+  AD.paint = (t) => { g.setTransform(innerWidth / 1080, 0, 0, innerWidth / 1080, 0, 0); g.clearRect(0, 0, 2000, 4000); if (AD.draw) AD.draw(O, t, window.__ww.s, AD); };
+})();
