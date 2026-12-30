@@ -105,22 +105,23 @@ async function keepOn() {
   if (!ok) return finish();
   revive(s); endT = 0; stop = 0; slow = 1; slowT = 0; acc = 0; show('play'); count3 = 3; look.title('3');
 }
-let settled = null, leaving = false, runDone = null;
+let settled = null, tryOver = null, leaving = false, runDone = null;
 function finish() {
   if (result) return;
   if (s.mode === 'drive' && s.lesson !== null && (s.lesson >= 4 || s.flinches >= 6)) save.lesson = false;
-  s.booked = true; result = book(s); result.tally = { flinches: s.flinches, wrecks: s.wrecks, bestPile: s.bestPile, bestChain: s.bestChain }; settled = settle(save.rewards, s, today()); shop.tried(); keep(); result.close = soClose(s, save); result.says = statement(s); if (s.finished) from = PLACES.length, save.from = from, keep(); // you've been home. now there's a road that never gets there
+  s.booked = true; result = book(s); result.tally = { flinches: s.flinches, wrecks: s.wrecks, bestPile: s.bestPile, bestChain: s.bestChain }; settled = settle(save.rewards, s, today()); tryOver = shop.tried(); keep(); result.close = soClose(s, save); result.says = statement(s); if (s.finished) from = PLACES.length, save.from = from, keep(); // you've been home. now there's a road that never gets there
   if (s.mode === 'duel' && duel) { duel.room.send({ t: 'end', pay: s.pay }); duel.done = true; }
   if (ONLINE && save.settings.share) logRun({ mode: s.mode, seconds: Math.round(s.t), metres: Math.round(metres(s)), cause: s.cause || '', closeCalls: s.shaves, bestStreak: s.bestChain, crashes: s.crashes, runNo: save.runs, pay: s.pay, flinches: s.flinches, wrecks: s.wrecks, pile: s.bestPile, burns: s.burns, place: s.startPlace + s.placesDone, from: s.startPlace, car: s.car.id });
   if (settled.atLarge) laid(); ticket(); fillDouble(); show('end'); if (runDone !== null && save.runs >= 2) native?.ads.warm(); runDone = s;
 }
 function laid() { const a = atLarge(save.rewards, today()); remind(save.settings.remind, { droveToday: a.alive === 'today', days: a.days }); }
-function fillDouble() { const on = s.mode !== 'duel' && s.pay > 0 && !settled.doubled && shop.canDouble(); $('double').hidden = !on; $('double').textContent = shop.adFree() ? 'Count this one twice' : 'Count this one twice: watch an ad'; }
+function fillDouble() { const on = s.mode !== 'duel' && s.pay > 0 && !settled.doubled && shop.canDouble(save.runs); $('double').hidden = !on; $('double').textContent = shop.adFree() ? 'Count this one twice' : 'Count this one twice: watch an ad'; }
 async function twice() { if (settled.doubled || !(await shop.double())) return fillDouble(); const more = again(save.rewards, s, today()); keep(); settled = { ...more, from: settled.to, warrants: settled.warrants, levels: [...settled.levels, ...more.levels], paints: [...settled.paints, ...more.paints], doubled: true }; ticket(); fillDouble(); }
 // leaving a ticket: perhaps an ad, perhaps one offer, then on
 async function leave(next) {
   if (leaving) return; leaving = true;
-  try { const good = !!(result?.best || result?.cars.length || settled?.paints.length), afterAd = s.mode !== 'duel' && await shop.between(save.runs, { good }), o = s.mode !== 'duel' && shop.offer(save.runs, { good, afterAd }); if (o) await menus.offer(o); else if (native && save.settings.remind === null && settled?.atLarge >= 2 && !afterAd) { const yes = await menus.nudge(); save.settings.remind = yes && await native.notes.allow().catch(() => false); keep(); laid(); } } finally { leaving = false; }
+  try { const good = !!(result?.best || result?.cars.length || settled?.paints.length), glad = good || !!(result?.charges.length || settled?.warrants.length || settled?.levels.length), tried = tryOver; tryOver = null; // a try that just ended gets its question instead of an ad
+    const afterAd = s.mode !== 'duel' && await shop.between(save.runs, { good: good || !!tried }), o = (s.mode !== 'duel' || tried) && shop.offer(save.runs, { glad, afterAd, tried }); if (o) await menus.offer(o); else if (native && save.settings.remind === null && settled?.atLarge >= 2 && !afterAd) { const yes = await menus.nudge(); save.settings.remind = yes && await native.notes.allow().catch(() => false); keep(); laid(); } } finally { leaving = false; }
   if (look.id !== lookNow()) wear(lookNow()); next();
 }
 const STAMP = { busted: 'BUSTED', home: 'GOT AWAY', almost: 'GOT AWAY', time: 'TIME' };
@@ -207,7 +208,7 @@ addEventListener('keydown', (e) => { if (!$('ask').hidden) { if (e.key === 'Esca
   const d = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1 }[e.key]; if (d) keys.add(d); });
 addEventListener('keyup', (e) => { const d = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1 }[e.key]; if (d) keys.delete(d); });
 setInterval(() => { if (keys.size && screen === 'play') s.me.tx = Math.max(29, Math.min(401, s.me.tx + [...keys].reduce((a, b) => a + b, 0) * 7)); }, 1000 / 60);
-addEventListener('wwback', (e) => { if (closePanel()) return e.preventDefault(); if (screen === 'more') { e.preventDefault(); return finish(); } if (screen !== 'home') { e.preventDefault(); if (screen === 'play') s.mode === 'duel' ? show('home') : pause(); else { paused = false; show('home'); } } }); // Android's back button, from app/native.js
+addEventListener('wwback', (e) => { if (closePanel()) return e.preventDefault(); if (screen === 'more') { e.preventDefault(); return finish(); } if (screen === 'end') { e.preventDefault(); return $('to-home').click(); } if (screen !== 'home') { e.preventDefault(); if (screen === 'play') s.mode === 'duel' ? show('home') : pause(); else { paused = false; show('home'); } } }); // Android's back button, from app/native.js
 addEventListener('contextmenu', (e) => e.preventDefault()); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else checkVersion(); });
 addEventListener('resize', () => look.resize());
 
