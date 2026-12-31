@@ -21,13 +21,14 @@ jobs:
       - run: cd app && npm ci && npm run sync
       - run: cd app/android && chmod +x gradlew && ./gradlew --no-daemon assembleDebug bundleRelease
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # The emulator wants 7.2 GB free whatever disk-size says, and GitHub's machine had 6.6 left (2026-12-31).
+      - run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL && df -h "$HOME"
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          disk-size: 4G # its own default wants 7.2 GB free, and GitHub's machine had 6.9 left (2026-12-31)
           script: sh app/try-android.sh
       - uses: actions/upload-artifact@v4
         if: always()
