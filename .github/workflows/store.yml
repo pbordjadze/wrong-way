@@ -1,5 +1,5 @@
 # The iPhone app's way to Apple (store/connect/README.md). Runs only when the head commit's message asks:
-# [store-check], [testflight] or [store-fill], or by hand.
+# [store-check], [testflight], [store-fill] or [testers], or by hand.
 # GitHub reads the secrets when a run is queued: after changing one, start a new run.
 name: Store
 on:
@@ -86,12 +86,13 @@ jobs:
         if: always()
         with: { name: testflight, path: out, if-no-files-found: ignore }
   testers:
-    needs: testflight
+    needs: testflight # or [testers], for the newest build that's already there
+    if: "!cancelled() && (needs.testflight.result == 'success' || contains(github.event.head_commit.message, '[testers]'))"
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - run: python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
       - name: Wait for Apple, then give it to Team
-        env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}', BUILD: '${{ github.run_number }}.${{ github.run_attempt }}', WAIT_MINUTES: '50', EXTERNAL: 'false' }
+        env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}', BUILD: "${{ needs.testflight.result == 'success' && format('{0}.{1}', github.run_number, github.run_attempt) || '' }}", WAIT_MINUTES: '50', EXTERNAL: 'false' }
         run: '"$RUNNER_TEMP/venv/bin/python" store/connect/testflight_testers.py'
