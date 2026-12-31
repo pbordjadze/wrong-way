@@ -2,7 +2,7 @@
 
 The icon and screenshots beside this file are from the real game: `node tools/build.mjs && node tools/store.mjs` takes them again.
 
-- **Name:** Wrong Way (check it's free in App Store Connect; fallback: Wrong Way: Pileup)
+- **Name:** Wrong Way: Pileup, as made in App Store Connect on December 30, 2026. The name under the icon stays Wrong Way.
 - **Subtitle (30 max):** They blink first.
 - **Category:** Games > Action, then Racing
 - **Price:** free, with ads and purchases (`MONEY.md` has every product, its id and price)
