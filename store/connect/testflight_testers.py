@@ -161,7 +161,8 @@ def ensure_group(client, app_id, build_id):
 
 
 def ensure_team(client, app_id):
-    """The internal group TEAM, with access to all builds, holding every App Store Connect user.
+    """The internal group TEAM, with access to all builds, holding the account's owner.
+    Anyone else on the account is only counted: an invitation is an email to them, and theirs to be asked for.
 
     No address is printed (the logs are public): only counts."""
     groups = client.call("GET", f"/apps/{app_id}/betaGroups", query={"limit": "200"})["data"]
@@ -180,18 +181,36 @@ def ensure_team(client, app_id):
         print(f"{TEAM!r} exists and gets every build.")
     present = {t["attributes"].get("email", "").lower() for t in client.call(
         "GET", f"/betaGroups/{group['id']}/betaTesters", query={"limit": "200", "fields[betaTesters]": "email"})["data"]}
-    users = client.call("GET", "/users", query={"limit": "200", "fields[users]": "username,firstName,lastName"})["data"]
+    users = client.call("GET", "/users", query={"limit": "200", "fields[users]": "username,firstName,lastName,roles"})["data"]
     added = 0
-    for user in users:
+    owners = [u for u in users if "ACCOUNT_HOLDER" in (u["attributes"].get("roles") or [])]
+    for user in owners:
         email = user["attributes"].get("username", "")
         if not email or email.lower() in present:
             continue
-        client.call("POST", "/betaTesters", {"data": {"type": "betaTesters", "attributes": {
-            "email": email, "firstName": user["attributes"].get("firstName") or "",
-            "lastName": user["attributes"].get("lastName") or ""},
-            "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": group["id"]}]}}}})
+        # Someone who tests another of the account's apps is a tester already: they only join the group.
+        known = client.call("GET", "/betaTesters", query={"filter[email]": email, "limit": "50"})["data"]
+        try:
+            client.call("POST", "/betaTesters", {"data": {"type": "betaTesters", "attributes": {
+                "email": email, "firstName": user["attributes"].get("firstName") or "",
+                "lastName": user["attributes"].get("lastName") or ""},
+                "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": group["id"]}]}}}})
+        except APIError as error:
+            print(f"Not as a new tester ({str(error).replace(email, '(their address)')}); {len(known)} known already.")
+            if not known:
+                raise
+            for tester in known:
+                try:
+                    client.call("POST", f"/betaGroups/{group['id']}/relationships/betaTesters",
+                                {"data": [{"type": "betaTesters", "id": tester["id"]}]})
+                    break
+                except APIError as again:
+                    print(f"  joining: {str(again).replace(email, '(their address)')}")
+            else:
+                raise
         added += 1
-    print(f"{TEAM!r}: {len(present) + added} of the account's {len(users)} users ({added} added now).")
+    inside = client.call("GET", f"/betaGroups/{group['id']}/betaTesters", query={"limit": "200"})["data"]
+    print(f"{TEAM!r}: {len(inside)} testers ({added} added now); the account has {len(users)} users, {len(owners)} its owner.")
 
 
 def ensure_what_to_test(client, build_id, text):

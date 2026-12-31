@@ -1,5 +1,6 @@
 # The iPhone app's way to Apple (store/connect/README.md). Runs only when the head commit's message asks:
-# [store-check], [testflight] or [store-fill], or by hand.
+# [store-check], [testflight], [store-fill] or [testers], or by hand.
+# GitHub reads the secrets when a run is queued: after changing one, start a new run.
 name: Store
 on:
   push:
@@ -8,7 +9,7 @@ on:
     inputs:
       what: { description: 'store-check, testflight or store-fill', type: choice, options: [store-check, testflight, store-fill], default: store-check }
 permissions: { contents: read }
-concurrency: { group: store, cancel-in-progress: false }
+concurrency: { group: 'store-${{ github.sha }}', cancel-in-progress: false }
 env:
   WHAT: ${{ inputs.what && format('[{0}]', inputs.what) || github.event.head_commit.message }}
 jobs:
@@ -27,12 +28,13 @@ jobs:
         env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}' }
         run: |
           PY="$RUNNER_TEMP/venv/bin/python"
-          "$PY" store/connect/products.py --apply
-          "$PY" store/connect/store_listing.py store/connect/listing.json --apply
+          BAD=0 # each part goes even if another fails: a new run can wait an hour for a machine
+          "$PY" store/connect/products.py --apply || BAD=1
+          "$PY" store/connect/store_listing.py store/connect/listing.json --apply || BAD=1
           mkdir -p slides/APP_IPHONE_67; n=1; for f in store/[0-9]-*.png; do cp "$f" "slides/APP_IPHONE_67/$n.png"; n=$((n+1)); done
-          "$PY" store/connect/store_screenshots_upload.py slides --upload --replace all
-  testflight:
-    needs: check
+          "$PY" store/connect/store_screenshots_upload.py slides --upload --replace all || BAD=1
+          exit $BAD
+  testflight: # doesn't wait for `check`: each job queues for its own machine, sometimes for an hour
     if: inputs.what == 'testflight' || contains(github.event.head_commit.message, '[testflight]')
     runs-on: xcode-27
     timeout-minutes: 45
@@ -43,6 +45,9 @@ jobs:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       ARCHIVE: build/App.xcarchive
     steps:
+      - name: The four secrets are here
+        env: { ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}' }
+        run: for n in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do [ -n "${!n}" ] || { echo "::error::$n is missing"; exit 1; }; done
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
@@ -54,7 +59,7 @@ jobs:
             -archivePath "$ARCHIVE" -quiet CURRENT_PROJECT_VERSION="$BUILD" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tee out/archive.log | tail -40
           /usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" -c "Print CFBundleVersion" "$ARCHIVE/Products/Applications/App.app/Info.plist"
-      - name: Sign
+      - name: Sign, and Apple's checks
         # The archive is unsigned; Apple's cloud signing signs it on the way out, so no certificate lives here.
         env: { ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}' }
         run: |
@@ -71,25 +76,23 @@ jobs:
             <key>uploadSymbols</key><true/><key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           EOF
-          xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist build/ExportOptions.plist -exportPath build/export \
-            -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee out/export.log | tail -40
-      - name: Apple's checks, then upload
+          KEY="$KEY" store/connect/sign.sh
+      - name: Upload
         run: |
           set -o pipefail; IPA=$(ls build/export/*.ipa)
-          xcrun altool --validate-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee out/validate.log | tail -40
-          grep -qiE 'No errors validating|successfully' out/validate.log
-          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee out/upload.log | tail -40
+          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee out/upload.log | cut -c1-600 | tail -40
           grep -qiE 'No errors uploading|UPLOAD SUCCEEDED' out/upload.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: testflight, path: out, if-no-files-found: ignore }
   testers:
-    needs: testflight
+    needs: testflight # or [testers], for the newest build that's already there
+    if: "!cancelled() && (needs.testflight.result == 'success' || contains(github.event.head_commit.message, '[testers]'))"
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - run: python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
       - name: Wait for Apple, then give it to Team
-        env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}', BUILD: '${{ github.run_number }}.${{ github.run_attempt }}', WAIT_MINUTES: '50', EXTERNAL: 'false' }
+        env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}', BUILD: "${{ needs.testflight.result == 'success' && format('{0}.{1}', github.run_number, github.run_attempt) || '' }}", WAIT_MINUTES: '50', EXTERNAL: 'false' }
         run: '"$RUNNER_TEMP/venv/bin/python" store/connect/testflight_testers.py'

@@ -16,7 +16,7 @@ const all = [
 ];
 for (const p of all) if (p.name.length > 30 || p.description.length > 45 || p.reference.length > 64) throw new Error(`too long: ${p.sku}`);
 writeFileSync('store/connect/products.json', `${JSON.stringify(all, null, 1)}\n`); console.log(all.length, 'products');
-const { chromium } = createRequire(import.meta.url)('playwright'), b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage();
+const { chromium } = createRequire(import.meta.url)('playwright'), b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true })).newPage();
 await p.addInitScript(() => localStorage.setItem('wrongway.v2', JSON.stringify({ lesson: false, wall: false, runs: 9, wrecks: 900, settings: { sound: false } })));
 await p.goto(`file://${resolve('dist/index.html')}?stage`); await p.click('#open-shop'); await p.waitForTimeout(500); await p.addStyleTag({ content: '#shop-note{display:none}' }); await p.screenshot({ path: 'store/connect/review-shop.png' });
 await p.click('#shop [data-back]'); await p.click('#open-garage'); await p.click('[data-tab=looks]'); await p.evaluate(() => { document.getElementById('cars').scrollTop = 560; }); await p.waitForTimeout(500); await p.screenshot({ path: 'store/connect/review-looks.png' }); await b.close();

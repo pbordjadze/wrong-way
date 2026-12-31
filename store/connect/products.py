@@ -40,6 +40,42 @@ def schedule(client, kind, relation, parent_type, parent_id, price_kind, point_r
                       "relationships": {point_relation: {"data": {"type": point_type, "id": point}}}}]})
 
 
+def product(client, app_id, item, want, territories, apply):
+    sku = want["sku"]
+    if item is None:
+        print(f"{sku}: {'making' if apply else 'missing'}")
+        if not apply:
+            return
+        item = client.call("POST", "/v2/inAppPurchases", {"data": {"type": "inAppPurchases", "attributes": {
+            "name": want["reference"], "productId": sku, "inAppPurchaseType": want["type"], "reviewNote": want["note"]},
+            "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}})["data"]
+    done, pid = [], item["id"]
+    if not client.call("GET", f"/v2/inAppPurchases/{pid}/inAppPurchaseLocalizations")["data"]:
+        done.append("words")
+        if apply:
+            client.call("POST", "/inAppPurchaseLocalizations", {"data": {"type": "inAppPurchaseLocalizations", "attributes": {
+                "locale": "en-US", "name": want["name"], "description": want["description"]},
+                "relationships": {"inAppPurchaseV2": {"data": {"type": "inAppPurchases", "id": pid}}}}})
+    if quiet(client, f"/v2/inAppPurchases/{pid}/iapPriceSchedule") is None:
+        done.append(f"${want['usd']}")
+        if apply:
+            point = price_point(client, f"/v2/inAppPurchases/{pid}/pricePoints", want["usd"])
+            if not point:
+                raise APIError(f"{sku}: Apple has no price of ${want['usd']}")
+            schedule(client, "inAppPurchasePriceSchedules", "inAppPurchase", "inAppPurchases", pid, "inAppPurchasePrices",
+                     "inAppPurchasePricePoint", "inAppPurchasePricePoints", point)
+    if quiet(client, f"/v2/inAppPurchases/{pid}/inAppPurchaseAvailability") is None:
+        done.append("every country")
+        if apply:
+            client.call("POST", "/inAppPurchaseAvailabilities", {"data": {"type": "inAppPurchaseAvailabilities",
+                "attributes": {"availableInNewTerritories": True}, "relationships": {
+                    "inAppPurchase": {"data": {"type": "inAppPurchases", "id": pid}}, "availableTerritories": {"data": territories}}}})
+    print(f"{sku}: {', '.join(done) or 'nothing to add'}")
+    if apply:
+        pictures.PRODUCT_ID = sku
+        pictures.replace_review_screenshot(client, app_id, HERE / want["picture"])
+
+
 def main():
     apply = "--apply" in sys.argv
     client = Client(private_key())
@@ -51,40 +87,15 @@ def main():
             schedule(client, "appPriceSchedules", "app", "apps", app_id, "appPrices", "appPricePoint", "appPricePoints",
                      price_point(client, f"/apps/{app_id}/appPricePoints", 0))
     territories = [{"type": "territories", "id": t["id"]} for t in client.call("GET", "/territories", query={"limit": "200"})["data"]]
+    failed = 0
     for want in json.loads((HERE / "products.json").read_text()):
-        sku, item = want["sku"], have.get(want["sku"])
-        if item is None:
-            print(f"{sku}: {'making' if apply else 'missing'}")
-            if not apply:
-                continue
-            item = client.call("POST", "/v2/inAppPurchases", {"data": {"type": "inAppPurchases", "attributes": {
-                "name": want["reference"], "productId": sku, "inAppPurchaseType": want["type"], "reviewNote": want["note"]},
-                "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}})["data"]
-        done, pid = [], item["id"]
-        if not client.call("GET", f"/v2/inAppPurchases/{pid}/inAppPurchaseLocalizations")["data"]:
-            done.append("words")
-            if apply:
-                client.call("POST", "/inAppPurchaseLocalizations", {"data": {"type": "inAppPurchaseLocalizations", "attributes": {
-                    "locale": "en-US", "name": want["name"], "description": want["description"]},
-                    "relationships": {"inAppPurchaseV2": {"data": {"type": "inAppPurchases", "id": pid}}}}})
-        if quiet(client, f"/v2/inAppPurchases/{pid}/iapPriceSchedule") is None:
-            done.append(f"${want['usd']}")
-            if apply:
-                point = price_point(client, f"/v2/inAppPurchases/{pid}/pricePoints", want["usd"])
-                if not point:
-                    raise APIError(f"{sku}: Apple has no price of ${want['usd']}")
-                schedule(client, "inAppPurchasePriceSchedules", "inAppPurchase", "inAppPurchases", pid, "inAppPurchasePrices",
-                         "inAppPurchasePricePoint", "inAppPurchasePricePoints", point)
-        if quiet(client, f"/v2/inAppPurchases/{pid}/inAppPurchaseAvailability") is None:
-            done.append("every country")
-            if apply:
-                client.call("POST", "/inAppPurchaseAvailabilities", {"data": {"type": "inAppPurchaseAvailabilities",
-                    "attributes": {"availableInNewTerritories": True}, "relationships": {
-                        "inAppPurchase": {"data": {"type": "inAppPurchases", "id": pid}}, "availableTerritories": {"data": territories}}}})
-        print(f"{sku}: {', '.join(done) or 'nothing to add'}")
-        if apply:
-            pictures.PRODUCT_ID = sku
-            pictures.replace_review_screenshot(client, app_id, HERE / want["picture"])
+        try:
+            product(client, app_id, have.get(want["sku"]), want, territories, apply)
+        except APIError as error:  # the rest still go
+            failed += 1
+            print(f"{want['sku']}: {error}", flush=True)
+    if failed:
+        raise APIError(f"{failed} not finished")
 
 
 if __name__ == "__main__":
