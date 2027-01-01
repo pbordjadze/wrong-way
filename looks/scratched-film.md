@@ -1,6 +1,5 @@
 # Scratched film (idea/scratched-film)
 
-Paul, 2026-11-26 ET, after the design-language page's art-direction options: "I like a but want to see it in action".
 Rebuilt for the pileup game (2026-12-29 ET): the look is `game/look.js`, every vehicle `game/cars.js`, the lettering
 `game/letters.js` (stroke letters cut a little off the line, like titles scratched by hand).
 

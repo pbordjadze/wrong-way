@@ -7,7 +7,7 @@ Everything that can be done through Apple's API, run by `.github/workflows/store
 - `[testflight]`: archive, sign, have Apple check it, upload it, and give it to the account's own people (group Team).
 - `[store-fill]`: the products (`products.py`), the listing (`listing.json`) and the pictures (`store/*.png`).
 
-Nothing here submits for review; `store_release.py --submit` does, by hand, when Paul says so.
+Nothing here submits for review; `store_release.py --submit` does, by hand, when the owner says so.
 
 `testflight_testers.py`, `store_listing.py`, `store_screenshots_upload.py` and `store_release.py` are copies of the ones in
 pbordjadze/paint-by-number's `ci/`, where they ship a live app; only the ids and words are ours. Secrets, the same four:

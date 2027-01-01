@@ -1,5 +1,5 @@
 // What's for sale, what's owned, and when an ad may play. No DOM. The game asks makeShop(); only a provider knows
-// about a store or an ad network. MONEY.md says why each number is what it is.
+// about a store or an ad network.
 //
 // provider: { test, products(all), buy(sku), collect(), finish(tx), restore(), owned(), ready(kind), rewarded(placement), interstitial(), onChange(fn) }
 //   products(the list below) -> [{ sku, price }], prices as the store words them ("$3.99", "3,99 €"). buy() -> 'bought' | 'cancelled' |

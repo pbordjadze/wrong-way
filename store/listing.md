@@ -5,7 +5,7 @@ The icon and screenshots beside this file are from the real game: `node tools/bu
 - **Name:** Wrong Way: Pileup, as made in App Store Connect on December 30, 2026. The name under the icon stays Wrong Way.
 - **Subtitle (30 max):** They blink first.
 - **Category:** Games > Action, then Racing
-- **Price:** free, with ads and purchases (`MONEY.md` has every product, its id and price)
+- **Price:** free, with ads and purchases (`store/connect/products.json` has every product, its id and price)
 - **Age rating answers:** cartoon or fantasy violence, infrequent and mild (cars crash, nobody is shown). Nothing else applies.
 - **Age rating, continued:** say yes to advertising. There are no loot boxes and no gambling.
 - **Privacy answers:** the game itself collects nothing. AdMob does, for third-party advertising, not used to track:

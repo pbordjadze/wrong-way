@@ -5,7 +5,7 @@ import { signInCookie, wrongWay, WrongWayRoom } from './server.js';
 
 export { WrongWayRoom };
 
-// Paul's way in without the password: the site's Worker calls this after checking his own sign-in
+// The owner's way in without the password: the site's Worker calls this after checking the owner's own sign-in
 // (paulbordjadze.com/everything/open/wrong-way). A named entrypoint can only be reached through a service binding
 // that names it, so no address on the internet, a preview's included, leads here.
 export class Door extends WorkerEntrypoint {

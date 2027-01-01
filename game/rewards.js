@@ -1,6 +1,6 @@
 // Why you come back: a wanted level that every run moves, three warrants a day, and days at large. No DOM, no clock:
 // settle(r, s, day) takes what's remembered (r), a finished run and today's date. Nothing here can be bought, spent,
-// lost, or makes you drive better. MONEY.md has the reasoning.
+// lost, or makes you drive better.
 import { CARS } from './tune.js';
 import { CHARGES } from './charges.js';
 

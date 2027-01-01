@@ -226,7 +226,7 @@ def ensure_what_to_test(client, build_id, text):
 
 
 def summarize(lines):
-    """Adds `lines` to the Actions run's summary page, where Paul reads the outcome."""
+    """Adds `lines` to the Actions run's summary page, where the outcome is read."""
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     if path:
         with open(path, "a") as file:

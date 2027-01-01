@@ -1,5 +1,5 @@
-// Wrong Way at /wrong-way/. worker.js hands it every request under that path. The game is open to anyone (Paul,
-// 2026-12-31 ET: "remove the password requirement please"). What still takes the password is what isn't the game: the
+// Wrong Way at /wrong-way/. worker.js hands it every request under that path. The game is open to anyone.
+// What still takes the password is what isn't the game: the
 // lab page, reading the run log, and the idea/ previews. It is the Worker secret WW_PASSWORD (never in the repo). Signing
 // in sets a cookie that is an HMAC of a fixed string under it, so changing the password signs everyone out.
 //

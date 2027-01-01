@@ -1,6 +1,6 @@
 # Wrong Way
 
-Paul and Wicked's phone game, at https://paulbordjadze.com/wrong-way/ (open to anyone), and an iPhone and
+A phone game, at https://paulbordjadze.com/wrong-way/ (open to anyone), and an iPhone and
 Android app in `app/`. Plain JavaScript modules; playing it on the web needs no build step and no dependencies.
 
 ## The game
@@ -18,22 +18,21 @@ Everything drives itself now, except you, and you're going the wrong way. One th
   You can start from any place you've reached. Past the last one is the ending (don't spoil it; it's `startHome` in
   `sim.js`), and after it a sixth start, No way home, which has none.
 - **Score is damage in dollars**, handed to you as a traffic citation. 30 charges on the rap sheet unlock six cars. Courteous, the company that drives
-  everyone, comments on each citation: a light joke about self-driving car makers and AI labs (Paul, 2026-12-29 ET).
-- **The end screen stays bare**: one number, one joke, one line of news (Paul, 2026-12-29 ET: busy "reads as AI slop").
+  everyone, comments on each citation: a light joke about self-driving car makers and AI labs.
+- **The end screen stays bare**: one number, one joke, one line of news.
   Everything else waits behind Details.
 - **Dare a friend:** a link that carries your road and your damage (`game/dare.js`), nothing kept on a server. Its page,
   `/wrong-way/dare/<code>`, opens the app if it's there (`wrongway://dare/<code>`). Fill in
   `STORES` in `server.js` once the app is out and the page shows where to get it.
-- **Looks, extras, coins, ads:** what's for sale and why is `MONEY.md`; how to draw a look, `looks/`.
+- **Looks, extras, coins, ads:** what's for sale is `game/shop.js`; how to draw a look, `looks/`.
 - **Today's road** is the same for everyone that day. **Duel** is 75 seconds of the same road on two phones, most damage wins.
 
 Every cue is drawn on the car it's about, so the game plays the same muted. Keep it to one verb: the earlier version
-lost its fun as systems piled up (Paul picked this direction 2026-12-29 ET).
+lost its fun as systems piled up.
 
 ## The website is the plain copy
 
-Driving, the score and the looks, every look free, and hardly any words (Paul, 2026-12-31 ET: "get rid of most of the
-text and quirky messaging and just leave core gameplay and the looks"). The app keeps everything above. One code base:
+Driving, the score and the looks, every look free, and hardly any words. The app keeps everything above. One code base:
 `server.js` serves the page with `class="web"`, `game/web.js` reads it as `WEB`, and `index.html` marks what only the app
 shows with `.full` and what only the website shows with `.plain`. Duel needs the website's server, so for now nothing offers it.
 
@@ -72,7 +71,7 @@ phone, tap the version in Settings five times to see its frame times.
 [android].
 
 **Before you ship:** put real AdMob ids in `app/ids.json` and set `live` to true (they're Google's test ids now); make the
-products in both stores with the ids in `MONEY.md`; settle the app id, `com.paulbordjadze.wrongway`, which can't change
+products in both stores with the ids in `store/connect/products.json`; settle the app id, `com.paulbordjadze.wrongway`, which can't change
 after the first upload; and do what `store/listing.md` lists.
 
 ## Serving
@@ -82,12 +81,12 @@ other branch gets a Preview. paulbordjadze.com has no copy of the game: its Work
 request to this one through a service binding (`WRONG_WAY`). `server.js` bundles the files above into the Worker
 (`with { type: 'text' }` imports). A new file under `game/` needs a line in `server.js`'s `FILES`.
 
-- **Open:** anyone can play, no password (Paul, 2026-12-31 ET). Adding to the run log is limited per address.
+- **Open:** anyone can play, no password. Adding to the run log is limited per address.
 - **Password:** still asked for by `/wrong-way/lab`, reading `/wrong-way/runs`, and the `idea/` previews. It is the Worker secret `WW_PASSWORD` (Cloudflare dashboard: Workers > wrong-way > Settings >
   Variables and Secrets). Case doesn't matter. Signing in sets a 400-day cookie; changing the password signs everyone
   out. With no secret set, those are closed and the game still plays.
-- **Paul's sign-in:** paulbordjadze.com/everything/open/wrong-way signs Paul in without typing it. The site's Worker
-  checks him, then asks this one for the cookie through the entrypoint `Door` (`worker.js`, binding `WRONG_WAY_DOOR` there).
+- **The owner's sign-in:** paulbordjadze.com/everything/open/wrong-way signs the owner in without typing it. The site's Worker
+  checks who it is, then asks this one for the cookie through the entrypoint `Door` (`worker.js`, binding `WRONG_WAY_DOOR` there).
 - **Duel:** a Durable Object per room (`WrongWayRoom`, binding `WW_ROOM`) relays messages between two phones. Both lay
   the same road from a shared seed; each sends its position and its damages. The room is `main`; `#room=<name>` picks another.
 - **Run log:** on by default; Settings > Send run stats turns it off. Each run's summary (no
@@ -114,12 +113,6 @@ LAB tag naming its branch, its own duel rooms and its own run log (KV `paulbordj
   can only read Workers). Without it the page still draws the tree and says why.
 - **Previews' password** is the preview base config's secret `WW_PASSWORD` (`npx wrangler preview base-config secret
   put WW_PASSWORD`). It reaches new previews only; change an existing one with `npx wrangler preview secret put`.
-
-## The ads
-
-`ads/` films the launch videos from the real game: `node ads/record.mjs all` (into `dist/ads/`), one frame at a time from
-seeded runs, with the game's own sound. After a change to the rules run `node ads/takes.mjs` first, which finds the runs
-worth filming again. What each ad says is in `ads/spots.mjs`; captions and the order to post in are in `ads/POSTS.md`.
 
 ## Testing
 
