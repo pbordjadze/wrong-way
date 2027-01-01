@@ -78,6 +78,8 @@ request to this one through a service binding (`WRONG_WAY`). `server.js` bundles
 - **Password:** the Worker secret `WW_PASSWORD` (Cloudflare dashboard: Workers > wrong-way > Settings >
   Variables and Secrets). Case doesn't matter. Signing in sets a 400-day cookie; changing the password signs everyone
   out. With no secret set, `/wrong-way/` is a 404.
+- **Paul's sign-in:** paulbordjadze.com/everything/open/wrong-way lets Paul in without the password. The site's Worker
+  checks him, then asks this one for the cookie through the entrypoint `Door` (`worker.js`, binding `WRONG_WAY_DOOR` there).
 - **Duel:** a Durable Object per room (`WrongWayRoom`, binding `WW_ROOM`) relays messages between two phones. Both lay
   the same road from a shared seed; each sends its position and its damages. The room is `main`; `#room=<name>` picks another.
 - **Run log:** on by default (the password page says so); Settings > Send run stats turns it off. Each run's summary (no
