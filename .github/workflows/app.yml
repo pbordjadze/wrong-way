@@ -1,0 +1,57 @@
+# Builds the phone apps, starts each one, and keeps a picture of it running. Free, as the repository is
+# public, but the machines are shared with other apps, so each runs only when a commit message asks, [android] or [ios], or by hand.
+name: App
+on:
+  push:
+    branches: [main, 'idea/**']
+  workflow_dispatch:
+concurrency: { group: 'app-${{ github.ref }}', cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  android:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[android]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: cd app && npm ci && npm run sync
+      - run: cd app/android && chmod +x gradlew && ./gradlew --no-daemon assembleDebug bundleRelease
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # The emulator wants 7.2 GB free whatever disk-size says, and GitHub's machine had 6.6 left (2026-12-31).
+      - run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL && df -h "$HOME"
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          script: sh app/try-android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android
+          path: |
+            app/android/app/build/outputs/apk/debug/*.apk
+            app/android/app/build/outputs/bundle/release/*.aab
+            tried/
+  ios:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ios]')
+    # Only GitHub's machines, ever: this repository is public, so a runner of one's own here would run strangers' code.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: cd app && npm ci && npm run sync
+      - run: |
+          cd app/ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
+      - run: sh app/try-ios.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ios, path: tried/ }

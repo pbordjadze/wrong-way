@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07080c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wrong Way">
+<!--links-->
+<link rel="manifest" href="/wrong-way/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/wrong-way/icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/wrong-way/icons/icon-192.png">
+<!--/links-->
+<!--version-->
+<title>Wrong Way</title>
+<link rel="stylesheet" href="game/fonts.css">
+<style>
+  :root { --bg: #07080c; --ink: #f2efe6; --dim: #a09d96; --blue: #3d8bff; --orange: #ff8a2a; --red: #e8242f; --gold: #ffc83c; --paper: #efe7d2; --type: #1c1a17; color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--ink); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; font-family: Overpass, system-ui, sans-serif; font-weight: 700; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  [hidden], .web .full, body:not(.web) .plain { display: none !important; } /* .full: the app only. .plain: the website only (game/web.js) */
+  .screen { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; padding: calc(env(safe-area-inset-top, 0px) + 20px) 20px calc(env(safe-area-inset-bottom, 0px) + 20px); }
+  .shade { background: rgba(7,8,12,.95); }
+  .col { width: min(100%, 360px); display: flex; flex-direction: column; gap: 12px; }
+  .grow { flex: 1; min-height: 0; }
+  .scroll { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+  #home { justify-content: space-between; background: linear-gradient(rgba(7,8,12,.72), rgba(7,8,12,.25) 38%, rgba(7,8,12,.15) 50%, rgba(7,8,12,.9) 82%); }
+  .lockup { display: grid; justify-items: center; gap: 12px; margin-top: 3vh; }
+  .lockup svg { width: clamp(92px, 27vw, 132px); display: block; }
+  .panel { background: var(--red); padding: 5px; border-radius: 6px; }
+  .panel div { border: 2.5px solid var(--ink); border-radius: 3px; padding: 9px 18px 4px; font-weight: 900; font-size: clamp(32px, 11vw, 48px); line-height: .95; letter-spacing: .01em; }
+  .go { background: var(--blue); color: #fff; border-radius: 10px; min-height: 66px; padding: 6px 16px 0; font-weight: 900; font-size: 27px; width: 100%; }
+  .go:active { background: #2b6fd6; }
+  .btn { min-height: 50px; padding: 4px 14px 0; border-radius: 10px; background: rgba(20,22,30,.82); box-shadow: inset 0 0 0 1.5px rgba(242,239,230,.24); font-size: 17px; width: 100%; }
+  .btn:active { background: rgba(60,64,80,.9); }
+  .btn small { display: block; font-size: 13px; font-weight: 400; color: var(--dim); margin-top: -1px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .from { min-height: 44px; font-size: 15px; font-weight: 400; width: 100%; } .from b { font-weight: 700; }
+
+  #bar { position: fixed; z-index: 4; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 10px; }
+  .ico { width: 46px; height: 46px; display: grid; place-items: center; }
+  #hold { border-radius: 50%; background: rgba(7,8,12,.42); width: 42px; height: 42px; }
+  .ico svg { width: 20px; height: 20px; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; fill: none; opacity: .8; }
+  #pause, #lobby { justify-content: center; } #pause h2, #lobby h2 { font-size: 40px; font-weight: 900; margin: 0; text-align: center; }
+
+  /* the ticket */
+  .quiet { display: flex; justify-content: space-around; } .quiet button { min-height: 48px; padding: 0 14px; font-size: 17px; }
+  #end { justify-content: center; gap: 22px; background: linear-gradient(rgba(7,8,12,.55), rgba(7,8,12,.6) 45%, rgba(7,8,12,.92) 75%); }
+  .ticket { width: min(100%, 350px); background: var(--paper); color: var(--type); padding: 18px 18px 16px; position: relative; font-family: 'Overpass Mono', ui-monospace, monospace; font-weight: 400; font-size: 14px; line-height: 1.35; animation: drop .28s cubic-bezier(.2,.9,.3,1.15);
+    clip-path: polygon(0 6px, 4% 0, 8% 6px, 12% 0, 16% 6px, 20% 0, 24% 6px, 28% 0, 32% 6px, 36% 0, 40% 6px, 44% 0, 48% 6px, 52% 0, 56% 6px, 60% 0, 64% 6px, 68% 0, 72% 6px, 76% 0, 80% 6px, 84% 0, 88% 6px, 92% 0, 96% 6px, 100% 0, 100% 100%, 0 100%); transform: rotate(-1.2deg); }
+  @keyframes drop { from { transform: translateY(-60px) rotate(3deg); opacity: 0; } }
+  .ticket h3 { font: 700 17px Overpass, sans-serif; margin: 2px 0 0; display: flex; justify-content: space-between; align-items: center; min-height: 40px; }
+  .ticket dl { margin: 10px 0 4px; display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; font-size: 15px; } .ticket dd { margin: 0; text-align: right; font-weight: 700; }
+  .total { font: 900 clamp(44px, 15vw, 60px)/1 Overpass, sans-serif; margin: 18px 0 0; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .total.long { font-size: clamp(36px, 12vw, 48px); }
+  .says { margin: 12px 0 6px; font: 700 18px/1.3 Overpass, sans-serif; text-wrap: pretty; }
+  .one { margin: 16px 0 2px; padding-top: 13px; border-top: 2px dashed rgba(28,26,23,.35); font: 700 17px/1.25 Overpass, sans-serif; color: #b3161f; }
+  .stamp { font: 900 20px/1 Overpass, sans-serif; color: #c41a25; border: 3px solid; border-radius: 5px; padding: 8px 9px 4px; transform: rotate(-7deg); } .stamp.slam { animation: slam .24s .55s cubic-bezier(.5,0,.9,.4) backwards; }
+  @keyframes slam { from { transform: rotate(-16deg) scale(2.6); opacity: 0; } }
+
+  /* garage and rap sheet */
+  .head { display: flex; justify-content: space-between; align-items: center; width: min(100%, 420px); } .head h2 { margin: 6px 0 0; font-size: 30px; font-weight: 900; } .head p { margin: 0; font-weight: 400; font-size: 15px; color: var(--dim); }
+  .list { width: min(100%, 420px); margin: 12px 0; display: grid; gap: 8px; align-content: start; grid-auto-rows: max-content; }
+  .car { display: grid; grid-template-columns: 62px 1fr; gap: 14px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 10px; background: #12141b; width: 100%; min-height: 96px; }
+  .car canvas { position: static; width: 62px; height: 80px; } .car b { font-size: 18px; } .car span { display: block; font-weight: 400; font-size: 14px; color: #c9c5bb; } .car.on { box-shadow: inset 0 0 0 2.5px var(--blue); } .car.no { color: var(--dim); } .car.no canvas { filter: brightness(0) invert(.22); }
+  .charge { display: grid; grid-template-columns: 26px 1fr; padding: 9px 0; border-bottom: 1px solid rgba(242,239,230,.13); font-size: 16px; } .charge span { display: block; font-weight: 400; font-size: 14px; color: var(--dim); } .charge.no b { font-weight: 400; color: #c9c5bb; } .charge i { font-style: normal; color: var(--red); font-weight: 900; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid rgba(242,239,230,.13); font-size: 17px; } .row small { display: block; font-size: 14px; font-weight: 400; color: var(--dim); } .row .btn { width: 84px; flex: none; }
+  .bar { display: block; height: 7px; border-radius: 4px; background: rgba(242,239,230,.16); overflow: hidden; } .bar i { display: block; height: 100%; border-radius: 4px; background: var(--red); transition: width .9s cubic-bezier(.2,.8,.2,1); }
+  .strip { width: 100%; text-align: left; display: grid; gap: 7px; padding: 6px 2px; min-height: 48px; } .strip > span:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .strip b { font-size: 17px; } .strip small { font-weight: 400; font-size: 14px; color: var(--ink); }
+  .tabs { width: min(100%, 420px); display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 10px; } .tabs button { min-height: 44px; border-radius: 8px; font-size: 16px; color: var(--dim); } .tabs [aria-pressed=true] { background: rgba(242,239,230,.13); color: var(--ink); }
+  .paints { grid-template-columns: repeat(3, 1fr); } .paint { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 10px 4px; gap: 4px; min-height: 134px; align-content: center; } .paint b { font-size: 14px; display: block; } .paint span { font-size: 13px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .acts .btn { width: auto; min-height: 44px; font-size: 15px; } .acts small, .own { font-weight: 400; font-size: 14px; color: var(--dim); } .buy { background: var(--ink); color: #14161d; box-shadow: none; } .buy:active { background: #cfcabd; } button:disabled { opacity: .45; }
+  .good { background: #12141b; border-radius: 10px; padding: 14px; } .good b { font-size: 18px; } .good span { display: block; font-weight: 400; font-size: 14.5px; color: #c9c5bb; margin-bottom: 10px; } .good .btn { width: auto; min-width: 96px; min-height: 44px; } .good.big { box-shadow: inset 0 0 0 2px var(--gold); } .good.big b { font-size: 22px; } .gold { color: var(--gold); margin: 0 0 10px; font-size: 15px; font-weight: 400; }
+  .good.car { grid-template-columns: 96px 1fr auto; padding: 8px 14px 8px 8px; min-height: 0; } .good.car .scene { width: 96px; height: 68px; } .good.car .btn { min-width: 84px; }
+  .scene { display: block; width: 100%; height: 150px; object-fit: cover; object-position: 50% 35%; border-radius: 7px; background: #1b1e28; }
+  .coin { display: inline-flex; align-items: center; gap: 7px; font-size: 17px; font-weight: 700; color: var(--gold); } .coin::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: var(--gold); box-shadow: inset 0 0 0 2.5px rgba(0,0,0,.28); flex: none; } .head .coin { margin-left: auto; margin-right: 8px; min-height: 44px; }
+  .shelf-name { font-size: 18px; font-weight: 900; margin: 6px 0 -2px; } .shelf { display: grid; grid-auto-flow: column; grid-auto-columns: 98px; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-right: -20px; padding-right: 20px; touch-action: pan-x pan-y; } .shelf::-webkit-scrollbar { display: none; }
+  .car .coin { display: inline-flex; font-size: 14px; font-weight: 700; gap: 5px; margin-top: 2px; color: var(--gold); } .car .coin::before { width: 10px; height: 10px; box-shadow: none; } .car .coin.short { opacity: .6; } .btn .coin { color: inherit; font-size: 15px; margin: 0; }
+  #ask-box canvas { position: static; display: block; margin: 0 auto; width: 140px; height: 180px; }
+  .packs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 8px; } .packs button { min-height: 72px; border-radius: 8px; background: rgba(242,239,230,.1); display: grid; place-content: center; justify-items: center; gap: 4px; } .packs b { font-size: 17px; }
+  .good.big .scene { margin-bottom: 12px; } #ask .scene { height: 170px; } .car.look { grid-template-columns: 1fr; gap: 10px; } .car.look { min-height: 0; }
+  section { margin: 0 0 22px; } section h3 { font-size: 21px; font-weight: 900; margin: 0 0 6px; } section p { margin: 6px 0 0; font-weight: 400; font-size: 15px; color: #c9c5bb; } section > small { font-weight: 400; font-size: 14px; color: var(--dim); } .wanted h3 { font-size: 27px; } .wanted .gold { color: var(--gold); margin-top: 6px; }
+  .warrant { padding: 9px 0; display: grid; gap: 7px; } .warrant b { font-weight: 400; font-size: 16px; } .warrant.done { display: flex; justify-content: space-between; } .warrant.done span { color: var(--gold); font-size: 15px; }
+  #ask { z-index: 20; justify-content: center; background: rgba(7,8,12,.97); } #ask h2 { font-size: 30px; line-height: 1.1; font-weight: 900; margin: 0; text-align: center; text-wrap: balance; } #ask p { margin: 0 0 6px; text-align: center; font-weight: 400; font-size: 17px; line-height: 1.4; } #ask p.gold { font-weight: 700; } #ask .count { font-size: 34px; font-weight: 900; }
+  .fake { border: 2px dashed var(--dim); border-radius: 10px; padding: 34px 16px; text-align: center; } .fake b { display: block; font-size: 24px; } .fake span { font-weight: 400; }
+  #more { justify-content: center; background: linear-gradient(rgba(7,8,12,0), rgba(7,8,12,.88) 45%); justify-content: flex-end; } #more h2 { font-size: 34px; font-weight: 900; margin: 0; text-align: center; } #more p { margin: 0 0 4px; text-align: center; font-weight: 400; font-size: 17px; } #more-yes { position: relative; overflow: hidden; } #more-yes b, #more-yes small { position: relative; display: block; line-height: 1.15; } #more-yes small { font-size: 14px; font-weight: 400; } #more-left { position: absolute; inset: 0; background: rgba(0,0,0,.28); transform-origin: right; transform: scaleX(0); }
+  .web .ticket { background: none; color: var(--ink); clip-path: none; transform: none; text-align: center; padding: 0; animation: none; } .web .total { font-size: clamp(54px, 19vw, 84px); margin: 0; } .web .total.long { font-size: clamp(42px, 14vw, 60px); } .web .one { border: 0; margin: 10px 0 0; padding: 0; font-size: 20px; color: var(--ink); } .web .one.gold { color: var(--gold); }
+  .looks { grid-template-columns: 1fr 1fr; } .looks .car { padding: 8px 8px 10px; gap: 8px; text-align: center; } .looks .scene { height: 130px; } .looks b { font-size: 16px; }
+  .fps { position: fixed; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 9; padding: 4px 10px; background: #000b; color: #fff; font: 12px/1.4 ui-monospace, monospace; white-space: nowrap; pointer-events: none; }
+  @media (max-height: 640px) { .lockup svg { width: 70px; } .go { min-height: 54px; } .btn { min-height: 44px; } }
+  @media (prefers-reduced-motion: reduce) { .ticket, .stamp.slam { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="bar" hidden><button id="hold" class="ico" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M6 3v14M14 3v14"/></svg></button></div>
+
+<div id="home" class="screen">
+  <div class="lockup">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="#e8242f" stroke="#f2efe6" stroke-width="2.5"/><path d="M27 50 H58 Q68 50 72 40" fill="none" stroke="#f2efe6" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="panel"><div>WRONG WAY</div></div>
+  </div>
+  <div class="col">
+    <button class="strip full" id="open-sheet" type="button"><span><b id="strip-name"></b></span><span class="bar"><i id="strip-bar"></i></span></button>
+    <button class="go" id="drive" type="button">Drive</button>
+    <button class="from" id="from" type="button" hidden></button>
+    <div class="two full">
+      <button class="btn" id="daily" type="button">Today's road<small id="daily-line"></small></button>
+      <button class="btn" id="duel" type="button">Duel<small>against a friend</small></button>
+    </div>
+    <div class="quiet"><button id="open-garage" type="button"><span class="full">Garage</span><span class="plain">Looks</span></button><button class="full" id="open-shop" type="button">Shop</button><button id="open-settings" type="button">Settings</button></div>
+  </div>
+</div>
+
+<div id="pause" class="screen shade" hidden><div class="col"><h2>Paused</h2><button class="go" id="resume" type="button">Keep going</button><button class="btn" id="quit" type="button"><span class="full">Give up</span><span class="plain">Quit</span></button></div></div>
+
+<div id="lobby" class="screen shade" hidden><div class="col"><h2>Duel</h2><p id="lobby-status" style="text-align:center;font-weight:400;font-size:17px;margin:0 0 8px"></p><button class="go" id="lobby-go" type="button" disabled>Start</button><button class="btn" id="lobby-back" type="button">Back</button></div></div>
+
+<div id="end" class="screen" hidden>
+  <div class="ticket" id="ticket"></div>
+  <div class="col"><button class="go" id="again" type="button">Again</button><button class="btn" id="double" type="button" hidden></button><div class="quiet"><button id="to-home" type="button">Home</button><button class="full" id="details" type="button">Details</button><button class="full" id="share" type="button">Dare a friend</button></div></div>
+</div>
+
+<div id="more" class="screen" hidden><div class="col"><h2 id="more-line"></h2><button class="go" id="more-yes" type="button"><span id="more-left"></span><b>Keep driving</b><small id="more-how"></small></button><div class="quiet"><button id="more-no" type="button">No thanks</button></div></div></div>
+
+<div id="shop" class="screen shade" hidden><div class="head"><div><h2>Shop</h2><p id="shop-note"></p></div><span class="coin" data-coins></span><button class="ico" data-back aria-label="Back"><svg viewBox="0 0 20 20"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div><div class="list grow scroll" id="goods"></div></div>
+<div id="ask" class="screen shade" role="dialog" aria-modal="true" hidden><div class="col" id="ask-box"></div></div>
+<div id="garage" class="screen shade" hidden><div class="head"><h2><span class="full">Garage</span><span class="plain">Looks</span></h2><button type="button" class="coin full" id="garage-coins" data-coins></button><button class="ico" data-back aria-label="Back"><svg viewBox="0 0 20 20"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div><div class="tabs full"><button type="button" data-tab="cars">Cars</button><button type="button" data-tab="paint">Paint</button><button type="button" data-tab="looks">Looks</button><button type="button" data-tab="extras">Extras</button></div><div class="list grow scroll" id="cars"></div></div>
+<div id="sheet" class="screen shade" hidden><div class="head"><h2>Rap sheet</h2><button class="ico" data-back aria-label="Back"><svg viewBox="0 0 20 20"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div><div class="list grow scroll" id="charges" style="gap:0"></div></div>
+<div id="settings" class="screen shade" hidden><div class="head"><h2>Settings</h2><button class="ico" data-back aria-label="Back"><svg viewBox="0 0 20 20"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>
+  <div class="list grow">
+    <div class="row"><div>Sound</div><button class="btn" id="set-sound" type="button"></button></div>
+    <div class="row"><div>Vibration</div><button class="btn" id="set-buzz" type="button"></button></div>
+    <div class="row" id="row-remind" hidden><div>Daily reminder<small>One a day, at six. Only if you haven't driven today's road.</small></div><button class="btn" id="set-remind" type="button"></button></div>
+    <div class="row"><div>Less flashing<small class="full">Softer flashes, less shaking, no negative film.</small></div><button class="btn" id="set-calm" type="button"></button></div>
+    <div class="row" id="row-share"><div>Send run stats<small>Anonymous<span class="full">: how far, how much damage, what got you</span>.</small></div><button class="btn" id="set-share" type="button"></button></div>
+    <div class="row" id="row-ads" hidden><div>Ad privacy<small>Change what you agreed to.</small></div><button class="btn" id="set-ads" type="button">Open</button></div>
+    <div class="row"><div>Privacy<small class="full">What the game keeps, and what it sends.</small></div><button class="btn" id="open-privacy" type="button">Read</button></div>
+    <div class="row"><div>Start over<small class="full">Clears your rap sheet, cars and bests on this phone. Keeps what you bought.</small></div><button class="btn" id="set-wipe" type="button">Clear</button></div>
+    <!--lab-link-->
+    <p style="font-weight:400;font-size:13px;color:var(--dim)">A Pablo &amp; Wicked production<br><span id="version"></span></p>
+  </div>
+</div>
+
+<div id="privacy" class="screen shade" hidden><div class="head"><h2>Privacy</h2><button class="ico" data-back aria-label="Back"><svg viewBox="0 0 20 20"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>
+  <div class="list grow scroll"><!--privacy-->
+    <section><h3>On your phone</h3><p>Your scores, cars, paints and settings stay on this phone. There is no account and the game never asks who you are. Start over, in Settings, deletes them.</p></section>
+    <section><h3>Ads</h3><p>In the phone app, ads come from Google AdMob. The game asks it for ads that aren't based on your interests, and doesn't track you across other apps. To show an ad, limit how often you see it and stop fraud, Google receives things like your IP address, your kind of device and how the ad did. Where the law asks for your consent, you're asked first, and you can change your answer in Settings. Google explains what it does at policies.google.com/technologies/partner-sites.</p></section>
+    <section><h3>Purchases</h3><p>Apple or Google handles every payment. The game is told only what you own, never your name or card.</p></section>
+    <section><h3>The web version</h3><p>With Send run stats on, a finished drive sends how far you got, how much damage you did and what stopped you, with nothing that says who you are. You can turn it off in Settings. The phone app doesn't send these.</p></section>
+    <section><h3>Changes</h3><p>If any of this changes, this page changes with it. Last changed December 30, 2026.</p></section>
+  <!--/privacy--></div></div>
+
+<script type="module" src="game/main.js"></script>
+</body>
+</html>
