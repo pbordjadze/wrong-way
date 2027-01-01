@@ -1,5 +1,5 @@
-# Builds the phone apps, starts each one, and keeps a picture of it running. Minutes are paid for in a private
-# repository (ten times over for the iPhone), so each runs only when a commit message asks, [android] or [ios], or by hand.
+# Builds the phone apps, starts each one, and keeps a picture of it running. Free, as the repository is
+# public, but the machines are shared with other apps, so each runs only when a commit message asks, [android] or [ios], or by hand.
 name: App
 on:
   push:
@@ -38,24 +38,11 @@ jobs:
             app/android/app/build/outputs/apk/debug/*.apk
             app/android/app/build/outputs/bundle/release/*.aab
             tried/
-  where:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ios]')
-    # Paul's MacBook when it said it was there in the last 15 minutes (nix-config ci-runner.nix, MAC_SEEN),
-    # else GitHub's Mac, which this private repository pays for. Never make this repository public with it on.
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs: { mac: '${{ steps.pick.outputs.mac }}' }
-    steps:
-      - id: pick
-        env: { SEEN: '${{ vars.MAC_SEEN }}' }
-        run: |
-          [[ "$SEEN" =~ ^[0-9]+$ ]] && (( $(date +%s) - SEEN < 900 )) && MAC=pauls-mbp || MAC=xcode-27
-          echo "mac=$MAC" | tee -a "$GITHUB_OUTPUT"
   ios:
-    needs: where
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ios]')
-    runs-on: ${{ needs.where.outputs.mac }}
-    timeout-minutes: ${{ needs.where.outputs.mac == 'xcode-27' && 30 || 90 }}
+    # Only GitHub's machines, ever: this repository is public, so a runner of one's own here would run strangers' code.
+    runs-on: xcode-27
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -64,7 +51,7 @@ jobs:
       - run: |
           cd app/ios/App
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
-      - run: $(command -v ci-turn || true) sh app/try-ios.sh # on Paul's Mac, in its queue and on a simulator of its own
+      - run: sh app/try-ios.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios, path: tried/ }
