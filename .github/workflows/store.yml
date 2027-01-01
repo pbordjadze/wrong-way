@@ -96,3 +96,12 @@ jobs:
       - name: Wait for Apple, then give it to Team
         env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}', BUILD: "${{ needs.testflight.result == 'success' && format('{0}.{1}', github.run_number, github.run_attempt) || '' }}", WAIT_MINUTES: '50', EXTERNAL: 'false' }
         run: '"$RUNNER_TEMP/venv/bin/python" store/connect/testflight_testers.py'
+  status: # [testflight-status]: what Apple knows about the build and its testers
+    if: contains(github.event.head_commit.message, '[testflight-status]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
+      - env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}' }
+        run: '"$RUNNER_TEMP/venv/bin/python" store/connect/testflight_status.py'
