@@ -13,6 +13,7 @@ import { joinRoom, logRun } from './net.js';
 import { makeSmooth, even } from './smooth.js';
 import { pack, unpack, linkTo } from './dare.js';
 import { buzz, share, native, remind } from './phone.js';
+import { WEB } from './web.js';
 
 const $ = (id) => document.getElementById(id), DT = 1 / 120;
 const canvas = $('game'); let look;
@@ -49,7 +50,7 @@ function attract() { // the demo behind the menu
 const bestOf = (mode) => mode === 'daily' ? (save.daily.day === today() ? save.daily.best : 0) : mode === 'forever' ? save.forever : save.best;
 const hash = (str) => { let a = 2166136261; for (const ch of str) a = Math.imul(a ^ ch.charCodeAt(0), 16777619); return a >>> 0; };
 const twistOf = (day) => TWISTS[hash(`twist ${day}`) % TWISTS.length];
-const carNow = () => (unlocked(CARS.find((c) => c.id === save.car)) ? save.car : 'hatch');
+const carNow = () => (!WEB && unlocked(CARS.find((c) => c.id === save.car)) ? save.car : 'hatch');
 // Your own car and everything on it is drawn once behind the menus, so nothing is drawn for the first time mid-drive
 let own = null, ownAt = 0, warm = 0; const WARM_S = 1.2;
 const dressed = () => { if (!own || ++ownAt % 20 === 0) own = newRun({ car: carNow(), paint: paintNow(), extras: extrasNow() }); return own; };
@@ -62,7 +63,7 @@ function play(mode, seed) {
   s = newRun({ mode, place, lesson, twist: twist?.id, best: dare ? dare.pay : bestOf(mode), paint: paintNow(), extras: extrasNow(), car: carNow(), seed: mode === 'daily' ? hash(`wrong-way ${today()}`) : seed ?? Math.floor(Math.random() * 2 ** 31) });
   s.dare = dare; s.day = dare?.day || (mode === 'daily' ? today() : '');
   bot = null; warm = look.prepare && s.mode !== 'duel' && !look.prepared ? WARM_S : 0; look.reset(); paused = false; slow = 1; slowT = 0; stop = 0; endT = 0; result = null; acc = 0;
-  if (lesson || dare && save.lesson) look.paint('DRIVE AT THEM', 470); else if (mode !== 'duel') look.title((twist?.name || (mode === 'forever' ? 'No way home' : PLACES[place].name)).toUpperCase());
+  if (lesson || dare && save.lesson) look.paint('DRIVE AT THEM', 470); else if (mode !== 'duel' && !WEB) look.title((twist?.name || (mode === 'forever' ? 'No way home' : PLACES[place].name)).toUpperCase());
   sound.start(); goFullscreen(); show('play');
 }
 function heard(e) { // the sim's events, on their way to the picture and the speakers
@@ -77,13 +78,13 @@ function heard(e) { // the sim's events, on their way to the picture and the spe
   if (e.type === 'die') { stop = 0.12; slow = 0.32; slowT = 0.9; }
   if (e.type === 'burn') { stop = 0.08; }
   if (e.type === 'wall' && save.wall) { look.paint('HOLD YOUR NERVE', 640); save.wall = false; keep(); }
-  if (e.type === 'through' && !s.home && s.mode !== 'duel') look.title(PLACES[s.place].name.toUpperCase());
+  if (!WEB && e.type === 'through' && !s.home && s.mode !== 'duel') look.title(PLACES[s.place].name.toUpperCase());
   if (save.settings.buzz) buzz(e.type);
 }
 let lessonSeen = -1, held = false;
 function lessonPaint() { // the first drive: words on the road, just ahead of the thing they're about
   if (s.lesson === null || s.lesson === lessonSeen) return; lessonSeen = s.lesson;
-  if (s.lesson === 2) look.paint('THEY BLINK FIRST', 700); if (s.lesson === 4) look.paint('NOT THE LORRIES', 640);
+  if (s.lesson === 2 && !WEB) look.paint('THEY BLINK FIRST', 700); if (s.lesson === 4) look.paint('NOT THE LORRIES', 640);
 }
 
 let fps = null, fpsN = 0; const COVERED = new Set(['garage', 'shop', 'sheet', 'settings', 'privacy']);
@@ -116,7 +117,7 @@ function frame(now) {
 // ---- keep driving? once a run, five seconds to decide, and never on a road everyone is measured on ----
 const MORE_S = 6, clamp = (v, a, b) => Math.max(a, Math.min(b, v)); let moreT = 0, asking = false;
 function over() {
-  if (screen !== 'play') return; if (s.dare || !shop.canContinue(s, save.runs)) return finish();
+  if (screen !== 'play') return; if (WEB || s.dare || !shop.canContinue(s, save.runs)) return finish();
   moreT = MORE_S; const best = bestOf(s.mode), short = best - s.pay; $('more-how').textContent = shop.adFree() ? '' : 'watch an ad'; $('more-line').textContent = best && short > 0 && s.pay > best * 0.6 ? `${money(short)} short of your worst` : 'Not done yet?'; show('more');
 }
 async function keepOn() {
@@ -134,12 +135,12 @@ function finish() {
   if (settled.atLarge) laid(); details = false; $('details').textContent = 'Details'; $('share').hidden = s.mode === 'duel' || s.pay < 1; ticket(); fillDouble(); show('end'); if (runDone !== null && save.runs >= 2) native?.ads.warm(); runDone = s;
 }
 function laid() { const a = atLarge(save.rewards, today()); remind(save.settings.remind, { droveToday: a.alive === 'today', days: a.days }); }
-function fillDouble() { // offered only when it would really take you up a level
+function fillDouble() { if (WEB) return; // offered only when it would really take you up a level
   const to = settled.to, on = s.mode !== 'duel' && !settled.doubled && to.next && s.pay * (rushHour(today()) ? 2 : 1) >= to.left && shop.canDouble(save.runs); $('double').hidden = !on; if (on) $('double').textContent = `${shop.adFree() ? 'Count it twice and become' : 'Watch an ad to become'} ${to.next.name}`; }
 async function twice() { if (settled.doubled || !(await shop.double())) return fillDouble(); const more = again(save.rewards, s, today()); keep(); settled = { ...more, from: settled.to, warrants: settled.warrants, levels: [...settled.levels, ...more.levels], paints: [...settled.paints, ...more.paints], doubled: true }; details = false; ticket(); fillDouble(); }
 // leaving a ticket: perhaps an ad, perhaps one offer, then on
 async function leave(next) {
-  if (leaving) return; leaving = true;
+  if (WEB) return next(); if (leaving) return; leaving = true;
   try { const good = !!(result?.best || result?.cars.length || settled?.paints.length), glad = good || !!(result?.charges.length || settled?.warrants.length || settled?.levels.length), tried = tryOver; tryOver = null; // a try that just ended gets its question instead of an ad
     const afterAd = s.mode !== 'duel' && await shop.between(save.runs, { good: good || !!tried }), o = (s.mode !== 'duel' || tried) && shop.offer(save.runs, { glad, afterAd, tried }); if (o) await menus.offer(o); else if (native && save.settings.remind === null && settled?.atLarge >= 2 && !afterAd) { const yes = await menus.nudge(); save.settings.remind = yes && await native.notes.allow().catch(() => false); keep(); laid(); } } finally { leaving = false; }
   if (look.id !== lookNow()) wear(lookNow()); next();
@@ -149,6 +150,10 @@ const STAMP = { busted: 'BUSTED', home: 'GOT AWAY', almost: 'GOT AWAY', time: 'T
 let details = false, rolled = null;
 function ticket() {
   const el = $('ticket'), put = (tag, text, cls, to = el) => mk(tag, text, cls, to); el.textContent = '';
+  if (WEB && s.mode !== 'duel') { // the number, and the one it's measured against
+    const best = bestOf(s.mode); put('div', money(s.pay), `total${s.pay >= 1e7 ? ' long' : ''}`);
+    if (s.dare || best) put('p', s.dare ? `${money(s.dare.pay)} to beat` : best > s.pay ? `Best ${money(best)}` : 'New best', `one${(s.dare ? s.pay >= s.dare.pay : best <= s.pay) ? ' gold' : ''}`); return;
+  }
   const them = s.dare ? s.dare.pay : s.mode === 'duel' && duel ? duel.rival.final ?? duel.rival.pay ?? 0 : null, h = put('h3', 'Traffic citation');
   const fresh = rolled !== result; rolled = result; const calm = save.settings.calm;
   put('div', them === null ? STAMP[s.cause] || 'WRECKED' : s.pay >= them ? 'YOU WIN' : 'YOU LOSE', `stamp${fresh && !calm ? ' slam' : ''}`, h);
@@ -213,7 +218,7 @@ tap('share', async () => { // a dare: the link carries this road and this damage
 });
 async function dared(code) { // a link was opened
   const d = unpack(code); if (!d) return; if (screen === 'play') pause();
-  const yes = await panel((b, done) => { mk('h2', money(d.pay), '', b); mk('p', 'That much damage, on one road. Same road, same cars. Do worse.', '', b); mk('button', 'Drive it', 'go', b, { onclick: () => { sound.start(); sound.click(); done(true); } }); mk('button', 'Not now', 'btn', b, { onclick: () => done(false) }); });
+  const yes = await panel((b, done) => { mk('h2', money(d.pay), '', b); mk('p', WEB ? 'to beat, on the same road' : 'That much damage, on one road. Same road, same cars. Do worse.', '', b); mk('button', 'Drive it', 'go', b, { onclick: () => { sound.start(); sound.click(); done(true); } }); mk('button', 'Not now', 'btn', b, { onclick: () => done(false) }); });
   if (!yes) return; if (duel) { duel.room.close(); duel = null; } dare = d; play('drive');
 }
 addEventListener('wwdare', (e) => { globalThis.wwDare = null; dared(e.detail); }); // the app was opened by a link, from app/native.js

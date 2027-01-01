@@ -9,6 +9,7 @@ import { wanted, warrants, atLarge, rushHour, seedFrom, PAINTS, DAYS, WANTED } f
 import { SCENES } from './scenes.js';
 import { native } from './phone.js';
 import { sound } from './sound.js';
+import { WEB } from './web.js';
 
 const $ = (id) => document.getElementById(id);
 // mk('b', 'text', 'class', parent, { onclick }): every string is set as text, never as HTML
@@ -35,10 +36,10 @@ save.rewards ??= seedFrom(save.pay);
 const box = (k) => ({ get: () => save[k], set: (v) => { save[k] = v; keep(); } });
 export const shop = makeShop({ provider: native ? nativeProvider(native) : testProvider({ ask, box: box('testShop') }), box: box('shop'), looks: LOOKS, today });
 shop.seed(Math.min(5000, save.wrecks)); // cars wrecked before there were coins
-export const mayWear = (l) => (l.shop ? shop.owned(l.shop) : count() >= (l.need || 0));
-export const lookNow = () => { const t = shop.trying(); if (t && LOOKS.some((l) => l.id === t.look)) return t.look; const l = lookOf(save.look); return mayWear(l) ? l.id : LOOKS[0].id; };
-export const paintNow = () => PAINTS.find((p) => p.id === save.rewards.paint && save.rewards.paints.includes(p.id))?.hex || null;
-export const extrasNow = () => { const w = shop.worn(); return Object.fromEntries(SLOTS.map(({ id: k }) => [k, EXTRAS.some((x) => x.id === w[k]) ? w[k] : null])); };
+export const mayWear = (l) => WEB || (l.shop ? shop.owned(l.shop) : count() >= (l.need || 0));
+export const lookNow = () => { const t = shop.trying(); if (!WEB && t && LOOKS.some((l) => l.id === t.look)) return t.look; const l = lookOf(save.look); return mayWear(l) ? l.id : LOOKS[0].id; };
+export const paintNow = () => WEB ? null : PAINTS.find((p) => p.id === save.rewards.paint && save.rewards.paints.includes(p.id))?.hex || null;
+export const extrasNow = () => { const w = WEB ? {} : shop.worn(); return Object.fromEntries(SLOTS.map(({ id: k }) => [k, EXTRAS.some((x) => x.id === w[k]) ? w[k] : null])); };
 const num = (n) => n.toLocaleString('en-US');
 const clock = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min` : `${Math.max(1, Math.ceil(s / 60))} min`);
 
@@ -81,8 +82,12 @@ export function makeMenus(ctx) {
   }
   async function pack(id) { const r = await shop.buyPack(id); wallet(); if (r === 'pending' || r === 'failed') await told(r); }
 
+  function looks() { // the website's whole garage: every look, a tap to wear it
+    const list = $('cars'); list.textContent = ''; list.className = 'list grow scroll looks';
+    for (const l of LOOKS) { const on = lookNow() === l.id, b = mk('button', null, `car look${on ? ' on' : ''}`, list, { onclick: press(() => { save.look = l.id; keep(); ctx.wear(l.id); for (const x of list.children) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); } }) }); b.setAttribute('aria-pressed', on); scene(b, l.id); mk('b', l.name, '', b); }
+  }
   function garage() {
-    wallet();
+    if (WEB) return looks(); wallet();
     for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
     const list = $('cars'); list.textContent = ''; list.className = `list grow scroll${tab === 'paint' ? ' paints' : ''}`; const L = ctx.look(), paint = paintNow();
     const row = (on, ok, pic, name, line, onclick) => { const b = mk('button', null, `car${on ? ' on' : ''}${ok ? '' : ' no'}`, list, { onclick: press(onclick), disabled: !ok }); pic(b); const t = mk('div', null, '', b); mk('b', name, '', t); mk('span', line, '', t); return b; };

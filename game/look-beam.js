@@ -2,6 +2,7 @@
 // scan lines pushed about by a voltage, and the vector monitor of Asteroids (1979), whose beam draws like a pen.
 // The road is one long scan. Everything on it is a lump in the signal with a guess drawn round it, and the guesses
 // about you are not going well.
+import { WEB } from './web.js';
 import { makeKit, parts, size } from './look-kit.js';
 import { trace, ell, box, h, lerp, TAU } from './shapes.js';
 import { wrapOn } from './extras.js';
@@ -122,7 +123,7 @@ const S = {
     else if (kind === 'lorry' || kind === 'tanker') { label(K, 'NO', 0, 8, kind === 'tanker' ? GOLD : '#fff', true); }
     g.restore();
   },
-  nerve(K, x, y, f, c) { const { g } = K, z = size(c.kind), k = 1 - f, col = f > 0.62 ? '#ffffff' : c.kind === 'cop' ? '#ffffff' : K.burn > 0.3 ? '#fff' : K.reel.hot; g.save(); g.translate(x, y); g.globalAlpha = Math.min(1, 0.5 + f); brackets(g, z.w / 2 + 6 + k * 30, z.h / 2 + 5 + k * 30, 13, col, 2 + f * 1.6); g.restore(); g.globalAlpha = 1; if (f > 0.35 && c.kind !== 'cop') label(K, WORRY[Math.abs(c.id * 5 + c.seed) % WORRY.length], x, y - z.h / 2 - 12 - k * 30, '#ffffff'); },
+  nerve(K, x, y, f, c) { const { g } = K, z = size(c.kind), k = 1 - f, col = f > 0.62 ? '#ffffff' : c.kind === 'cop' ? '#ffffff' : K.burn > 0.3 ? '#fff' : K.reel.hot; g.save(); g.translate(x, y); g.globalAlpha = Math.min(1, 0.5 + f); brackets(g, z.w / 2 + 6 + k * 30, z.h / 2 + 5 + k * 30, 13, col, 2 + f * 1.6); g.restore(); g.globalAlpha = 1; if (!WEB && f > 0.35 && c.kind !== 'cop') label(K, WORRY[Math.abs(c.id * 5 + c.seed) % WORRY.length], x, y - z.h / 2 - 12 - k * 30, '#ffffff'); },
   wheel(K, x, y, part) { const { g } = K; y -= 4; g.fillStyle = BG; g.beginPath(); g.arc(x, y, 14, 0, TAU); g.fill(); g.lineWidth = 3.4; g.strokeStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.arc(x, y, 10, 0, TAU); g.stroke(); g.strokeStyle = '#fff'; const a = part < 0 ? K.clock * 8 : -1.57; g.beginPath(); g.arc(x, y, 10, a, a + (part < 0 ? 1.7 : TAU * part)); g.stroke(); },
   you(K, s, what, d) {
     const { g } = K, on = K.burn > 0.3, paint = s.paint || BLUE;

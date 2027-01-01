@@ -30,6 +30,13 @@ Everything drives itself now, except you, and you're going the wrong way. One th
 Every cue is drawn on the car it's about, so the game plays the same muted. Keep it to one verb: the earlier version
 lost its fun as systems piled up (Paul picked this direction 2026-12-29 ET).
 
+## The website is the plain copy
+
+Driving, the score and the looks, every look free, and hardly any words (Paul, 2026-12-31 ET: "get rid of most of the
+text and quirky messaging and just leave core gameplay and the looks"). The app keeps everything above. One code base:
+`server.js` serves the page with `class="web"`, `game/web.js` reads it as `WEB`, and `index.html` marks what only the app
+shows with `.full` and what only the website shows with `.plain`. Duel needs the website's server, so for now nothing offers it.
+
 ## Files
 
 - `game/tune.js`: every number, the kinds of car, the places, the formations (`FORMS`, drawn as strings) and your cars.
@@ -43,7 +50,7 @@ lost its fun as systems piled up (Paul picked this direction 2026-12-29 ET).
 - `game/sound.js`: all synthesized. `game/charges.js`: the rap sheet. `game/save.js`: what the phone remembers (localStorage).
 - `game/courteous.js`: the company's one-line statement on each citation, meant to be edited by hand. No real company is ever named.
 - `game/driver.js`: something that can drive; the bots and the demo behind the menu. `game/net.js`: the duel's room and the run log.
-- `game/main.js`: screens, input and the loop. `index.html`, `login.html`: the pages. `game/fonts.css`: Overpass, embedded (SIL OFL).
+- `game/web.js`: whether this is the website's plain copy. `game/main.js`: screens, input and the loop. `index.html`, `login.html`: the pages. `game/fonts.css`: Overpass, embedded (SIL OFL).
 - `lab/tree.js`: the idea tree drawn at `/wrong-way/lab` (see The lab).
 - `server.js`: everything served under `/wrong-way/`. `worker.js`: the Worker's entry; `wrangler.toml`: its bindings.
 - `tools/build.mjs`: the whole game as one HTML file that needs no server (`dist/index.html`): what an app wrapper loads.

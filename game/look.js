@@ -3,6 +3,7 @@
 //  - in your lights, about to break: it lights up, shakes, and the ring round it closes
 //  - knocked loose: scribbled out; the police close in as light climbing the edges of the frame
 //  - burning (a long chain): the film turns negative and you go through everything
+import { WEB } from './web.js';
 import { W, ROAD_L, ROAD_R, LANE, LANES, KINDS, T, PLACES, PX_PER_M } from './tune.js';
 import { half, mult, clamp } from './sim.js';
 import { sprite, setScale, dropSprites, INK, BLUE, RED, GOLD, ORANGE } from './cars.js';
@@ -78,10 +79,10 @@ export function makeLook(canvas) {
         const near = fx.pays.find((p) => p.t < 0.45 && Math.abs(p.z - e.z) < 190 && Math.abs(p.x - e.x) < 170);
         if (near) { near.got += e.got; near.t = Math.min(near.t, 0.08); near.what = e.what === 'late' ? 'late' : near.what; } else { fx.pays = fx.pays.slice(-1); fx.pays.push({ x: clamp(e.x, 74, 356), z: e.z, got: e.got, t: 0, what: e.what }); }
         fx.hud = 1; break; }
-      case 'update': if (e.phase) title({ warn: 'UPDATING', on: 'DO NOT TURN OFF', after: 'UPDATE COMPLETE' }[e.phase]); break;
-      case 'beat': title('WORST YET'); fx.rings.push({ x: s.me.x, z: 0, r: 30, v: 700, t: 0, life: 0.7, col: GOLD }); burst(s.me.x, 20, 50, 420, GOLD); break;
+      case 'update': if (e.phase && !WEB) title({ warn: 'UPDATING', on: 'DO NOT TURN OFF', after: 'UPDATE COMPLETE' }[e.phase]); break;
+      case 'beat': title(WEB ? 'NEW BEST' : 'WORST YET'); fx.rings.push({ x: s.me.x, z: 0, r: 30, v: 700, t: 0, life: 0.7, col: GOLD }); burst(s.me.x, 20, 50, 420, GOLD); break;
       case 'revive': fx.dying = 0; fx.rings.push({ x: s.me.x, z: 0, r: 20, v: 900, t: 0, life: 0.6, col: BLUE }); break;
-      case 'sign': { const l = WORDS[PLACES[e.place].id]; paint(l[e.n % l.length], 900); break; }
+      case 'sign': { if (WEB) break; const l = WORDS[PLACES[e.place].id]; paint(l[e.n % l.length], 900); break; }
       case 'paint': paint(e.text, e.z); break;
       case 'through': fx.title = null; break;
       case 'homeHit': fx.flash = calm ? 0.2 : 0.9; shake(1); burst(s.home.me.x, 0, 60, 480, INK); break;
