@@ -210,6 +210,11 @@ function labelled(lab, page) {
     + `LAB · ${name}</div>\n</body>`);
 }
 
+// The Set-Cookie of someone signed in, or null while there is no password (worker.js, Door)
+export async function signInCookie(env) {
+  return env.WW_PASSWORD ? cookie(await token(env)) : null;
+}
+
 async function token(env) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.WW_PASSWORD.trim().toLowerCase()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('wrong-way session v1'));
