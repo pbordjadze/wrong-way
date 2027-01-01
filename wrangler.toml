@@ -27,6 +27,12 @@ new_sqlite_classes = ["WrongWayRoom"]
 binding = "WW_KV"
 id = "3119ab7602de4ada921385253c2e741e"
 
+# How often one address may add to the run log, now that anyone can play: 12 a minute. (Previews need the password.)
+[[ratelimits]]
+name = "WW_RUNS_RATE"
+namespace_id = "1701"
+simple = { limit = 12, period = 60 }
+
 [[previews.durable_objects.bindings]]
 name = "WW_ROOM"
 class_name = "WrongWayRoom"

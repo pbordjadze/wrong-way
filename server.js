@@ -1,10 +1,10 @@
-// Wrong Way at /wrong-way/, behind one shared password (Paul, 2026-11-25). worker.js hands it every request under
-// that path. The password is the Worker secret WW_PASSWORD (never in the repo); until it is set, the path is a 404. Signing in sets a cookie that is an HMAC of a fixed string under the password, so changing the
-// password signs everyone out. It lasts 400 days, so a phone signs in once.
+// Wrong Way at /wrong-way/. worker.js hands it every request under that path. The game is open to anyone (Paul,
+// 2026-12-31 ET: "remove the password requirement please"). What still takes the password is what isn't the game: the
+// lab page, reading the run log, and the idea/ previews. It is the Worker secret WW_PASSWORD (never in the repo). Signing
+// in sets a cookie that is an HMAC of a fixed string under it, so changing the password signs everyone out.
 //
-// Behind the password: the game's files (bundled into the Worker), the race rooms (one Durable Object per room,
-// a WebSocket relay; each phone sends only its own car) and the run log (opt-in in the game, anonymous: a
-// summary of the run and nothing about who played, kept in Workers KV as `run:<time>`).
+// Also here: the duel rooms (one Durable Object per room, a WebSocket relay; each phone sends only its own car) and the
+// run log (anonymous: a summary of the run and nothing about who played, kept in Workers KV as `run:<time>`).
 //
 // The lab (README, *The lab*): every idea/ branch gets its own preview, a copy of the game at its own address,
 // behind the same password, labelled with its branch, with its own race rooms and its own run log. Previews of
@@ -87,8 +87,7 @@ const FILES = {
 };
 const PRIVATE = { 'cache-control': 'private, no-cache', 'x-robots-tag': 'noindex, nofollow' };
 const HTML = { 'content-type': 'text/html; charset=utf-8', ...PRIVATE };
-// For Add to Home Screen. Served without the password: a home-screen app fetches them without its cookie,
-// and they say nothing but the game's name and icon.
+// For Add to Home Screen. Open on previews too: a home-screen app fetches them without its cookie.
 const OPEN = {
   'manifest.webmanifest': [MANIFEST, 'application/manifest+json'],
   'icons/icon-180.png': [ICON180, 'image/png'], 'icons/icon-192.png': [ICON192, 'image/png'], 'icons/icon-512.png': [ICON512, 'image/png'],
@@ -129,7 +128,7 @@ const LONG = 400 * 24 * 3600; // browsers cap cookies at 400 days; a home-screen
 export async function wrongWay(request, env, url, { notFound }) {
   if (url.pathname === '/wrong-way') return Response.redirect(new URL(BASE, url), 301);
   const lab = labOf(url, env);
-  if (!env.WW_PASSWORD || lab === null) return notFound(env, url);
+  if (lab === null || (lab && !env.WW_PASSWORD)) return notFound(env, url);
   const rest = url.pathname.slice(BASE.length), method = request.method;
   if (rest === 'version' && method === 'GET') {
     return new Response(await version(), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
@@ -137,7 +136,7 @@ export async function wrongWay(request, env, url, { notFound }) {
   if (rest === 'support' && method === 'GET') { // the App Store listing's support address
     return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wrong Way: help</title><style>body{max-width:640px;margin:0 auto;padding:32px 20px;background:#07080c;color:#f2efe6;font:17px/1.5 system-ui,sans-serif}a{color:#7fb0ff}h2{font-size:19px;margin:28px 0 4px}p{margin:0 0 12px}</style><h1>Wrong Way: help</h1><p>Write to <a href="mailto:support@paulbordjadze.com?subject=Wrong%20Way">support@paulbordjadze.com</a>. A person reads it.</p><h2>I bought something and it's gone</h2><p>Open Shop and tap Restore purchases at the bottom. Coins, and things bought with coins, stay on the phone they were bought on.</p><h2>I want my money back</h2><p>Apple and Google handle refunds: <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>, or your Google Play order history.</p><h2>It flashes too much</h2><p>Settings, Less flashing.</p><h2>An ad was wrong or broken</h2><p>Write to us with what it showed and when, and a screenshot if you have one.</p><p><a href="${BASE}privacy">Privacy</a></p></html>`, { headers: { ...HTML, 'cache-control': 'public, max-age=3600' } });
   }
-  if (rest === 'privacy' && method === 'GET') { // the stores ask for this address, so it needs no password. The words are the game's own Privacy screen
+  if (rest === 'privacy' && method === 'GET') { // the stores ask for this address, so it's open on previews too. The words are the game's own Privacy screen
     const words = /<!--privacy-->([\s\S]*?)<!--\/privacy-->/.exec(INDEX)[1];
     return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wrong Way: privacy</title><style>body{max-width:640px;margin:0 auto;padding:32px 20px;background:#07080c;color:#f2efe6;font:17px/1.5 system-ui,sans-serif}h3{margin:28px 0 4px}p{margin:0;color:#d5d1c6}</style><h1>Wrong Way: privacy</h1>${words}</html>`, { headers: HTML });
   }
@@ -150,17 +149,18 @@ export async function wrongWay(request, env, url, { notFound }) {
     return new Response(method === 'HEAD' ? null : body, { headers: { 'content-type': type, 'cache-control': 'public, max-age=3600', 'x-robots-tag': 'noindex, nofollow' } });
   }
 
-  if (rest === 'login' && method === 'POST') {
+  const home = lab ? BASE : BASE + 'lab'; // where signing in leads: on the real site only the lab and the log ask
+  if (rest === 'login' && method === 'POST' && env.WW_PASSWORD) {
     const origin = request.headers.get('origin');
     if (origin && origin !== url.origin) return new Response('Forbidden', { status: 403 });
     const form = await request.formData();
     const given = String(form.get('password') || '').trim().toLowerCase();
     if (!(await same(given, env.WW_PASSWORD.trim().toLowerCase()))) {
       await new Promise((r) => setTimeout(r, 700)); // slows guessing
-      return Response.redirect(new URL(BASE + '?wrong', url), 303);
+      return Response.redirect(new URL(home + '?wrong', url), 303);
     }
     return new Response(null, { status: 303, headers: {
-      location: BASE, 'set-cookie': cookie(await token(env)),
+      location: home, 'set-cookie': cookie(await token(env)),
     } });
   }
 
@@ -170,10 +170,10 @@ export async function wrongWay(request, env, url, { notFound }) {
     return new Response(null, { status: 303, headers: { location: BASE, ...(ok ? { 'set-cookie': cookie(await token(env)) } : {}) } });
   }
 
-  if (!(await signedIn(request, env))) {
-    if (rest === '' && (method === 'GET' || method === 'HEAD')) {
+  const known = await signedIn(request, env), behind = lab || rest === 'lab' || (rest === 'runs' && method !== 'POST');
+  if (behind && !known) {
+    if (env.WW_PASSWORD && rest === (lab ? '' : 'lab') && (method === 'GET' || method === 'HEAD')) {
       const page = labelled(lab, LOGIN).replace('<!--wrong-->', url.searchParams.has('wrong') ? '<p class="wrong">Not that one.</p>' : '');
-      // 401, so a signed-out probe (everything/check.py --live) sees it as private
       return new Response(method === 'HEAD' ? null : page, { status: 401, headers: { ...HTML, 'cache-control': 'no-store' } });
     }
     return notFound(env, url);
@@ -188,8 +188,8 @@ export async function wrongWay(request, env, url, { notFound }) {
   if (rest === 'lab' && !lab && method === 'GET') return new Response(await labPage(env, await token(env)), { headers: { ...HTML, 'cache-control': 'no-store' } });
   if (method !== 'GET' && method !== 'HEAD') return new Response(null, { status: 405 });
   if (rest === '' || rest === 'index.html') {
-    // The real game's home screen links to the lab (inside a home-screen app too); a preview's doesn't.
-    const page = labelled(lab, INDEX).replace('<!--lab-link-->', lab ? '' : '<a class="btn" href="lab" style="text-decoration:none;color:inherit;display:grid;place-items:center;margin-top:12px">Lab</a>').replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
+    // The real game's home screen links to the lab (inside a home-screen app too) for someone signed in; a preview's doesn't.
+    const page = labelled(lab, INDEX).replace('<!--lab-link-->', lab || !known ? '' : '<a class="btn" href="lab" style="text-decoration:none;color:inherit;display:grid;place-items:center;margin-top:12px">Lab</a>').replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
     return new Response(method === 'HEAD' ? null : page, { headers: HTML });
   }
   if (Object.hasOwn(FILES, rest)) {
@@ -221,6 +221,7 @@ async function token(env) {
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 async function signedIn(request, env) {
+  if (!env.WW_PASSWORD) return false;
   const m = (request.headers.get('cookie') || '').match(/(?:^|;\s*)ww=([0-9a-f]{64})(?:;|$)/);
   return !!m && (await same(m[1], await token(env)));
 }
@@ -270,6 +271,9 @@ async function runs(request, env, lab) {
   const prefix = lab ? `run:${lab}:` : 'run:'; // the lab's runs share one namespace, apart from main's
   if (!env.WW_KV) return new Response(null, { status: 503 });
   if (request.method === 'POST') {
+    // open to anyone playing, so: only from the game's own page, and only as often as someone could finish a run
+    if (request.headers.get('origin') !== new URL(request.url).origin) return new Response(null, { status: 403 });
+    if (env.WW_RUNS_RATE && !(await env.WW_RUNS_RATE.limit({ key: request.headers.get('cf-connecting-ip') || '' })).success) return new Response(null, { status: 429 });
     const text = await request.text();
     if (text.length > (lab ? 400000 : 2000)) return new Response(null, { status: 413 });
     let body;

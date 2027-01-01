@@ -1,6 +1,6 @@
 # Wrong Way
 
-Paul and Wicked's phone game, at https://paulbordjadze.com/wrong-way/ behind one shared password, and an iPhone and
+Paul and Wicked's phone game, at https://paulbordjadze.com/wrong-way/ (open to anyone), and an iPhone and
 Android app in `app/`. Plain JavaScript modules; playing it on the web needs no build step and no dependencies.
 
 ## The game
@@ -22,7 +22,7 @@ Everything drives itself now, except you, and you're going the wrong way. One th
 - **The end screen stays bare**: one number, one joke, one line of news (Paul, 2026-12-29 ET: busy "reads as AI slop").
   Everything else waits behind Details.
 - **Dare a friend:** a link that carries your road and your damage (`game/dare.js`), nothing kept on a server. Its page,
-  `/wrong-way/dare/<code>`, needs no password and opens the app if it's there (`wrongway://dare/<code>`). Fill in
+  `/wrong-way/dare/<code>`, opens the app if it's there (`wrongway://dare/<code>`). Fill in
   `STORES` in `server.js` once the app is out and the page shows where to get it.
 - **Looks, extras, coins, ads:** what's for sale and why is `MONEY.md`; how to draw a look, `looks/`.
 - **Today's road** is the same for everyone that day. **Duel** is 75 seconds of the same road on two phones, most damage wins.
@@ -75,19 +75,20 @@ other branch gets a Preview. paulbordjadze.com has no copy of the game: its Work
 request to this one through a service binding (`WRONG_WAY`). `server.js` bundles the files above into the Worker
 (`with { type: 'text' }` imports). A new file under `game/` needs a line in `server.js`'s `FILES`.
 
-- **Password:** the Worker secret `WW_PASSWORD` (Cloudflare dashboard: Workers > wrong-way > Settings >
+- **Open:** anyone can play, no password (Paul, 2026-12-31 ET). Adding to the run log is limited per address.
+- **Password:** still asked for by `/wrong-way/lab`, reading `/wrong-way/runs`, and the `idea/` previews. It is the Worker secret `WW_PASSWORD` (Cloudflare dashboard: Workers > wrong-way > Settings >
   Variables and Secrets). Case doesn't matter. Signing in sets a 400-day cookie; changing the password signs everyone
-  out. With no secret set, `/wrong-way/` is a 404.
-- **Paul's sign-in:** paulbordjadze.com/everything/open/wrong-way lets Paul in without the password. The site's Worker
+  out. With no secret set, those are closed and the game still plays.
+- **Paul's sign-in:** paulbordjadze.com/everything/open/wrong-way signs Paul in without typing it. The site's Worker
   checks him, then asks this one for the cookie through the entrypoint `Door` (`worker.js`, binding `WRONG_WAY_DOOR` there).
 - **Duel:** a Durable Object per room (`WrongWayRoom`, binding `WW_ROOM`) relays messages between two phones. Both lay
   the same road from a shared seed; each sends its position and its damages. The room is `main`; `#room=<name>` picks another.
-- **Run log:** on by default (the password page says so); Settings > Send run stats turns it off. Each run's summary (no
+- **Run log:** on by default; Settings > Send run stats turns it off. Each run's summary (no
   name, no device id) goes to Workers KV `paulbordjadze-com-wrong-way` (binding `WW_KV`) as `run:<time>`, kept 400 days.
   Read it signed in at `/wrong-way/runs` (latest 300, JSON). `release` 17 and up is this game: `pay`, `flinches`,
   `wrecks`, `pile`, `burns`, `place` (reached), `from` (started), `car`; `closeCalls` is shaves, `bestStreak` the longest chain.
-- **Home screen:** `manifest.webmanifest` and `icons/` (The Sign, drawn in `icons/sign.svg`) are served without the
-  password, so Add to Home Screen gives a full-screen app.
+- **Home screen:** `manifest.webmanifest` and `icons/` (The Sign, drawn in `icons/sign.svg`) are open
+  on previews too, so Add to Home Screen gives a full-screen app.
 - **Versions:** Settings shows `version <RELEASE> · <build>`. RELEASE is in `game/tune.js` (bump it when you ship); the
   build is a hash of the game's files, also at `/wrong-way/version`. Between runs the page checks that address and
   reloads itself into a new deploy.
@@ -125,7 +126,7 @@ node test/dare.mjs        # a dare from link to rematch, and the quiet resolutio
 node test/perf.mjs        # the worst frames of every look on a slowed processor
 node app/build.mjs && node test/app.mjs   # the app's page on a pretend phone and store
 npx wrangler dev          # needs WW_PASSWORD=... in .dev.vars (git-ignored)
-node test/page.mjs        # the served page: password, a run and its log, sound, a dare, two phones in a duel
+node test/page.mjs        # the served page: what's open and what isn't, a run and its log, sound, a dare, two phones in a duel
 node test/lab.mjs         # the lab page and a pretend idea/ preview (its header says how to start the servers)
 ```
 
