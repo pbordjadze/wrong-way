@@ -1,6 +1,7 @@
 // What the painted looks share: the camera, what just happened (scraps, rings, damages, litter), the order things are
 // drawn in, and the shapes of the vehicles as lists of parts. A look supplies the materials: how a part, a road, a
 // letter or a siren is made. (look.js, the scratched film, came first and stands alone.)
+import { WEB } from './web.js';
 import { W, ROAD_L, ROAD_R, LANE, LANES, KINDS, CARS, T, PLACES } from './tune.js';
 import { mult, clamp } from './sim.js';
 import { TAU, h, lerp, rr, ell, box } from './shapes.js';
@@ -142,10 +143,10 @@ export function makeKit(canvas, S) {
         const near = fx.pays.find((p) => p.t < 0.45 && Math.abs(p.z - e.z) < 190 && Math.abs(p.x - e.x) < 170);
         if (near) { near.got += e.got; near.t = Math.min(near.t, 0.08); near.what = e.what === 'late' ? 'late' : near.what; } else { fx.pays = fx.pays.slice(-1); let z = e.z; for (const p of fx.pays) if (Math.abs(p.z - z) < 30) z = p.z + 34; fx.pays.push({ x: clamp(e.x, 74, 356), z, got: e.got, t: 0, what: e.what }); }
         fx.hud = 1; break; }
-      case 'update': if (e.phase) title({ warn: 'UPDATING', on: 'DO NOT TURN OFF', after: 'UPDATE COMPLETE' }[e.phase]); break;
-      case 'beat': title('WORST YET'); ring(s.me.x, 0, 30, 700, 0.7, C.gold); burst(s.me.x, 20, 36, 420, [C.gold, C.pale], 4); break;
+      case 'update': if (e.phase && !WEB) title({ warn: 'UPDATING', on: 'DO NOT TURN OFF', after: 'UPDATE COMPLETE' }[e.phase]); break;
+      case 'beat': title(WEB ? 'NEW BEST' : 'WORST YET'); ring(s.me.x, 0, 30, 700, 0.7, C.gold); burst(s.me.x, 20, 36, 420, [C.gold, C.pale], 4); break;
       case 'revive': ring(s.me.x, 0, 20, 900, 0.6, C.blue); break;
-      case 'sign': { const l = S.words[PLACES[e.place].id]; paint(l[e.n % l.length], 900); break; }
+      case 'sign': { if (WEB) break; const l = S.words[PLACES[e.place].id]; paint(l[e.n % l.length], 900); break; }
       case 'paint': paint(e.text, e.z); break;
       case 'through': fx.title = null; break;
       case 'wall': if (S.tile && solo && todo.length) { const n = s.place === PLACES.length - 1 ? (s.mode === 'drive' && !s.loop ? 'home' : 'expressway') : PLACES[s.place + 1].id; if (!s.loop) setTimeout(() => { try { tile(n); } catch {} }, 700); } break;

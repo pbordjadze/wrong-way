@@ -41,6 +41,7 @@ import PHONE from './game/phone.js' with { type: 'text' };
 import NET from './game/net.js' with { type: 'text' };
 import DARE from './game/dare.js' with { type: 'text' };
 import SMOOTH from './game/smooth.js' with { type: 'text' };
+import WEB from './game/web.js' with { type: 'text' };
 import MAIN from './game/main.js' with { type: 'text' };
 import FONTS from './game/fonts.css' with { type: 'text' };
 import MANIFEST from './manifest.webmanifest' with { type: 'text' };
@@ -72,6 +73,7 @@ const FILES = {
   'game/scenes.js': SCENES,
   'game/dare.js': DARE,
   'game/smooth.js': SMOOTH,
+  'game/web.js': WEB,
   'game/main.js': MAIN,
   'game/shapes.js': SHAPES,
   'game/look-kit.js': LOOKKIT,
@@ -179,7 +181,7 @@ export async function wrongWay(request, env, url, { notFound }) {
     return notFound(env, url);
   }
 
-  if (rest.startsWith('race/')) {
+  if (rest.startsWith('race/') && known) { // no page offers a duel for now (the website is the plain copy), so the rooms aren't open to everyone
     const name = rest.slice(5);
     if (!/^[a-z0-9-]{1,24}$/.test(name) || request.headers.get('upgrade') !== 'websocket' || !env.WW_ROOM) return new Response('Expected a WebSocket', { status: 426 });
     return env.WW_ROOM.get(env.WW_ROOM.idFromName(name)).fetch(request);
@@ -189,7 +191,7 @@ export async function wrongWay(request, env, url, { notFound }) {
   if (method !== 'GET' && method !== 'HEAD') return new Response(null, { status: 405 });
   if (rest === '' || rest === 'index.html') {
     // The real game's home screen links to the lab (inside a home-screen app too) for someone signed in; a preview's doesn't.
-    const page = labelled(lab, INDEX).replace('<!--lab-link-->', lab || !known ? '' : '<a class="btn" href="lab" style="text-decoration:none;color:inherit;display:grid;place-items:center;margin-top:12px">Lab</a>').replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
+    const page = labelled(lab, INDEX).replace('<body>', '<body class="web">').replace('<!--lab-link-->', lab || !known ? '' : '<a class="btn" href="lab" style="text-decoration:none;color:inherit;display:grid;place-items:center;margin-top:12px">Lab</a>').replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
     return new Response(method === 'HEAD' ? null : page, { headers: HTML });
   }
   if (Object.hasOwn(FILES, rest)) {

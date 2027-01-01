@@ -40,7 +40,7 @@ async function dare() { // a link sent to someone
 async function run() {
   const { page, errors } = await open();
   await page.click('#drive'); await page.waitForSelector('#end:not([hidden])', { timeout: 110000 });
-  check(/^\$[\d,]+/.test(await page.locator('.total').textContent()), 'a run ends with a citation');
+  check(/^\$[\d,]+/.test(await page.locator('.total').textContent()), 'a run ends with its score');
   check((await page.evaluate(() => JSON.parse(localStorage.getItem('wrongway.v2')).runs)) === 1, 'the run is kept on the phone');
   await wait(600); const other = await page.context().newPage(); await signIn(other); const runs = await other.evaluate(() => fetch('runs').then((r) => r.json())); await other.close();
   check(runs[0]?.release >= 17 && runs[0].mode === 'drive' && typeof runs[0].pay === 'number' && !('who' in runs[0]), 'the run is in the log, anonymous');
@@ -63,9 +63,21 @@ async function sounds() {
   await page.click('#quit'); await page.click('#open-settings'); await page.click('#set-sound'); await wait(300); check(!(await moving()), 'sound: off is off');
   check(!errors.length, `sound: no page errors ${errors.join(' | ')}`);
 }
+async function plain() { // the website's copy: driving, the score and the looks, and no more words than that
+  const { page, errors } = await open({ runs: 40, best: 1284300, place: 2, finished: 1, pay: 9e6, car: 'racer' }), words = (id) => page.evaluate((i) => document.getElementById(i).innerText.replace(/\s+/g, ' ').trim(), id), shot = (n) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/web-${n}.png` });
+  check(/^WRONG WAY Drive from .* › Looks Settings$/.test(await words('home')), `plain: the home screen (${await words('home')})`); await wait(1500); await shot('home');
+  await page.click('#open-garage'); check((await page.locator('#cars .car').count()) >= 9 && await page.locator('#cars .car:disabled').count() === 0, 'plain: every look is there to pick'); await wait(300); await shot('looks');
+  await page.click('#cars .car:nth-child(4)'); check(await page.evaluate(() => window.__ww.look.id) === 'beam', 'plain: a tap wears it'); await page.click('#garage [data-back]');
+  await page.click('#open-settings'); await shot('settings'); await page.click('#settings [data-back]');
+  await page.click('#drive'); await page.waitForFunction(() => window.__ww.s.cars.length > 0); check(await page.evaluate(() => window.__ww.s.car.id) === 'hatch', 'plain: one car'); await wait(5000); await shot('drive');
+  await page.keyboard.press('Escape'); if (await page.locator('#pause').isVisible()) { check((await words('pause')) === 'Paused Keep going Quit', 'plain: paused'); await page.click('#resume'); }
+  await page.evaluate(() => { const s = window.__ww.s; s.t = 30; s.pay = 900000; s.lead = 0; }); await page.waitForSelector('#end:not([hidden]), #more:not([hidden])', { timeout: 40000 });
+  check(/^\$[\d,]+ (Best \$[\d,]+|New best) Again Home$/.test(await words('end')), `plain: the end (${await words('end')})`); await wait(300); await shot('end');
+  await page.click('#again'); check(await page.evaluate(() => window.__ww.screen) === 'play', 'plain: again is one tap'); check(!errors.length, `plain: no page errors ${errors.join(' | ')}`);
+}
 async function duel() {
-  const [a, b] = await Promise.all([open(), open()]);
-  await a.page.click('#duel'); await b.page.click('#duel');
+  // no page offers it for now, so: signed in, and its button pressed from here
+  const [a, b] = await Promise.all([open(), open()]); await Promise.all([a, b].map(async ({ page }) => { await signIn(page); await page.goto(`${BASE}?stage`); await page.waitForFunction(() => window.__ww); await page.evaluate(() => document.getElementById('duel').click()); })); a.errors.length = b.errors.length = 0; // the sign-in page is a 401, which Chromium calls an error
   await a.page.waitForFunction(() => !document.getElementById('lobby-go').disabled, null, { timeout: 15000 }); check(true, 'duel: both phones in the room');
   await a.page.click('#lobby-go'); await b.page.waitForFunction(() => window.__ww.screen === 'play', null, { timeout: 5000 }); check(true, 'duel: the other phone starts too');
   await b.page.evaluate(() => window.__ww.setBot({ react: 0.1, jit: 3 })); await wait(12000);
@@ -80,5 +92,5 @@ async function duel() {
   check(!a.errors.length && !b.errors.length, `duel: no page errors ${a.errors.concat(b.errors).join(' | ')}`);
 }
 const only = process.argv[3]?.split(','); // some parts by name: node test/page.mjs http://127.0.0.1:8787 run,gate
-await Promise.all([gate, dare, run, sounds, duel].filter((f) => !only || only.includes(f.name)).map((f) => f().catch((e) => check(false, `${f.name}: ${e.message.split('\n')[0]}`))));
+await Promise.all([gate, dare, run, sounds, plain, duel].filter((f) => !only || only.includes(f.name)).map((f) => f().catch((e) => check(false, `${f.name}: ${e.message.split('\n')[0]}`))));
 await browser.close(); console.log(fails.length ? `${fails.length} failed` : 'all passed'); process.exit(fails.length ? 1 : 0);
