@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The Sign: a no-entry sign whose bar bends into a smirk. Full-bleed night background so it also works as a maskable icon. -->
+  <rect width="512" height="512" fill="#07080c"/>
+  <circle cx="256" cy="256" r="176" fill="#e0242f"/>
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#f2efe6" stroke-width="10"/>
+  <path d="M148 238 H300 C334 238 352 226 366 204 L372 194 C380 182 398 186 396 202 C392 240 360 274 304 274 H148 C132 274 132 238 148 238 Z" fill="#f2efe6"/>
+</svg>

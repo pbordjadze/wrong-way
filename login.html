@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07080c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wrong Way">
+<link rel="manifest" href="/wrong-way/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/wrong-way/icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/wrong-way/icons/icon-192.png">
+<title>Wrong Way</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { height: 100%; margin: 0; }
+  body { background: #07080c; color: #f2efe6; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    display: flex; align-items: center; justify-content: center; padding: 0 16px; }
+  form { display: grid; gap: 14px; width: min(100%, 320px); text-align: center; }
+  .logo { font-size: 64px; font-weight: 900; font-style: italic; line-height: .88; letter-spacing: -.02em;
+    text-shadow: -3px 0 0 #3d9bff, 3px 0 0 #ff8a1a; margin-bottom: 12px; }
+  input, button { font: inherit; font-size: 18px; padding: 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); }
+  input { background: rgba(255,255,255,.06); color: inherit; text-align: center; }
+  button { background: #3d9bff; color: #07080c; border-color: #3d9bff; font-weight: 900; font-style: italic; cursor: pointer; }
+  .wrong { color: #ff6a6a; margin: 0; }
+  .fine { margin: 4px 0 0; font-size: 12px; line-height: 1.45; opacity: .6; }
+</style>
+</head>
+<body>
+<form method="post" action="/wrong-way/login">
+  <div class="logo">WRONG<br>WAY</div>
+  <!--wrong-->
+  <input name="password" type="password" autocomplete="current-password" autocapitalize="none" placeholder="password" aria-label="Password" required autofocus>
+  <button type="submit">Drive</button>
+  <p class="fine">Heads up: Paul is collecting EVERYTHING. Every run, every crash, every time you panicked. By typing the password you're OK with that. (It's anonymous. Settings › Send run stats turns it off.)</p>
+</form>
+</body>
+</html>
