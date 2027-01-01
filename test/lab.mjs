@@ -22,7 +22,7 @@ check(lab.status === 200 && html.includes('The lab') && html.includes('Wrong Way
 check(html.includes('WW_CF_TOKEN'), 'says why it can\'t list branches without the token');
 const home = await (await fetch(MAIN, { headers: { cookie: `ww=${tok}` } })).text();
 check(home.includes('href="lab"'), 'the real game\'s home screen links to the lab');
-check((await fetch(MAIN + 'lab')).status === 404, '/wrong-way/lab needs the password');
+check((await fetch(MAIN + 'lab')).status === 401, '/wrong-way/lab needs the password');
 
 const login = await (await fetch(LAB)).text();
 check(login.includes('LAB · idea/ghost-run') && login.includes('<title>idea/ghost-run'), 'a preview\'s sign-in page names its branch');
@@ -36,7 +36,7 @@ check(!game.includes('href="lab"'), 'and has no lab link of its own');
 check((await fetch(LAB + 'lab', { headers: { cookie: `ww=${tok}` } })).status === 404, 'the lab page lives only on the real site');
 
 const run = { mode: 'endless', seconds: 12, metres: 345, cause: 'lab-test' };
-await fetch(LAB + 'runs', { method: 'POST', headers: { cookie: `ww=${tok}` }, body: JSON.stringify(run) });
+await fetch(LAB + 'runs', { method: 'POST', headers: { origin: new URL(LAB).origin, cookie: `ww=${tok}` }, body: JSON.stringify(run) });
 const labRuns = await (await fetch(LAB + 'runs', { headers: { cookie: `ww=${tok}` } })).json();
 const mainRuns = await (await fetch(MAIN + 'runs', { headers: { cookie: `ww=${tok}` } })).json();
 check(labRuns.some((r) => r.cause === 'lab-test'), 'the preview logs its runs');

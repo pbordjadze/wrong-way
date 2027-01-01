@@ -1,4 +1,4 @@
-// Plays the served page in headless Chromium against `wrangler dev` (or any URL): the password gate, a run and its
+// Plays the served page in headless Chromium against `wrangler dev` (or any URL): what's open and what isn't, a run and its
 // log, the version check, the sound's comings and goings, and a duel between two phones. The parts run side by side.
 //   npx wrangler dev   (with WW_PASSWORD in .dev.vars)   then   node test/page.mjs [base-url]
 import { createRequire } from 'node:module';
@@ -13,30 +13,36 @@ const browser = await chromium.launch();
 async function open(save = {}, init) {
   const ctx = await browser.newContext(phone), page = await ctx.newPage(), errors = [];
   if (init) await page.addInitScript(init);
-  await page.goto(BASE); await page.fill('input[name=password]', PASSWORD); await Promise.all([page.waitForNavigation(), page.click('button[type=submit]')]);
+  await page.goto(BASE);
   page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.evaluate((p) => localStorage.setItem('wrongway.v2', JSON.stringify(p)), { settings: { sound: false, share: true }, lesson: false, ...save });
   await page.goto(`${BASE}?stage`); await page.waitForFunction(() => window.__ww); return { page, ctx, errors };
 }
+const signIn = async (page) => { await page.goto(`${BASE}lab`); await page.fill('input[name=password]', PASSWORD); await Promise.all([page.waitForNavigation(), page.click('button[type=submit]')]); };
 async function gate() {
-  const ctx = await browser.newContext(phone), page = await ctx.newPage(), r = await page.goto(BASE);
-  check(r.status() === 401, 'signed out: the password page (401)');
-  check((await page.request.get(`${BASE}game/main.js`)).status() === 404, 'signed out: game files are a 404');
-  check((await page.request.get(`${BASE}icons/icon-180.png`)).status() === 200, 'signed out: the home screen icon loads');
+  const ctx = await browser.newContext(phone), page = await ctx.newPage(), r = await page.goto(BASE), on = { origin: new URL(BASE).origin };
+  check(r.status() === 200 && await page.locator('#drive').isVisible(), 'anyone: straight into the game, no password');
+  check((await page.request.get(`${BASE}runs`)).status() === 404, 'signed out: the run log can\'t be read');
+  check((await page.request.get(`${BASE}runs`, { headers: { cookie: `ww=${'0'.repeat(64)}` } })).status() === 404, 'a made-up cookie: nor then');
+  check((await page.request.post(`${BASE}runs`, { data: {}, headers: { origin: 'https://example.com' } })).status() === 403, 'another site can\'t add to the log');
+  check((await page.request.post(`${BASE}runs`, { data: 'x', headers: on })).status() === 400, 'nor can nonsense');
+  check((await page.locator('a[href=lab]').count()) === 0, 'signed out: no link to the lab');
+  check((await page.goto(`${BASE}lab`)).status() === 401, 'signed out: the lab asks for the password');
   await page.fill('input[name=password]', 'wrong-guess'); await Promise.all([page.waitForNavigation(), page.click('button[type=submit]')]);
   check(await page.locator('.wrong').isVisible(), 'wrong password says so');
+  await signIn(page); check(/The lab/.test(await page.textContent('body')), 'the right one opens the lab');
 }
-async function dare() { // a link sent to someone who has never signed in
+async function dare() { // a link sent to someone
   const page = await (await browser.newContext(phone)).newPage(); check((await page.request.get(`${BASE}dare/nope`)).status() === 404, 'dare: a broken link is a 404');
-  await page.goto(`${BASE}dare/d3-zijy69-6p36`); check((await page.textContent('h1')) === '$312,450', 'dare: its page needs no password and says the damage');
-  await page.click('#web'); await page.fill('input[name=password]', PASSWORD); await Promise.all([page.waitForNavigation(), page.click('button[type=submit]')]); await page.waitForSelector('#ask:not([hidden])'); check(/312,450/.test(await page.textContent('#ask')), 'dare: and it is still waiting after signing in');
+  await page.goto(`${BASE}dare/d3-zijy69-6p36`); check((await page.textContent('h1')) === '$312,450', 'dare: its page says the damage');
+  await page.click('#web'); await page.waitForSelector('#ask:not([hidden])'); check(/312,450/.test(await page.textContent('#ask')), 'dare: and it is waiting in the game');
 }
 async function run() {
   const { page, errors } = await open();
   await page.click('#drive'); await page.waitForSelector('#end:not([hidden])', { timeout: 110000 });
   check(/^\$[\d,]+/.test(await page.locator('.total').textContent()), 'a run ends with a citation');
   check((await page.evaluate(() => JSON.parse(localStorage.getItem('wrongway.v2')).runs)) === 1, 'the run is kept on the phone');
-  await wait(600); const runs = await page.evaluate(() => fetch('runs').then((r) => r.json()));
+  await wait(600); const other = await page.context().newPage(); await signIn(other); const runs = await other.evaluate(() => fetch('runs').then((r) => r.json())); await other.close();
   check(runs[0]?.release >= 17 && runs[0].mode === 'drive' && typeof runs[0].pay === 'number' && !('who' in runs[0]), 'the run is in the log, anonymous');
   await page.click('#to-home'); check(/^version \d+ · [0-9a-f]{8}$/.test(await page.locator('#version').textContent()), 'the version shows');
   await page.route('**/wrong-way/version', (r) => r.fulfill({ body: 'deadbeef', contentType: 'text/plain' }));
@@ -73,5 +79,6 @@ async function duel() {
   await b.page.click('#again'); await a.page.waitForFunction(() => window.__ww.screen === 'play', null, { timeout: 5000 }); check(true, 'duel: either can start the rematch');
   check(!a.errors.length && !b.errors.length, `duel: no page errors ${a.errors.concat(b.errors).join(' | ')}`);
 }
-await Promise.all([gate, dare, run, sounds, duel].map((f) => f().catch((e) => check(false, `${f.name}: ${e.message.split('\n')[0]}`))));
+const only = process.argv[3]?.split(','); // some parts by name: node test/page.mjs http://127.0.0.1:8787 run,gate
+await Promise.all([gate, dare, run, sounds, duel].filter((f) => !only || only.includes(f.name)).map((f) => f().catch((e) => check(false, `${f.name}: ${e.message.split('\n')[0]}`))));
 await browser.close(); console.log(fails.length ? `${fails.length} failed` : 'all passed'); process.exit(fails.length ? 1 : 0);
