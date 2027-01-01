@@ -1,0 +1,35 @@
+name: Prune lab
+# Deletes the idea/ branches lab/tree.js marks `retired: true`. Runs only when someone presses Run workflow.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Delete retired branches
+        run: |
+          set -eu
+          node tools/prune-lab.mjs > retired.txt
+          echo "Retired in lab/tree.js:"; cat retired.txt
+          deleted=0
+          while IFS= read -r b; do
+            [ -z "$b" ] && continue
+            case "$b" in main|idea/one-road) continue;; esac
+            sha=$(git ls-remote --heads origin "refs/heads/$b" | cut -c1-7)
+            if [ -n "$sha" ]; then
+              git push origin --delete -- "$b"
+              echo "Deleted $b (last commit $sha)" | tee -a "$GITHUB_STEP_SUMMARY"
+              deleted=$((deleted+1))
+            else
+              echo "Already gone: $b"
+            fi
+          done < retired.txt
+          echo "$deleted branch(es) deleted." | tee -a "$GITHUB_STEP_SUMMARY"

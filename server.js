@@ -1,0 +1,309 @@
+import INDEX from './index.html';
+import LOGIN from './login.html';
+import CONFIG from './game/config.js' with { type: 'text' };
+import SIM from './game/sim.js' with { type: 'text' };
+import DRAW from './game/draw.js' with { type: 'text' };
+import AUDIO from './game/audio.js' with { type: 'text' };
+import VOICE from './game/voice.js' with { type: 'text' };
+import PROFILE from './game/profile.js' with { type: 'text' };
+import NET from './game/net.js' with { type: 'text' };
+import TRASH from './game/trash-talk.js' with { type: 'text' };
+import MAIN from './game/main.js' with { type: 'text' };
+import ROADLANG from './game/road-language.js' with { type: 'text' };
+import LOOKSCRATCH from './game/look-scratch.js' with { type: 'text' };
+import PALETTE from './game/palette.js' with { type: 'text' };
+import SCENERY from './game/scenery.js' with { type: 'text' };
+import GRAIN from './game/grain.js' with { type: 'text' };
+import MANIFEST from './manifest.webmanifest' with { type: 'text' };
+import ICON180 from './icons/icon-180.png' with { type: 'bytes' };
+import ICON192 from './icons/icon-192.png' with { type: 'bytes' };
+import ICON512 from './icons/icon-512.png' with { type: 'bytes' };
+import { TREE } from './lab/tree.js';
+
+const BASE = '/wrong-way/';
+const FILES = {
+  'game/config.js': CONFIG, 'game/sim.js': SIM, 'game/draw.js': DRAW, 'game/audio.js': AUDIO, 'game/voice.js': VOICE,
+  'game/profile.js': PROFILE, 'game/net.js': NET, 'game/trash-talk.js': TRASH, 'game/main.js': MAIN, 'game/road-language.js': ROADLANG, 'game/look-scratch.js': LOOKSCRATCH,
+  'game/profile.js': PROFILE, 'game/net.js': NET, 'game/trash-talk.js': TRASH, 'game/main.js': MAIN, 'game/road-language.js': ROADLANG,
+  'game/palette.js': PALETTE, 'game/scenery.js': SCENERY, 'game/grain.js': GRAIN,
+};
+const PRIVATE = { 'cache-control': 'private, no-cache', 'x-robots-tag': 'noindex, nofollow' };
+const HTML = { 'content-type': 'text/html; charset=utf-8', ...PRIVATE };
+// For Add to Home Screen. Served without the password: a home-screen app fetches them without its cookie,
+// and they say nothing but the game's name and icon.
+const OPEN = {
+  'manifest.webmanifest': [MANIFEST, 'application/manifest+json'],
+  'icons/icon-180.png': [ICON180, 'image/png'], 'icons/icon-192.png': [ICON192, 'image/png'], 'icons/icon-512.png': [ICON512, 'image/png'],
+};
+// The build's version: a short hash of every file the game is made of. The page carries it; between runs the game
+// asks /wrong-way/version and reloads itself when it changed, so a deploy reaches phones without any fuss.
+let built = null;
+async function version() {
+  if (!built) {
+    const all = [INDEX, ...Object.values(FILES)].join('\0');
+    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(all)));
+    built = [...d.slice(0, 4)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return built;
+}
+// Which copy of the game this is: '' on paulbordjadze.com, the branch's slug on an idea/ branch's preview
+// (idea/ghost-run is served at idea-ghost-run-wrong-way.<account>.workers.dev), null on any other preview,
+// which serves no game. WW_TEST_HOST stands in for the address in local tests.
+const ACCOUNT = '9345a762807b6a886381e46d5788eada', WORKER = 'wrong-way';
+const PREVIEW_HOST = '-wrong-way.paul-bordjadze.workers.dev';
+function labOf(url, env) {
+  const host = env.WW_TEST_HOST || url.hostname;
+  if (!host.endsWith('.workers.dev')) return '';
+  const slug = host.endsWith(PREVIEW_HOST) ? host.slice(0, -PREVIEW_HOST.length) : '';
+  return /^idea-[a-z0-9-]+$/.test(slug) ? slug : null;
+}
+const COOKIE = 'ww';
+const LONG = 400 * 24 * 3600; // browsers cap cookies at 400 days; a home-screen app keeps its own, so it signs in once
+
+export async function wrongWay(request, env, url, { notFound }) {
+  if (url.pathname === '/wrong-way') return Response.redirect(new URL(BASE, url), 301);
+  const lab = labOf(url, env);
+  if (!env.WW_PASSWORD || lab === null) return notFound(env, url);
+  const rest = url.pathname.slice(BASE.length), method = request.method;
+  if (rest === 'version' && method === 'GET') {
+    return new Response(await version(), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  if (Object.hasOwn(OPEN, rest) && (method === 'GET' || method === 'HEAD')) {
+    const [body, type] = OPEN[rest];
+    return new Response(method === 'HEAD' ? null : body, { headers: { 'content-type': type, 'cache-control': 'public, max-age=3600', 'x-robots-tag': 'noindex, nofollow' } });
+  }
+
+  if (rest === 'login' && method === 'POST') {
+    const origin = request.headers.get('origin');
+    if (origin && origin !== url.origin) return new Response('Forbidden', { status: 403 });
+    const form = await request.formData();
+    const given = String(form.get('password') || '').trim().toLowerCase();
+    if (!(await same(given, env.WW_PASSWORD.trim().toLowerCase()))) {
+      await new Promise((r) => setTimeout(r, 700)); // slows guessing
+      return Response.redirect(new URL(BASE + '?wrong', url), 303);
+    }
+    return new Response(null, { status: 303, headers: {
+      location: BASE, 'set-cookie': cookie(await token(env)),
+    } });
+  }
+
+  // The lab page's links carry the sign-in, so a preview (another address, so another cookie) needs no typing.
+  if (lab && rest === '' && method === 'GET' && url.searchParams.has('k')) {
+    const ok = await same(url.searchParams.get('k'), await token(env));
+    return new Response(null, { status: 303, headers: { location: BASE, ...(ok ? { 'set-cookie': cookie(await token(env)) } : {}) } });
+  }
+
+  if (!(await signedIn(request, env))) {
+    if (rest === '' && (method === 'GET' || method === 'HEAD')) {
+      const page = labelled(lab, LOGIN).replace('<!--wrong-->', url.searchParams.has('wrong') ? '<p class="wrong">Not that one.</p>' : '');
+      // 401, so a signed-out probe (everything/check.py --live) sees it as private
+      return new Response(method === 'HEAD' ? null : page, { status: 401, headers: { ...HTML, 'cache-control': 'no-store' } });
+    }
+    return notFound(env, url);
+  }
+
+  if (rest.startsWith('race/')) {
+    const name = rest.slice(5);
+    if (!/^[a-z0-9-]{1,24}$/.test(name) || request.headers.get('upgrade') !== 'websocket' || !env.WW_ROOM) return new Response('Expected a WebSocket', { status: 426 });
+    return env.WW_ROOM.get(env.WW_ROOM.idFromName(name)).fetch(request);
+  }
+  if (rest === 'runs') return runs(request, env, lab);
+  if (rest === 'top' && method === 'GET') { // the best Endless distances anyone has logged, numbers only
+    const top = env.WW_KV ? await env.WW_KV.get(topKey(lab), 'json') : null;
+    return new Response(JSON.stringify(top || []), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' } });
+  }
+  if (rest === 'lab' && !lab && method === 'GET') return new Response(await labPage(env, await token(env)), { headers: { ...HTML, 'cache-control': 'no-store' } });
+  if (method !== 'GET' && method !== 'HEAD') return new Response(null, { status: 405 });
+  if (rest === '' || rest === 'index.html') {
+    // The real game's home screen links to the lab (inside a home-screen app too); a preview's doesn't.
+    const page = labelled(lab, INDEX).replace('<!--lab-link-->', lab ? '' : '<a class="btn small" href="lab" style="text-decoration:none;color:inherit">Lab</a>').replace('<!--version-->', `<meta name="ww-version" content="${await version()}">`);
+    return new Response(method === 'HEAD' ? null : page, { headers: HTML });
+  }
+  if (Object.hasOwn(FILES, rest)) {
+    return new Response(method === 'HEAD' ? null : FILES[rest], { headers: { 'content-type': 'text/javascript; charset=utf-8', ...PRIVATE } });
+  }
+  return notFound(env, url);
+}
+
+const cookie = (value) => `${COOKIE}=${value}; Path=${BASE}; Max-Age=${LONG}; HttpOnly; Secure; SameSite=Lax`;
+
+// On a preview, the tab's title and a tag in the corner name the branch, so nobody mistakes it for the real game.
+function labelled(lab, page) {
+  if (!lab) return page;
+  const name = lab.replace('-', '/');
+  return page.replace('<title>Wrong Way</title>', `<title>${name} · Wrong Way</title><meta name="ww-lab" content="${lab}">`).replace('</body>',
+    `<div style="position:fixed;z-index:9;left:max(10px,env(safe-area-inset-left));top:calc(env(safe-area-inset-top,0px) + 10px);pointer-events:none;`
+    + `padding:4px 8px;border-radius:6px;background:#ff8a1a;color:#07080c;font:900 11px ui-monospace,Menlo,monospace;letter-spacing:.06em">`
+    + `LAB · ${name}</div>\n</body>`);
+}
+
+async function token(env) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.WW_PASSWORD.trim().toLowerCase()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('wrong-way session v1'));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function signedIn(request, env) {
+  const m = (request.headers.get('cookie') || '').match(/(?:^|;\s*)ww=([0-9a-f]{64})(?:;|$)/);
+  return !!m && (await same(m[1], await token(env)));
+}
+// constant-time comparison of two strings (by their SHA-256, so lengths don't leak either)
+async function same(a, b) {
+  const enc = (s) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  const [x, y] = await Promise.all([enc(a), enc(b)]);
+  return crypto.subtle.timingSafeEqual(x, y);
+}
+
+// The run log: POST one summary (the game does this only when "Send run stats" is on); GET the latest.
+const FIELDS = { mode: 'string', seconds: 'number', metres: 'number', cause: 'string', closeCalls: 'number', bestStreak: 'number',
+  crashes: 'number', tension: 'number', panic: 'number', dial: 'number', winner: 'string', release: 'number',
+  runNo: 'number', // runNo: this phone's run count, so a new player's first runs show as 1, 2, 3 (no id, no name)
+  retryS: 'number', margin: 'number', leadChanges: 'number', sleep: 'string', lockTries: 'number', woke: 'number' };
+// Nested numbers some runs carry: the safe grain, and Race the road's show-offs and all-out pushes with how you drove after.
+const NESTED = { grain: ['onShare', 'tests', 'passes', 'probes', 'trustShare', 'saves', 'denied'],
+  road: ['shows', 'tries', 'leadChanges', 'afterShow', 'afterTry', 'kinds'] };
+function numbersOnly(v, keys, depth = 0) {
+  if (!v || typeof v !== 'object' || depth > 2) return undefined;
+  const out = {};
+  for (const k of keys || Object.keys(v).slice(0, 8)) {
+    if (!/^[a-zA-Z]{1,16}$/.test(k)) continue;
+    const x = v[k];
+    if (typeof x === 'number' && Number.isFinite(x)) out[k] = x;
+    else if (x && typeof x === 'object') { const o = numbersOnly(x, null, depth + 1); if (o) out[k] = o; }
+  }
+  return out;
+}
+// A lab build's run also carries `extra` (flat values its idea adds to the summary), `events` (the run's key
+// moments, each { t, type, ...a few small fields }) and `samples` (every 2 s: [t, metres, speed, mood, x, ...]).
+// Only numbers and short strings survive, so nothing but the run itself can be in it.
+function labDetail(body) {
+  const small = (v) => (typeof v === 'number' && Number.isFinite(v)) || typeof v === 'boolean' || (typeof v === 'string' && v.length <= 200);
+  const flat = (o, n) => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {})
+    .filter(([k, v]) => /^[a-zA-Z0-9_]{1,24}$/.test(k) && small(v)).slice(0, n));
+  const out = { extra: flat(body.extra, 40) };
+  if (Array.isArray(body.events)) out.events = body.events.slice(0, 400).map((e) => flat(e, 8)).filter((e) => typeof e.type === 'string');
+  if (Array.isArray(body.samples)) out.samples = body.samples.slice(0, 600).filter(Array.isArray).map((a) => a.slice(0, 16).filter((v) => typeof v === 'number' && Number.isFinite(v)));
+  const t = body.trace;
+  if (t && typeof t === 'object' && typeof t.input === 'string' && /^[0-9a-z:,-]{0,350000}$/.test(t.input)) out.trace = { ...flat(t, 12), input: t.input };
+  return out;
+}
+const topKey = (lab) => (lab ? `top:${lab}` : 'top:main');
+
+async function runs(request, env, lab) {
+  const prefix = lab ? `run:${lab}:` : 'run:'; // the lab's runs share one namespace, apart from main's
+  if (!env.WW_KV) return new Response(null, { status: 503 });
+  if (request.method === 'POST') {
+    const text = await request.text();
+    if (text.length > (lab ? 400000 : 2000)) return new Response(null, { status: 413 });
+    let body;
+    try { body = JSON.parse(text); } catch { return new Response(null, { status: 400 }); }
+    const run = {};
+    for (const [k, type] of Object.entries(FIELDS)) {
+      const v = body[k];
+      if (typeof v === type && (type === 'number' ? Number.isFinite(v) : v.length <= 24)) run[k] = v;
+    }
+    const r = body.rage;
+    if (r && typeof r === 'object') run.rage = { attacks: +r.attacks || 0, survived: +r.survived || 0, kind: typeof r.kind === 'string' ? r.kind.slice(0, 12) : null };
+    for (const [k, keys] of Object.entries(NESTED)) { const o = numbersOnly(body[k], keys); if (o) run[k] = o; }
+    if (lab) Object.assign(run, labDetail(body)); // lab builds log generously: what happened, not who
+    run.at = new Date().toISOString();
+    if (run.mode === 'endless' && run.metres > 0 && run.metres < 1e6) { // keep the top 3 for the home screen
+      const top = (await env.WW_KV.get(topKey(lab), 'json')) || [];
+      if (top.length < 3 || run.metres > top[top.length - 1]) await env.WW_KV.put(topKey(lab), JSON.stringify(top.concat(run.metres).sort((a, b) => b - a).slice(0, 3)));
+    }
+    await env.WW_KV.put(`${prefix}${run.at}:${crypto.randomUUID().slice(0, 6)}`, JSON.stringify(run), { expirationTtl: 400 * 24 * 3600 });
+    return new Response(null, { status: 204 });
+  }
+  if (request.method !== 'GET') return new Response(null, { status: 405 });
+  const list = await env.WW_KV.list({ prefix, limit: 1000 });
+  const keys = list.keys.map((k) => k.name).filter((k) => lab || /^run:\d/.test(k)).sort().reverse().slice(0, 300);
+  const all = await Promise.all(keys.map((k) => env.WW_KV.get(k, 'json')));
+  return new Response(JSON.stringify(all.filter(Boolean), null, 1), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' } });
+}
+
+// /wrong-way/lab: lab/tree.js as a tree, with each idea/ branch's preview under its node. The live previews come from
+// the Cloudflare API, read with WW_CF_TOKEN (a Worker secret that can only read this account's Workers).
+async function livePreviews(env) {
+  const api = async (path) => {
+    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/workers/workers/${WORKER}/${path}`,
+      { headers: { authorization: `Bearer ${env.WW_CF_TOKEN}` } });
+    if (!r.ok) throw new Error(`Cloudflare API ${r.status}`);
+    return (await r.json()).result;
+  };
+  const ideas = (await api('previews?per_page=100')).filter((p) => p.name.startsWith('idea/'));
+  return Promise.all(ideas.map(async (p) => {
+    let message = '';
+    try { message = (await api(`previews/${p.id}/deployments?per_page=1`))[0]?.annotations?.['workers/message'] || ''; } catch {}
+    return { name: p.name, url: p.urls?.[0], at: p.deployed_on || p.updated_on, line: message.split('\n')[0] };
+  }));
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const et = (iso) => iso ? new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET' : '';
+
+async function labPage(env, tok) {
+  let live = null, problem = '';
+  if (!env.WW_CF_TOKEN) problem = 'The Worker secret WW_CF_TOKEN isn\'t set, so live branches can\'t be listed.';
+  else try { live = await livePreviews(env); } catch (e) { problem = `Couldn't list the branches (${esc(e.message)}).`; }
+  const byName = new Map((live || []).map((b) => [b.name, b]));
+  const ids = new Set(TREE.map((n) => n.id)), placed = new Set();
+  const branch = (name) => {
+    const b = byName.get(name);
+    placed.add(name);
+    if (!b) return `<li class="gone">${esc(name)} <small>${live ? 'gone: drop it from tree.js' : ''}</small></li>`;
+    return `<li><a href="${esc(b.url)}/wrong-way/?k=${tok}">${esc(b.name)}</a><small>${esc(b.line)}</small><small>${esc(et(b.at))}</small></li>`;
+  };
+  const node = (n, seen) => {
+    if (seen.has(n.id)) return '';
+    seen.add(n.id);
+    const kids = TREE.filter((k) => k.parent === n.id).map((k) => node(k, seen)).join('');
+    const own = (n.branches || []).map(branch).join('');
+    const home = n.id === 'main' ? `<li><a href="./">paulbordjadze.com/wrong-way</a><small>the real game</small></li>` : '';
+    return `<li class="node"><b>${esc(n.name)}</b><small>${esc(n.line)}</small>`
+      + (home || own ? `<ul class="branches">${home}${own}</ul>` : '') + (kids ? `<ul>${kids}</ul>` : '') + '</li>';
+  };
+  const seen = new Set();
+  const roots = TREE.filter((n) => !n.parent || !ids.has(n.parent)).map((n) => node(n, seen)).join('');
+  const unsorted = (live || []).filter((b) => !placed.has(b.name)).sort((a, b) => (b.at || '').localeCompare(a.at || '')).map((b) => branch(b.name)).join('');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow">
+<title>Lab · Wrong Way</title><style>
+:root { color-scheme: dark; } body { margin: 0; background: #07080c; color: #f2efe6; font: 15px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  padding: max(20px, env(safe-area-inset-top)) 16px 40px; max-width: 640px; margin: 0 auto; }
+h1 { font-size: 34px; font-style: italic; margin: 0 0 4px; text-shadow: -2px 0 0 #3d9bff, 2px 0 0 #ff8a1a; }
+ul { list-style: none; margin: 6px 0 0; padding-left: 16px; border-left: 1px solid rgba(255,255,255,.15); }
+body > ul { padding-left: 0; border: 0; } li { margin: 10px 0; } small { display: block; color: #8a8f9c; font-size: 12px; }
+.branches li { margin: 6px 0; } .branches { border-left-color: #3d9bff; }
+a { color: #3d9bff; font-weight: 700; } .gone { color: #8a8f9c; text-decoration: line-through; } .gone small { text-decoration: none; }
+.note { color: #ff8a1a; } footer { margin-top: 32px; color: #8a8f9c; font-size: 12px; } footer p { margin: 6px 0; }
+</style></head><body>
+<p style="margin:0 0 14px"><a href="./">&larr; Back to the game</a></p>
+<h1>The lab</h1><small>Every idea/ branch, under the idea it belongs to.</small>
+${problem ? `<p class="note">${problem}</p>` : ''}
+<ul>${roots}</ul>
+${unsorted ? `<h2 style="font-size:16px;margin-top:28px">Unsorted</h2><small>Live idea/ branches that lab/tree.js doesn't place yet.</small><ul class="branches">${unsorted}</ul>` : ''}
+<footer><p>Start an idea: a branch named idea/&lt;something&gt;. Its preview shows up here a minute or two after it's pushed.</p>
+<p>Prune: delete the branch, and its preview goes with it. Arrange the tree: edit lab/tree.js on main.</p></footer>
+</body></html>`;
+}
+
+// A race room: relays each message to the other phone(s) and tells everyone how many others are there.
+export class WrongWayRoom {
+  constructor(ctx) { this.ctx = ctx; }
+  async fetch(request) {
+    if (request.headers.get('upgrade') !== 'websocket') return new Response(null, { status: 426 });
+    if (this.ctx.getWebSockets().length >= 4) return new Response('Room full', { status: 409 });
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server);
+    this.peers();
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  webSocketMessage(ws, msg) {
+    if (typeof msg !== 'string' || msg.length > 2048) return;
+    for (const other of this.ctx.getWebSockets()) if (other !== ws) { try { other.send(msg); } catch {} }
+  }
+  webSocketClose(ws) { try { ws.close(); } catch {} this.peers(ws); }
+  webSocketError(ws) { this.peers(ws); }
+  peers(gone) {
+    const all = this.ctx.getWebSockets().filter((w) => w !== gone);
+    for (const w of all) { try { w.send(JSON.stringify({ peers: all.length - 1 })); } catch {} }
+  }
+}
