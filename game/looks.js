@@ -17,9 +17,14 @@ import { makeWash, washTheme } from './look-wash.js';
 import { makePlot, plotTheme } from './look-plot.js';
 import { makeOil, oilTheme } from './look-oil.js';
 import { makeTour, tourTheme } from './look-tour.js';
+import { makeLiquid, liquidTheme, hasGlass } from './look-liquid.js';
 
+// The one premium look. usd, coins: its own price. Listed only where it can run, the app on iOS 26 or
+// later, so it can't be bought, tried or promised anywhere else.
+export const LIQUID = { id: 'liquid', name: 'Liquid', line: 'Real glass, at night, in the rain.', shop: 'look.liquid', usd: 4.99, coins: 60000, make: makeLiquid, theme: liquidTheme };
 export const LOOKS = [
   { id: 'tour', name: 'The Grand Tour', line: 'A different hand draws every place.', need: 0, make: makeTour, theme: tourTheme },
+  ...(hasGlass() ? [LIQUID] : []),
   { id: 'film', name: 'Scratched Film', line: 'Needle on black leader, and dye.', need: 10, make: makeLook, theme: {} },
   { id: 'paper', name: 'Cut Paper', line: 'Scissors, bright paper and very worried little cars.', shop: 'look.paper', make: makePaper, theme: paperTheme },
   { id: 'beam', name: 'Machine Vision', line: 'What the cars think they see.', shop: 'look.beam', make: makeBeam, theme: beamTheme },

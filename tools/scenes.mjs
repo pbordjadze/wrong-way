@@ -2,7 +2,7 @@
 // Baked, because drawing five looks at once is slow on a phone. Run it again when a look changes, and look at the result:
 // node tools/build.mjs && node tools/scenes.mjs [sheet.png]
 import { createRequire } from 'node:module';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const AT = { paper: 0, film: 1, beam: 2, glass: 3, pixel: 1, wash: 4, plot: 3, oil: 0 }, TOUR = ['paper', 'film', 'beam', 'glass'], W = 560, H = 280; // which place shows each look off; 2 to 1
@@ -32,6 +32,7 @@ const webp = await p.evaluate(async ([out, W, H, TOUR]) => {
   all.forEach((k, i) => { const x = i * w; q.save(); q.beginPath(); q.moveTo(i ? x + lean : 0, 0); q.lineTo(W, 0); q.lineTo(W, H); q.lineTo(i ? x - lean : 0, H); q.clip(); q.drawImage(im[k], Math.max(x + w + lean - W, Math.min(x - (i ? lean : 0), x + w / 2 - out[k].mid)), 0); // its busiest part, wherever that was
     q.restore(); }); r.tour = say(); return r;
 }, [out, W, H, TOUR]);
+const liquid = /^ {2}liquid: '(.+)',$/m.exec(readFileSync('game/scenes.js', 'utf8'))?.[1]; if (liquid) webp.liquid = liquid; // Apple's glass can't be drawn here: that one is cut from app/try-ios.sh's film, and kept
 writeFileSync('game/scenes.js', `// Made by tools/scenes.mjs. A small picture of each look at work.\nexport const SCENES = {\n${Object.entries(webp).map(([k, v]) => `  ${k}: '${v}',`).join('\n')}\n};\n`);
 if (process.argv[2]) { await p.setContent(`<body style="margin:0;background:#444;display:grid;gap:10px">${Object.values(webp).map((v) => `<img src="${v}" width=430>`).join('')}`); await p.screenshot({ path: process.argv[2], fullPage: true }); }
 console.log(`game/scenes.js: ${Math.round(Object.values(webp).join('').length / 1024)} KB`); await browser.close();

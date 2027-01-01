@@ -43,6 +43,9 @@ shows with `.full` and what only the website shows with `.plain`. Duel needs the
 - `game/looks.js`: the list of looks and the shape each has to have. `game/look.js` is scratched film; `look-kit.js` holds
   what the painted ones share; `look-tour.js` is the Grand Tour, a different hand for each place. `game/cars.js` draws
   every vehicle, `game/extras.js` and `shapes.js` the small cosmetics. Read `looks/terraforma.md` before adding a look.
+- `game/look-liquid.js` and `app/ios/App/App/GlassStage.swift`: the Liquid look, where Apple's own Liquid Glass is the cars and the
+  menus. The page only says where things are; the phone puts glass there,
+  behind the page, which is see-through. Offered only in the iPhone app on iOS 26 or later. Only a real iPhone can say how smooth it is.
 - `game/smooth.js`: keeps it smooth (see Smoothness). `game/dare.js`: a drive as a link.
 - `game/shop.js`: what's for sale and when an ad may show. `game/rewards.js`: wanted levels, warrants, days at large.
   `game/menus.js`: garage, rap sheet, shop. `game/phone.js`: the phone's own features, or the browser's nearest thing.

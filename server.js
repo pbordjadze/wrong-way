@@ -37,6 +37,7 @@ import LOOKPLOT from './game/look-plot.js' with { type: 'text' };
 import LOOKOIL from './game/look-oil.js' with { type: 'text' };
 import LOOKPIXEL from './game/look-pixel.js' with { type: 'text' };
 import LOOKTOUR from './game/look-tour.js' with { type: 'text' };
+import LOOKLIQUID from './game/look-liquid.js' with { type: 'text' };
 import PHONE from './game/phone.js' with { type: 'text' };
 import NET from './game/net.js' with { type: 'text' };
 import DARE from './game/dare.js' with { type: 'text' };
@@ -85,6 +86,7 @@ const FILES = {
   'game/look-oil.js': LOOKOIL,
   'game/look-pixel.js': LOOKPIXEL,
   'game/look-tour.js': LOOKTOUR,
+  'game/look-liquid.js': LOOKLIQUID,
   'game/fonts.css': FONTS,
 };
 const PRIVATE = { 'cache-control': 'private, no-cache', 'x-robots-tag': 'noindex, nofollow' };
