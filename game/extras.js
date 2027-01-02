@@ -71,7 +71,7 @@ const LIGHT = {
   heart: { col: P, art: [heart(0, 0, 34)] }, star: { col: Y, art: [star(0, 0, 5, 38, 16)] }, smile: { col: Y, art: [ell(-13, -10, 5, 8), ell(13, -10, 5, 8), smile(32)] },
   ghost: { col: '#d8f4ff', art: [ghost(4.4)[0][1]], holes: [ell(-11, -13, 5, 7), ell(11, -13, 5, 7)] }, sign: { col: '#ff6a6a', art: [ell(0, 0, 34)], holes: [box(-22, -6, 44, 12)] },
 };
-export const SLOTS = [{ id: 'wrap', name: 'Patterns' }, { id: 'topper', name: 'On the roof' }, { id: 'trail', name: 'Behind you' }, { id: 'wreck', name: 'In the wreckage' }, { id: 'lights', name: 'Headlights' }];
+export const SLOTS = [{ id: 'wrap', name: 'Patterns', short: 'Pattern' }, { id: 'topper', name: 'On the roof', short: 'Roof' }, { id: 'trail', name: 'Behind you', short: 'Trail' }, { id: 'wreck', name: 'In the wreckage', short: 'Wrecks' }, { id: 'lights', name: 'Headlights', short: 'Lights' }];
 const list = (slot, rows) => rows.map(([id, name, line_, tier]) => ({ id: `${slot}.${id}`, slot, name, line: line_, tier }));
 export const EXTRAS = [
   ...list('wrap', [['stripe', 'Racing stripes', 'Two of them. Feels faster. Isn\'t.', 1], ['hoops', 'Hoops', 'Like a jumper.', 1], ['diagonal', 'Hazard', 'You were warned.', 1], ['dots', 'Polka dots', 'Cheerful, considering.', 1], ['gingham', 'Picnic', 'Bring sandwiches.', 1], ['checker', 'Chequered', 'You finished. Technically.', 1], ['stars', 'Five stars', 'Rated by nobody.', 1], ['barcode', 'Barcode', 'Unexpected item.', 2], ['cow', 'Friesian', 'Moo.', 2], ['zebra', 'Crossing', 'Give way.', 2], ['camo', 'Camouflage', 'They can still see you.', 2], ['flames', 'Flames', 'Painted on. So far.', 2], ['melon', 'Watermelon', 'Ripe.', 2], ['splat', 'Paint job', 'He said he was a professional.', 2]]),

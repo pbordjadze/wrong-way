@@ -55,10 +55,10 @@ export function makeMenus(ctx) {
   const eye = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { eye.unobserve(e.target); soon(e.target); } }, { rootMargin: '120px' });
   function shot(to, x) {
     const L = ctx.look(), car = save.car, paint = paintNow(), of = `${L.id} ${car} ${paint}`; if (of !== shotsOf) { shotsOf = of; shots = {}; }
-    let cv = shots[x.id]; if (!cv) { cv = shots[x.id] = mk('canvas', null, '', null, { width: 186, height: 240 }); cv.draw = () => { if (shots[x.id] !== cv) return; try { L.portrait(cv.getContext('2d'), car, 186, 240, paint, { [x.slot]: x.id }); } catch (e) { console.warn(e); } }; eye.observe(cv); }
+    let cv = shots[x.id]; if (!cv) { cv = shots[x.id] = mk('canvas', null, '', null, { width: 252, height: 312 }); cv.draw = () => { if (shots[x.id] !== cv) return; try { const g = cv.getContext('2d'); const up = { trail: -46, lights: 40 }[x.slot]; if (up) g.transform(0.84, 0, 0, 0.84, 20, 25 + up); /* room for what's behind or ahead */ L.portrait(g, car, 252, 312, paint, { [x.slot]: x.id }); } catch (e) { console.warn(e); } }; eye.observe(cv); }
     to.append(cv);
   }
-  const along = {}; let tab = 'cars'; // how far along each shelf you'd got
+  let tab = 'cars', slot = SLOTS[0].id; // what the garage is open at
 
   async function buy(id, after) {
     const r = await shop.buy(id);
@@ -78,7 +78,7 @@ export function makeMenus(ctx) {
       if (short <= 0) mk('button', 'Get it', 'go', b, { onclick: press(() => done(true)) }); else if (short <= COINS.ad && shop.coinAds()) mk('button', shop.adFree() ? `Take ${COINS.ad} coins` : `Watch an ad for ${COINS.ad} coins`, 'btn', b, { onclick: press(() => done('ad')) }); else if (p) mk('button', `${num(p.coins)} coins for ${p.price}`, 'btn', b, { onclick: press(() => done(p.id)) });
       mk('button', 'Not now', 'btn', b, { onclick: press(() => done(false)) });
     });
-    if (yes === true && shop.spend(x)) { if (!x.slot) { save.look = x.id; keep(); ctx.wear(x.id); } after(); } else if (yes) { if (yes === 'ad') await shop.watchForCoins(); else await pack(yes); after(); if (shop.coins() >= n) return pay(x, after); }
+    if (yes === true && shop.spend(x)) { if (!x.slot) { save.look = x.id; keep(); ctx.wear(x.id); } after(); } else if (yes) { if (yes === 'ad') await shop.watchForCoins(); else await pack(yes); after(); if (shop.coins() >= n) return pay(x, after); } else after(); // the panel borrowed the card's picture
   }
   async function pack(id) { const r = await shop.buyPack(id); wallet(); if (r === 'pending' || r === 'failed') await told(r); }
 
@@ -89,7 +89,7 @@ export function makeMenus(ctx) {
   function garage() {
     if (WEB) return looks(); wallet();
     for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
-    const list = $('cars'); list.textContent = ''; list.className = `list grow scroll${tab === 'paint' ? ' paints' : ''}`; const L = ctx.look(), paint = paintNow();
+    const list = $('cars'); list.textContent = ''; list.className = `list grow scroll${tab === 'paint' ? ' paints' : tab === 'extras' ? ' paints extras' : ''}`; const kinds = $('slots'); kinds.hidden = tab !== 'extras'; const L = ctx.look(), paint = paintNow();
     const row = (on, ok, pic, name, line, onclick) => { const b = mk('button', null, `car${on ? ' on' : ''}${ok ? '' : ' no'}`, list, { onclick: press(onclick), disabled: !ok }); pic(b); const t = mk('div', null, '', b); mk('b', name, '', t); mk('span', line, '', t); return b; };
     if (tab === 'cars') for (const c of CARS) { const ok = unlocked(c), n = c.need - count(); row(save.car === c.id, ok, (b) => picture(b, L, c.id, ok ? paint : null), c.name, ok ? c.line : `${n} more charge${n === 1 ? '' : 's'} on your rap sheet`, () => { save.car = c.id; keep(); garage(); }); }
     if (tab === 'paint') {
@@ -98,10 +98,11 @@ export function makeMenus(ctx) {
     }
     if (tab === 'extras') {
       const w = extrasNow();
-      for (const { id: slot, name } of SLOTS) {
-        const items = EXTRAS.filter((x) => x.slot === slot).sort((x, y) => x.tier - y.tier); if (!items.length) continue; mk('h3', name, 'shelf-name', list); const shelf = mk('div', null, 'shelf', list); shelf.onscroll = () => { along[slot] = shelf.scrollLeft; };
-        for (const x of items) { const own = shop.has(x), b = mk('button', null, `car paint${w[slot] === x.id ? ' on' : ''}`, shelf, { onclick: press(() => { if (own) { shop.wear(x); garage(); } else pay(x, garage); }) }); shot(b, x); mk('b', x.name, '', b); if (!own) mk('span', num(coinPrice(x)), `coin${shop.coins() < coinPrice(x) ? ' short' : ''}`, b); }
-        shelf.scrollLeft = along[slot] || 0;
+      if (!kinds.firstChild) for (const k of SLOTS) mk('button', k.short, '', kinds, { ariaLabel: k.name, onclick: press(() => { slot = k.id; garage(); list.scrollTop = 0; }) });
+      SLOTS.forEach((k, i) => kinds.children[i].setAttribute('aria-pressed', k.id === slot));
+      for (const x of EXTRAS.filter((e) => e.slot === slot).sort((a, b) => a.tier - b.tier)) {
+        const own = shop.has(x), on = w[slot] === x.id, b = mk('button', null, `car paint${on ? ' on' : ''}`, list, { onclick: press(() => { if (own) { shop.wear(x); garage(); } else pay(x, garage); }) });
+        shot(b, x); mk('b', x.name, '', b); if (own) mk('span', on ? 'On' : 'Yours', '', b); else mk('span', num(coinPrice(x)), `coin${shop.coins() < coinPrice(x) ? ' short' : ''}`, b);
       }
     }
     if (tab === 'looks') for (const l of LOOKS) {
