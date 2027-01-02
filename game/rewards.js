@@ -34,11 +34,11 @@ const POOL = [
     ['lorry20', 'Wreck 20 lorries today', 'sum', 20, (s) => s.byKind.lorry || 0], ['burn3', 'Turn the film negative 3 times today', 'sum', 3, (s) => s.burns],
     ['d8m', `Do ${usd(8e6)} of damage today`, 'sum', 8e6, (s) => s.pay],
   ], [ // one decent run
-    ['chain40', 'Reach a chain of 40', 'one', 40, (s) => s.bestChain], ['pile6', 'Cause a 6 car pileup', 'one', 6, (s) => s.bestPile],
+    ['chain40', 'Reach a chain of 40', 'one', 40, (s) => s.bestChain], ['pile6', 'Cause an 8 car pileup', 'one', 8, (s) => s.bestPile],
     ['one150', 'Wreck 150 cars in one run', 'one', 150, (s) => s.wrecks], ['one4m', `Do ${usd(4e6)} of damage in one run`, 'one', 4e6, (s) => s.pay],
     ['neg2', 'Turn the film negative twice in one run', 'one', 2, (s) => s.burns], ['wall1', 'Break a police wall', 'one', 1, (s) => s.wallsDown], ['vip1', 'Wreck the chief executive', 'one', 1, (s) => s.byKind.vip || 0], ['last50', 'Stay out for 50 seconds', 'one', 50, (s) => Math.floor(s.t)],
   ], [ // a run to talk about
-    ['chain100', 'Reach a chain of 100', 'one', 100, (s) => s.bestChain], ['pile8', 'Cause an 8 car pileup', 'one', 8, (s) => s.bestPile], ['one600', 'Wreck 600 cars in one run', 'one', 600, (s) => s.wrecks],
+    ['chain100', 'Reach a chain of 100', 'one', 100, (s) => s.bestChain], ['pile8', 'Cause an 11 car pileup', 'one', 11, (s) => s.bestPile], ['one600', 'Wreck 600 cars in one run', 'one', 600, (s) => s.wrecks],
     ['one18m', `Do ${usd(18e6)} of damage in one run`, 'one', 18e6, (s) => s.pay], ['shave80', 'Shave past 80 cars in one run', 'one', 80, (s) => s.shaves], ['walls4', 'Break 4 police walls in one run', 'one', 4, (s) => s.wallsDown],
     ['neg4', 'Turn the film negative 4 times in one run', 'one', 4, (s) => s.burns], ['updates3', 'Survive 3 updates in one run', 'one', 3, (s) => s.updates || 0], ['last150', 'Stay out for 150 seconds', 'one', 150, (s) => Math.floor(s.t)],
   ],

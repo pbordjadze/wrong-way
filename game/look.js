@@ -71,6 +71,8 @@ export function makeLook(canvas) {
       case 'boom': shake(0.7); fx.flash = Math.max(fx.flash, calm ? 0.12 : 0.5); burst(e.x, e.z, 60, 520, [GOLD, ORANGE, INK, RED]); for (const k of [0, 1, 2]) fx.rings.push({ x: e.x, z: e.z, r: 20 + k * 14, v: 560 - k * 130, t: 0, life: 0.5, col: k ? ORANGE : INK }); break;
       case 'strike': shake(0.9); fx.flash = calm ? 0.1 : 0.55; burst(e.x, e.z, 70, 560, [INK, RED, BLUE, INK]); fx.rings.push({ x: e.x, z: e.z, r: 30, v: 760, t: 0, life: 0.6, col: INK }); break;
       case 'glance': { const c = s.cars.find((q) => q.glanced && !q.popAt && Math.abs(q.z) < 110), big = c && KINDS[c.kind].mass > 3; if (c) c.popAt = clock; shake(big ? 0.4 : 0.12); burst(e.x, 10, big ? 20 : 9, big ? 380 : 240, big ? [INK, GOLD, RED] : INK); if (!big) fx.rings.push({ x: e.x, z: 30, r: 8, v: 210, t: 0, life: 0.16, col: INK }); break; }
+      case 'kick': { const c = s.cars.find((q) => q.id === e.id); if (c) c.popAt = clock; shake(0.14); for (let i = 0; i < 5; i++) bit(e.x + (Math.random() - 0.5) * 34, e.z - 28, (Math.random() - 0.5) * 260, -40 - Math.random() * 200, i % 3 ? GOLD : INK, 0.35, 1.6); break; }
+      case 'kickHit': shake(0.2); fx.rings.push({ x: e.x, z: e.z, r: 24, v: 420, t: 0, life: 0.32, col: GOLD }); burst(e.x, e.z, 5, 380, [GOLD, INK]); break;
       case 'ram': shake(0.3); burst(e.x, e.z, 22, 460, INK); break;
       case 'bounce': shake(0.8); burst(e.x, 20, 40, 420, [INK, BLUE]); break;
       case 'die': shake(1); fx.flash = calm ? 0.2 : 0.8; burst(e.x, 0, 60, 480, [INK, BLUE, INK]); fx.dying = 0.01; break;
@@ -244,14 +246,16 @@ export function makeLook(canvas) {
   }
   function pays(s, dt, moved, boil) {
     fx.pays = fx.pays.filter((p) => (p.t += dt) < 0.95);
-    for (const p of fx.pays) { p.z += dt * 40 - moved * 0.55; const k = p.t / 0.95, y = clamp(youY - p.z, 96, H - 40), pop = 1 + Math.max(0, 0.16 - p.t) * 3, size0 = clamp(9 + Math.log10(Math.max(10, p.got)) * 2.4, 12, 27), size = size0 * pop; if (fx.pile && fx.pile.n >= 3 && Math.abs(y - (youY - fx.pile.z - 44)) < 46) continue; g.globalAlpha = k > 0.65 ? (1 - k) / 0.35 : 1; const hw = width(money(p.got), size) / 2 + 8; ink(money(p.got), clamp(p.x, hw, W - hw), y, size, p.what === 'late' ? GOLD : INK, boil, 0.5, size0); }
+    for (const p of fx.pays) { p.z += dt * 40 - moved * 0.55; const k = p.t / 0.95, y = clamp(youY - p.z, 96, H - 40), pop = 1 + Math.max(0, 0.16 - p.t) * 3, size0 = clamp(9 + Math.log10(Math.max(10, p.got)) * 2.4, 12, 27), size = size0 * pop; if (fx.pile && fx.pile.n >= 3 && Math.abs(y - (youY - fx.pile.z - 44)) < 46) continue; g.globalAlpha = k > 0.65 ? (1 - k) / 0.35 : 1; const hw = width(money(p.got), size) / 2 + 8; ink(money(p.got), clamp(p.x, hw, W - hw), y, size, p.what === 'late' ? GOLD : INK, boil, 0.5, size0, p); }
     g.globalAlpha = 1;
-    if (fx.pile) { const p = fx.pile; p.t += dt; p.z -= moved * 0.6; if (p.t > 1.1) fx.pile = null; else if (p.n >= 3) { g.globalAlpha = p.t > 0.8 ? (1.1 - p.t) / 0.3 : 1; const y = clamp(youY - p.z - 44, 130, H * 0.62); const say = `${p.n} CAR PILEUP`; let size = 19 + Math.min(16, p.n * 1.6) + Math.max(0, 0.15 - p.t) * 60; size *= Math.min(1, (W - 36) / width(say, size)); ink(say, W / 2, y, size, p.n >= 6 ? GOLD : INK, boil, 0.5, 19 + Math.min(16, p.n * 1.6)); g.globalAlpha = 1; } }
+    if (fx.pile) { const p = fx.pile; p.t += dt; p.z -= moved * 0.6; if (p.t > 1.1) fx.pile = said.pile.said = null; else if (p.n >= 3) { g.globalAlpha = p.t > 0.8 ? (1.1 - p.t) / 0.3 : 1; const y = clamp(youY - p.z - 44, 130, H * 0.62); const say = `${p.n} CAR PILEUP`; let size = 19 + Math.min(16, p.n * 1.6) + Math.max(0, 0.15 - p.t) * 60; size *= Math.min(1, (W - 36) / width(say, size)); ink(say, W / 2, y, size, p.n >= 6 ? GOLD : INK, boil, 0.5, 19 + Math.min(16, p.n * 1.6), said.pile); g.globalAlpha = 1; } }
   }
   // dark bed first so it reads over anything. base: its size at rest, so a line that pops isn't cut again. One new cutting a
   // frame is plenty: until its turn comes, a line shows one it already has
-  let cutAt = -1;
-  function ink(text, x, y, size, col, boil, align = 0.5, base = size) {
+  let cutAt = -1; const said = { total: {}, pile: {} };
+  // who: a number that keeps changing (the total, a pay, the pileup) shows what it last said until its turn comes, a frame or two later
+  function ink(text, x, y, size, col, boil, align = 0.5, base = size, who = null) {
+    if (who) { const any = (t) => [0, 1, 2].some((v) => letters.has(`${t}|${Math.max(12, Math.ceil(base / 6) * 6)}|${col}|${v}`)); if (cutAt === clock && who.said && !any(text) && any(who.said)) text = who.said; else who.said = text; }
     const z = Math.max(12, Math.ceil(base / 6) * 6), wd = width(text, z), s = size / z, has = (v) => letters.has(`${text}|${z}|${col}|${v}`); let b = boil % 3; if (!has(b)) { const v = [0, 1, 2].find(has); if (v !== undefined && cutAt === clock) b = v; else cutAt = clock; }
     const c = keep(`${text}|${z}|${col}|${b}`, wd + z * 1.4, z * 2, z * 0.7, z * 0.5, px(), () => {
       g.strokeStyle = 'rgba(0,0,0,.72)'; write(g, text, 0, 0, z, { align: 0, seed: b, line: 0.42, passes: 1, wobble: 0.02 }); g.strokeStyle = col; write(g, text, 0, 0, z, { align: 0, seed: b + 1, line: 0.13 }); }, letters, 44);
@@ -307,7 +311,7 @@ export function makeLook(canvas) {
   function hud(s, dt, boil, ui) {
     const top = (ui.safeTop || 0) / sc + 18;
     fx.hud = Math.max(0, fx.hud - dt * 5);
-    ink(money(s.pay), 18, top, 23 + fx.hud * 3, s.beat ? GOLD : INK, boil, 0, 23);
+    ink(money(s.pay), 18, top, 23 + fx.hud * 3, s.beat ? GOLD : INK, boil, 0, 23, said.total);
     if (s.best > 0 && !s.beat && s.pay > s.best * 0.5) { const k = s.pay / s.best; g.strokeStyle = GOLD; g.lineWidth = 2; g.globalAlpha = 0.45 + 0.55 * k; g.beginPath(); g.moveTo(18, top - 7); g.lineTo(18 + width(money(s.pay), 23) * (k * 2 - 1), top - 7); g.stroke(); g.globalAlpha = 1; }
     const m = mult(s); if (s.chain > 1) { // the chain: its multiplier, and a scratch that burns down as it runs out
       const y = top + 36; if (m > 1) ink(`x${m}`, 18, y, 18, m >= 6 ? GOLD : BLUE, boil, 0);

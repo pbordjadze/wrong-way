@@ -74,6 +74,8 @@ function event(s, e) {
     case 'boom': noise(1.3, 'lowpass', 2600, 60, 0.95, PAN(e.x)); tone(120, 28, 0.9, 0.9, 'triangle'); break;
     case 'strike': noise(1.1, 'lowpass', 5200, 120, 0.9); tone(150, 32, 0.8, 0.9, 'triangle'); [0, 2, 4, 7].forEach((n, i) => tone(note(220, n), note(220, n), 0.7, 0.13, 'square', 0, t + 0.05 + i * 0.05)); break;
     case 'glance': noise(0.16, 'bandpass', 1800, 700, 0.5, e.side * 0.6, 0, film, 2); break;
+    case 'kick': tone(150, 420, 0.13, 0.42, 'triangle', PAN(e.x)); noise(0.14, 'bandpass', 1400, 3200, 0.4, PAN(e.x), 0, film, 2); break;
+    case 'kickHit': { const f = note(220, Math.min(14, s.chain)); tone(f * 2, f * 2, 0.2, 0.18, 'square', PAN(e.x)); tone(f * 4, f * 4, 0.16, 0.08, 'square', PAN(e.x), t + 0.05); break; }
     case 'ram': noise(0.25, 'lowpass', 4000, 200, 0.6, PAN(e.x)); tone(220, 60, 0.18, 0.5, 'square', PAN(e.x)); break;
     case 'bounce': noise(0.5, 'lowpass', 3000, 120, 0.8); tone(300, 90, 0.4, 0.4, 'square'); break;
     case 'die': noise(1, 'lowpass', 5000, 80, 0.9); tone(130, 30, 0.8, 0.8, 'triangle'); for (let i = 0; i < 9; i++) noise(0.03, 'highpass', 1800, 1500, 0.22, 0, t + 0.5 + i * (0.05 + i * 0.012), master); break; // the reel flaps out

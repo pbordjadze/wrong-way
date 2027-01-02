@@ -20,7 +20,7 @@ async function one(id) {
     // The same drive twice, frame for frame, keeping each frame's better time: a shared computer stalls at random, a slow
     // frame of ours is slow both times. Pictures made mid-drive count from both.
     for (let pass = 0; pass < 2; pass++) for (let place = 0, f = 0; place < 5; place++) {
-      let q = place * 977 + 13; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, t = window.__wwbot.thumb({ react: 0.05, jit: 1, rnd });
+      let q = place * 977 + 13; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, t = window.__wwbot.thumb({ react: 0.05, jit: 1, rnd, kick: 60 });
       w.from(place); w.play('drive', 700 + place * 17); w.hold(true); const s = w.s; s.updAt = 4; if (place < 4) s.placeStart = -(400);
       for (let i = 0; i < 60 * 5; i++) {
         for (let k = 0; k < 2; k++) { t(s); if (s.over) { s.over = false; s.me.dead = false; s.me.inv = 2; s.cause = null; } window.__wwbot.step(s, 1 / 120); for (const e of s.events) w.look.event(s, e); s.events = []; } if (s.home) break;

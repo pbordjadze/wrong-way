@@ -9,8 +9,11 @@ Everything drives itself now, except you, and you're going the wrong way. One th
 
 - **One rule: they blink first.** Point at a self-driving car and hold; when its ring closes it breaks and swerves away
   from you into whatever is beside it. Come at its left and it goes right. You are aiming the crash. Holding later pays more.
+- **Kick the wreckage:** drive square into a wrecked car and it flies up the road ahead of you, off to the side you didn't
+  hit. What it runs into joins its pile, the first car each kick finds is a link in the chain, and it can break a police
+  wall for you. A lorry still stops it, and still stops you. The numbers are `T.KICK` in `tune.js`.
 - **What can end a run:** hitting something square while it's still driving, a lorry or tanker in any state, or the
-  police, who gain on you whenever you stop scaring people. **Wrecks can't hurt you**: a wrecked car is shoved aside, and
+  police, who gain on you whenever you stop scaring people. **Wrecks can't hurt you**: a wrecked car is kicked or shoved aside, and
   every look draws it so it can't be mistaken for a live one. Clipping a corner only shoves it aside too.
 - **Chains:** each flinch or shave within 1.5 s of the last adds a link: more speed, a bigger multiplier, and at 18 the
   film turns negative and for 5 s you go through everything.
