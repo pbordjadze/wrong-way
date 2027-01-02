@@ -1,5 +1,5 @@
 // Every tuning number. Distances are world pixels (the road is 430 wide, whatever the screen); 20 px = 1 m.
-export const RELEASE = 18;
+export const RELEASE = 19;
 
 export const W = 430, ROAD_L = 29, ROAD_R = 401, LANES = 6, LANE = 62, PX_PER_M = 20;
 export const laneX = (i) => ROAD_L + LANE * (i + 0.5);

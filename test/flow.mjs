@@ -15,6 +15,7 @@ const ok = (v, what) => { n++; console.log(`${v ? 'ok  ' : 'FAIL'} ${what}`); if
 async function open(save, view = { width: 390, height: 844 }) {
   const ctx = await browser.newContext({ viewport: view, hasTouch: true, isMobile: true }), p = await ctx.newPage(); p.setDefaultTimeout(15000);
   p.on('pageerror', (e) => { errors.push(String(e)); console.log('FAIL', String(e)); });
+  await p.addInitScript(() => { const D = Date, late = new D(); while (late.getDay() % 6 === 0) late.setDate(late.getDate() + 1); const by = late - new D(); if (by > 1000) globalThis.Date = class extends D { constructor(...a) { super(...(a.length ? a : [D.now() + by])); } static now() { return D.now() + by; } }; }); // never a weekend: rush hour doubles what the sums here expect
   await p.addInitScript((v) => { if (!localStorage.getItem('wrongway.v2')) localStorage.setItem('wrongway.v2', JSON.stringify(v)); }, { lesson: false, wall: false, settings: { sound: false, calm: false, share: false }, ...save });
   await p.goto(URL_); await p.waitForFunction(() => window.__ww); return p;
 }
