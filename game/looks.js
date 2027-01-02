@@ -21,7 +21,7 @@ import { makeLiquid, liquidTheme, hasGlass } from './look-liquid.js';
 
 // The one premium look. usd, coins: its own price. Listed only where it can run, the app on iOS 26 or
 // later, so it can't be bought, tried or promised anywhere else.
-export const LIQUID = { id: 'liquid', name: 'Liquid', line: 'Real glass, at night, in the rain.', shop: 'look.liquid', usd: 4.99, coins: 60000, make: makeLiquid, theme: liquidTheme };
+export const LIQUID = { id: 'liquid', name: 'Liquid', line: 'Real glass, at night, in the rain.', need: 0, /* free in this trial build only: never merge, never submit */ make: makeLiquid, theme: liquidTheme };
 export const LOOKS = [
   { id: 'tour', name: 'The Grand Tour', line: 'A different hand draws every place.', need: 0, make: makeTour, theme: tourTheme },
   ...(hasGlass() ? [LIQUID] : []),

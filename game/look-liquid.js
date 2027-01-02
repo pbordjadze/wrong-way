@@ -105,7 +105,7 @@ export function makeLiquid(canvas) {
   const kit = makeKit(top, S); K = kit.K;
 
   // ---- glass behind the menus: wherever the page has a button, a ticket or a list, the phone puts a piece there ----
-  const GLASS = '.go, .btn, .ticket, #hold, .list, .tabs, #ask-box, .quiet'; let els = [], due = 0;
+  const GLASS = '.go, .btn, .ticket, #hold, .list, .tabs, .slots, #ask-box, .quiet'; let els = [], due = 0;
   function measure() {
     if (dead) return; const asking = !document.getElementById('ask').hidden, out = []; els = [];
     for (const e of document.querySelectorAll(GLASS)) {
