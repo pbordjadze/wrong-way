@@ -135,6 +135,8 @@ export function makeKit(canvas, S) {
         const c = s.cars.find((q) => q.glanced && !q.popAt && Math.abs(q.z) < 110); if (c) c.popAt = K.clock;
         if (c && heavy(c)) { shake(0.4); burst(e.x, 10, 16, 380, [C.gold, C.red, C.pale]); } else { shake(0.12); for (let i = 0; i < 7; i++) bit(e.x, (Math.random() - 0.5) * 40, e.side * (120 + Math.random() * 260), 40 + Math.random() * 160, i % 3 ? C.scraps[i % C.scraps.length] : C.pale, 0.4, 3); ring(e.x, 30, 8, 210, 0.16, C.pale); }
         break; }
+      case 'kick': { const c = s.cars.find((q) => q.id === e.id); if (c) c.popAt = K.clock; shake(0.14); for (let i = 0; i < 8; i++) bit(e.x + (Math.random() - 0.5) * 34, e.z - 28, (Math.random() - 0.5) * 260, -40 - Math.random() * 200, i % 3 ? C.gold : C.pale, 0.35, 3); break; }
+      case 'kickHit': shake(0.2); ring(e.x, e.z, 24, 420, 0.32, C.gold); burst(e.x, e.z, 8, 380, [C.gold, C.pale]); break;
       case 'ram': shake(0.3); burst(e.x, e.z, 16, 460, C.scraps, 4); break;
       case 'bounce': shake(0.8); burst(e.x, 20, 30, 420, [C.pale, C.blue], 4); break;
       case 'die': shake(1); flash(0.7); burst(e.x, 0, 46, 480, [C.pale, C.blue, C.ink], 5); break;

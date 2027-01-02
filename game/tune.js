@@ -19,6 +19,11 @@ export const T = {
   SHAVE: 17,             // px between bodies that still counts as a shave
   MERCY: 0.42,           // a car knocked loose this recently glances off you instead of ending the run
 
+  // Kicking: drive into a wreck and it flies up the road ahead of you, towards the side you caught it on. v: px/s faster
+  // than you, side: px/s sideways off its very edge, steer: how much of your own slide it takes, roll: seconds before it
+  // drags like any wreck, grip: how fast it slows until then, heft: how much harder it hits while it rolls.
+  KICK: { v: 520, side: 330, steer: 0.3, roll: 0.9, grip: 0.7, heft: 2.5, gain: 0.08 },
+
   CLIP_LIVE: 9, CLIP_BIG: 8, // px of overlap that only counts as a corner: a car still driving, and a lorry
 
   CHAIN_S: 1.5,          // seconds a chain lives after your last flinch or shave

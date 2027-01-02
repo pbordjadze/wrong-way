@@ -24,7 +24,7 @@ export function newRun({ mode = 'drive', seed = 1, car = 'hatch', place = 0, les
     me: { x: W / 2, tx: W / 2, w: (k.w || 30) - 2, h: (k.h || 56) - 6, vx: 0, lives: k.lives || 0, inv: 0, dead: false, spin: 0 },
     place, placeStart: 0, loop: 0, placeT: 0, leg: 'road', wallN: 0, gapPx: 520, forms: 0, last: [], signs: 0, nextSign: 260,
     lead: 1, chain: 0, chainT: 0, bestChain: 0, burn: 0, burnAt: T.BURN_AT, burns: 0,
-    pay: 0, wrecks: 0, flinches: 0, shaves: 0, bestPile: 0, piles: new Map(), pileN: 0, byKind: {}, longest: 0, closest: 9, boomN: 0, wallsDown: 0,
+    pay: 0, wrecks: 0, flinches: 0, shaves: 0, kicks: 0, kickHits: 0, bestPile: 0, piles: new Map(), pileN: 0, byKind: {}, longest: 0, closest: 9, boomN: 0, wallsDown: 0,
     lesson: lesson ? 0 : null, finished: false, over: false, cause: null, overT: 0, stall: 0, home: null, crashes: 0, placesDone: 0,
     best, beat: false, paint, extras: extras || {}, revived: 0, upd: null, updAt: T.UPDATE.first, vipIn: T.VIP_EVERY[0], rowN: 0, updates: 0, twist: TWISTS.find((w) => w.id === twist) || null,
   };
@@ -207,8 +207,9 @@ function drive(s, c, dt) {
       if (ttc > 0.42 && c.z < 620) { const want = clamp(me.x - c.x, -1, 1); c.vx += (want * 112 - c.vx) * Math.min(1, dt * 6); } else c.vx *= Math.exp(-dt * 5);
     }
   } else { // bail and wreck both slide
-    const grip = c.state === 'bail' ? (c.kind === 'jumpy' ? 1.1 : 2.4) : 2.6;
-    c.vx *= Math.exp(-dt * grip); c.own *= Math.exp(-dt * (c.state === 'bail' ? 0.8 : 2.4)); c.va *= Math.exp(-dt * 2.2);
+    const rolls = c.roll > 0, grip = rolls ? T.KICK.grip : c.state === 'bail' ? (c.kind === 'jumpy' ? 1.1 : 2.4) : 2.6;
+    if (rolls) c.roll -= dt;
+    c.vx *= Math.exp(-dt * grip); c.own *= Math.exp(-dt * (rolls ? T.KICK.grip : c.state === 'bail' ? 0.8 : 2.4)); c.va *= Math.exp(-dt * 2.2);
     if (c.state === 'bail' && c.looseT > 0.75) { c.state = 'drive'; c.own0 = T.ONCOMING; c.a *= 0.2; c.va = 0; c.vx = 0; c.fear = 0; c.spared = true; } // it got away with it
   }
   c.x += c.vx * dt; c.a += c.va * dt;
@@ -218,7 +219,7 @@ function drive(s, c, dt) {
   if (c.x < l || c.x > r) {
     const hard = Math.abs(c.vx) > 90;
     c.x = clamp(c.x, l, r);
-    if (hard && c.state !== 'drive') { if (c.state === 'bail') wreck(s, c, c, 0.6); emit(s, 'scrape', { x: c.x < W / 2 ? ROAD_L : ROAD_R, z: c.z }); }
+    if (hard && c.state !== 'drive') { if (c.state === 'bail') wreck(s, c, c, 0.6); if (!(s.t - c.scrapedAt < 0.25)) { c.scrapedAt = s.t; emit(s, 'scrape', { x: c.x < W / 2 ? ROAD_L : ROAD_R, z: c.z }); } } // one you're pinning to the rail scrapes now and then, not every step
     c.vx *= -0.45;
   }
 }
@@ -252,17 +253,7 @@ function bail(s, c, ttc) {
   const pile = c.pile = ++s.pileN;
   emit(s, 'flinch', { x: c.x, z: c.z, dir, late, id: c.id });
   earn(s, PAY.flinch * (1 + late * 3), c, late > 0.75 ? 'late' : 'flinch');
-  if (c.wall !== undefined) { // the wall breaks as one: everything to your left goes left, everything to your right goes right
-    s.wallsDown++;
-    emit(s, 'strike', { x: me.x, z: c.z });
-    for (const o of s.cars) {
-      if (o.wall !== c.wall || o.state !== 'drive') continue;
-      const d = o.x - me.x, side = Math.abs(d) < 2 ? dir : Math.sign(d), near = 1 - Math.min(1, Math.abs(d) / 260);
-      o.pile = pile; o.vx = side * (250 + 420 * near) / Math.sqrt(KINDS[o.kind].mass);
-      wreck(s, o, c, 1, true); o.va = side * (3 + 8 * near) / KINDS[o.kind].mass; o.own = -s.v * 0.12 * near;
-    }
-    return;
-  }
+  if (c.wall !== undefined) { breakWall(s, c, me.x, dir, pile); return; }
   c.state = 'bail'; c.looseT = 0; c.dir = dir;
   const wide = c.kind === 'jumpy' || s.upd?.phase === 'after' ? 1.35 : 1;
   // it has to clear your line however late it broke
@@ -270,6 +261,18 @@ function bail(s, c, ttc) {
   c.vx = dir * Math.max(T.BAIL_V * wide * (0.8 + 0.4 * late), need * 1.25);
   c.va = dir * (1.1 + late * 1.6);
   if (s.burn > 0) c.vx *= 1.25;
+}
+
+// the wall breaks as one: everything left of x goes left, everything right of it goes right
+function breakWall(s, c, x, dir, pile) {
+  s.wallsDown++;
+  emit(s, 'strike', { x, z: c.z });
+  for (const o of s.cars) {
+    if (o.wall !== c.wall || o.state !== 'drive') continue;
+    const d = o.x - x, side = Math.abs(d) < 2 ? dir : Math.sign(d), near = 1 - Math.min(1, Math.abs(d) / 260);
+    o.pile = pile; o.vx = side * (250 + 420 * near) / Math.sqrt(KINDS[o.kind].mass);
+    wreck(s, o, c, 1, true); o.va = side * (3 + 8 * near) / KINDS[o.kind].mass; o.own = -s.v * 0.12 * near;
+  }
 }
 
 // c is knocked loose for good. `by` is what did it; its pile grows.
@@ -313,7 +316,7 @@ function collide(s, dt) {
     const [aw, ah] = half(a), [bw, bh] = half(b);
     const ox = aw + bw - Math.abs(a.x - b.x), oz = ah + bh - Math.abs(a.z - b.z);
     if (ox <= 1 || oz <= 1) continue;
-    const ma = KINDS[a.kind].mass, mb = KINDS[b.kind].mass, sum = ma + mb;
+    const ma = KINDS[a.kind].mass * (a.roll > 0 ? T.KICK.heft : 1), mb = KINDS[b.kind].mass * (b.roll > 0 ? T.KICK.heft : 1), sum = ma + mb;
     if (a.state === 'drive' && b.state === 'drive' && a.kind !== 'enforcer' && b.kind !== 'enforcer' && !s.me.dead) { // a queue closing up, not a crash
       const f = a.z > b.z ? a : b; f.z += oz; f.own = Math.min(f.own, (f === a ? b : a).own); continue;
     }
@@ -332,8 +335,17 @@ function collide(s, dt) {
       a.own = b.own = u;
       const k = (s.phys() - 0.5) * 260; a.vx += k / ma; b.vx -= k / mb; a.va += (k / 60) / ma; b.va -= (k / 60) / mb;
     }
+    if (a.roll > 0 && b.state !== 'wreck') kicked(s, a, b); else if (b.roll > 0 && a.state !== 'wreck') kicked(s, b, a);
     if (fresh) { emit(s, 'hit', { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, speed }); wreck(s, a, b); wreck(s, b, a); }
   }
+}
+
+// c, which you kicked, has found o, which was still driving. The first one each kick finds is a link, like a flinch
+function kicked(s, c, o) {
+  if (s.me.dead || s.over) return;
+  s.kickHits++;
+  if (!c.scored) { c.scored = true; link(s); s.lead = Math.min(1, s.lead + T.KICK.gain); emit(s, 'kickHit', { x: o.x, z: o.z }); }
+  if (o.wall !== undefined && o.state === 'drive') breakWall(s, o, c.x, c.seed % 2 ? 1 : -1, c.pile);
 }
 
 // you and them
@@ -351,7 +363,15 @@ function meet(s) {
       if (me.inv > 0 || c.rammed) continue;
       // The whole rule: a wrecked car can't hurt you, you shove it aside. Anything still driving can, and so can a lorry in
       // any state, unless you only caught its corner. The last pixels of a tail going by are a corner too.
-      const M = KINDS[c.kind].mass, soft = M > 3 ? (c.state === 'drive' ? T.CLIP_BIG : c.looseT < T.MERCY ? 99 : T.CLIP_BIG) : c.state === 'wreck' ? 99 : T.CLIP_LIVE;
+      const M = KINDS[c.kind].mass, K = T.KICK;
+      if (c.state === 'wreck' && M < 3 && c.z > 0 && oz < ox) { // square into a wreck: it goes up the road ahead of you, off to the side you didn't hit
+        const off = clamp((c.x - me.x) / (cw + me.w / 2), -1, 1);
+        c.z += oz; c.own = -(s.v + K.v * (1 - 0.3 * Math.abs(off))); c.vx = off * K.side + me.vx * K.steer; c.va = (off * 7 + (c.seed % 2 ? 1.5 : -1.5)) / M;
+        c.roll = K.roll; c.scored = false; c.looseT = Math.max(c.looseT, 0.13); s.kicks++; s.v *= 0.98;
+        emit(s, 'kick', { x: c.x, z: c.z, side, id: c.id });
+        continue;
+      }
+      const soft = M > 3 ? (c.state === 'drive' ? T.CLIP_BIG : c.looseT < T.MERCY ? 99 : T.CLIP_BIG) : c.state === 'wreck' ? 99 : T.CLIP_LIVE;
       if (ox < soft || (oz < 5 && c.z < 0)) {
         if (M > 3) { me.x -= side * Math.min(ox, 5); me.tx = clamp(me.tx, 0, W); } else c.x += side * ox;
         c.vx = side * Math.max(260, Math.abs(c.vx)) / Math.sqrt(M);

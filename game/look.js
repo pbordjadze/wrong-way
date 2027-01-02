@@ -71,6 +71,8 @@ export function makeLook(canvas) {
       case 'boom': shake(0.7); fx.flash = Math.max(fx.flash, calm ? 0.12 : 0.5); burst(e.x, e.z, 60, 520, [GOLD, ORANGE, INK, RED]); for (const k of [0, 1, 2]) fx.rings.push({ x: e.x, z: e.z, r: 20 + k * 14, v: 560 - k * 130, t: 0, life: 0.5, col: k ? ORANGE : INK }); break;
       case 'strike': shake(0.9); fx.flash = calm ? 0.1 : 0.55; burst(e.x, e.z, 70, 560, [INK, RED, BLUE, INK]); fx.rings.push({ x: e.x, z: e.z, r: 30, v: 760, t: 0, life: 0.6, col: INK }); break;
       case 'glance': { const c = s.cars.find((q) => q.glanced && !q.popAt && Math.abs(q.z) < 110), big = c && KINDS[c.kind].mass > 3; if (c) c.popAt = clock; shake(big ? 0.4 : 0.12); burst(e.x, 10, big ? 20 : 9, big ? 380 : 240, big ? [INK, GOLD, RED] : INK); if (!big) fx.rings.push({ x: e.x, z: 30, r: 8, v: 210, t: 0, life: 0.16, col: INK }); break; }
+      case 'kick': { const c = s.cars.find((q) => q.id === e.id); if (c) c.popAt = clock; shake(0.14); for (let i = 0; i < 5; i++) bit(e.x + (Math.random() - 0.5) * 34, e.z - 28, (Math.random() - 0.5) * 260, -40 - Math.random() * 200, i % 3 ? GOLD : INK, 0.35, 1.6); break; }
+      case 'kickHit': shake(0.2); fx.rings.push({ x: e.x, z: e.z, r: 24, v: 420, t: 0, life: 0.32, col: GOLD }); burst(e.x, e.z, 5, 380, [GOLD, INK]); break;
       case 'ram': shake(0.3); burst(e.x, e.z, 22, 460, INK); break;
       case 'bounce': shake(0.8); burst(e.x, 20, 40, 420, [INK, BLUE]); break;
       case 'die': shake(1); fx.flash = calm ? 0.2 : 0.8; burst(e.x, 0, 60, 480, [INK, BLUE, INK]); fx.dying = 0.01; break;

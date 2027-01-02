@@ -45,7 +45,7 @@ function show(name) {
 function attract() { // the demo behind the menu
   dare = null;
   if (duel) { duel.room.close(); duel = null; }
-  s = newRun({ seed: Math.floor(Math.random() * 1e9), place: Math.floor(Math.random() * (Math.min(4, save.place) + 1)) }); bot = thumb({ react: 0.08, jit: 2 }); look.reset(); paused = false; slow = 1; stop = 0;
+  s = newRun({ seed: Math.floor(Math.random() * 1e9), place: Math.floor(Math.random() * (Math.min(4, save.place) + 1)) }); bot = thumb({ react: 0.08, jit: 2, kick: 60 }); look.reset(); paused = false; slow = 1; stop = 0;
 }
 const bestOf = (mode) => mode === 'daily' ? (save.daily.day === today() ? save.daily.best : 0) : mode === 'forever' ? save.forever : save.best;
 const hash = (str) => { let a = 2166136261; for (const ch of str) a = Math.imul(a ^ ch.charCodeAt(0), 16777619); return a >>> 0; };
