@@ -21,7 +21,7 @@ async function open(save, view = { width: 390, height: 844 }) {
 }
 const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wrongway.v2')));
 // a drive that has gone on for `t` seconds and done `pay`, about to hit something
-const crash = (p, t = 20, pay = 900000) => p.evaluate(([a, b]) => { const s = window.__ww.s; s.t = a; s.pay = b; s.v = 300; s.cars = [{ ...s.cars[0], id: 1, kind: 'lorry', x: s.me.x, z: 130, y: 0, w: 43, h: 132, own: -115, vx: 0, va: 0, rot: 0, state: 'drive', fear: 0 }]; const go = () => { if (!window.__ww.s.over) { window.__ww.s.me.tx = window.__ww.s.cars[0]?.x ?? 215; requestAnimationFrame(go); } }; go(); }, [t, pay]);
+const crash = (p, t = 20, pay = 900000) => p.evaluate(([a, b]) => { const s = window.__ww.s; s.t = a; s.pay = b; s.v = 300; s.burn = 0; s.me.inv = 0; s.cars = [{ ...s.cars[0], id: 1, kind: 'lorry', x: s.me.x, z: 130, y: 0, w: 43, h: 132, own: -115, vx: 0, va: 0, rot: 0, state: 'drive', fear: 0 }]; const go = () => { if (!window.__ww.s.over) { window.__ww.s.me.tx = window.__ww.s.cars[0]?.x ?? 215; requestAnimationFrame(go); } }; go(); }, [t, pay]);
 const drive = async (p) => { await p.waitForFunction(() => window.__ww.screen === 'play' && window.__ww.s.cars.length > 0); };
 const WANTED = { total: 60e6, day: '', got: [0, 0, 0], done: [false, false, false], days: 0, bestDays: 0, lastDay: '', pardoned: '', paints: ['plain'], paint: 'plain' };
 async function first() { // keep driving, then the ticket, then twice

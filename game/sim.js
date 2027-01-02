@@ -343,9 +343,9 @@ function collide(s, dt) {
 // c, which you kicked, has found o, which was still driving. The first one each kick finds is a link, like a flinch
 function kicked(s, c, o) {
   if (s.me.dead || s.over) return;
-  s.kickHits++;
+  s.kickHits++; if (o.state === 'bail') o.pile = c.pile; // swerving already, and now part of this
   if (!c.scored) { c.scored = true; link(s); s.lead = Math.min(1, s.lead + T.KICK.gain); emit(s, 'kickHit', { x: o.x, z: o.z }); }
-  if (o.wall !== undefined && o.state === 'drive') breakWall(s, o, c.x, c.seed % 2 ? 1 : -1, c.pile);
+  if (o.wall !== undefined && o.state === 'drive') breakWall(s, o, s.me.x, c.seed % 2 ? 1 : -1, c.pile); // parts around you, or its lorries land in your lane
 }
 
 // you and them
