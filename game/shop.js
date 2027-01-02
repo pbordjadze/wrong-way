@@ -11,8 +11,8 @@
 // Two kinds of thing: what's bought once and kept, and coins. Nothing random, nothing that makes you drive better.
 export const PRODUCTS = [
   // the same thing as immunity, at the price a new player gets for two days, once. Shown only while that's true.
-  { id: 'early', gives: 'immunity', sku: 'wrongway.immunity.early', usd: 5.99, name: 'Diplomatic immunity', line: 'No ads. Every full look, including new ones. Double coins from every drive. Yours for good.' },
-  { id: 'immunity', sku: 'wrongway.immunity', usd: 9.99, name: 'Diplomatic immunity', line: 'No ads. Every full look, including new ones. Double coins from every drive. Yours for good.' },
+  { id: 'early', gives: 'immunity', sku: 'wrongway.immunity.early', usd: 5.99, name: 'Diplomatic immunity', line: 'No ads. Every full look your phone can run, including new ones. Double coins from every drive. Yours for good.' },
+  { id: 'immunity', sku: 'wrongway.immunity', usd: 9.99, name: 'Diplomatic immunity', line: 'No ads. Every full look your phone can run, including new ones. Double coins from every drive. Yours for good.' },
   { id: 'noads', sku: 'wrongway.noads', usd: 3.99, name: 'No ads', line: 'Nothing between drives, and nothing to watch to keep driving.' },
 ]; // and one per look with a `shop` id: see lookProduct
 // Coins: every car you wreck is one. Bigger packs give a little more for the money, and the smallest prices the rest: 10,000 is about a dollar.
@@ -21,9 +21,9 @@ export const PACKS = [
   { id: 'coins.60000', sku: 'wrongway.coins.60000', usd: 4.99, coins: 60000 },
 ];
 export const COINS = { look: 35000, tier: { 1: 1500, 2: 3500, 3: 7500 }, warrant: 300, ad: 500, ADS_A_DAY: 5 };
-export const coinPrice = (x) => (x.slot ? COINS.tier[x.tier] : COINS.look); // an extra, or a look
+export const coinPrice = (x) => (x.slot ? COINS.tier[x.tier] : x.coins || COINS.look); // an extra, or a look
 export const LOOK_USD = 2.99;
-export const lookProduct = (look) => ({ id: look.shop, sku: `wrongway.${look.shop.replace(/[^a-z0-9]+/g, '.')}`, usd: LOOK_USD, name: look.name, line: look.line, look: look.id });
+export const lookProduct = (look) => ({ id: look.shop, sku: `wrongway.${look.shop.replace(/[^a-z0-9]+/g, '.')}`, usd: look.usd || LOOK_USD, name: look.name, line: look.line, look: look.id });
 
 export const RULES = {
   CONTINUE_MIN_S: 15,     // a run shorter than this isn't worth an offer; Again is quicker

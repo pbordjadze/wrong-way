@@ -30,6 +30,16 @@
   "note": "Home > Shop. Restore purchases is at the bottom of the same screen."
  },
  {
+  "sku": "wrongway.look.liquid",
+  "type": "NON_CONSUMABLE",
+  "usd": 4.99,
+  "name": "Liquid",
+  "reference": "Look: Liquid",
+  "description": "An art style for the whole game.",
+  "picture": "review-looks.png",
+  "note": "Home > Garage > Looks > Liquid. Shown only on iOS 26 or later, because it is made of the system's Liquid Glass. It only changes how the game is drawn. It can also be bought with coins."
+ },
+ {
   "sku": "wrongway.look.paper",
   "type": "NON_CONSUMABLE",
   "usd": 2.99,

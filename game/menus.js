@@ -111,7 +111,7 @@ export function makeMenus(ctx) {
       if (ok && !on) mk('button', 'Use', 'btn', acts, { onclick: press(() => { save.look = l.id; keep(); ctx.wear(l.id); garage(); }) });
       if (!ok && l.need) { const n = l.need - count(); mk('small', `${n} more charge${n === 1 ? '' : 's'} on your rap sheet`, '', acts); }
       if (!ok && l.shop) {
-        const p = shop.list().find((q) => q.id === l.shop); mk('button', p?.price || 'Not available', 'btn buy', acts, { disabled: !p?.price, onclick: press(() => buy(l.shop, garage)) }); mk('span', num(COINS.look), 'coin', mk('button', null, 'btn', acts, { onclick: press(() => pay(l, garage)) }));
+        const p = shop.list().find((q) => q.id === l.shop); mk('button', p?.price || 'Not available', 'btn buy', acts, { disabled: !p?.price, onclick: press(() => buy(l.shop, garage)) }); mk('span', num(coinPrice(l)), 'coin', mk('button', null, 'btn', acts, { onclick: press(() => pay(l, garage)) }));
         if (!trying && shop.canTry(l)) mk('button', shop.adFree() ? 'Try it' : 'Try it: watch an ad', 'btn', acts, { onclick: press(async () => { if (await shop.startTry(l)) ctx.wear(l.id); garage(); }) });
       }
     }

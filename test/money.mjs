@@ -1,5 +1,6 @@
 // The shop's promises and the return loop's arithmetic. node test/money.mjs
-import { makeShop, testProvider, nativeProvider, PRODUCTS, RULES, PACKS, COINS, LOOK_USD, coinPrice } from '../game/shop.js';
+import { makeShop, testProvider, nativeProvider, PRODUCTS, RULES, PACKS, COINS, LOOK_USD, coinPrice, lookProduct } from '../game/shop.js';
+import { LOOKS, LIQUID, lookOf } from '../game/looks.js';
 import { settle, again, wanted, warrantsFor, warrants, atLarge, soClose, rushHour, WANTED, PAINTS, DAYS, FRESH, seedFrom } from '../game/rewards.js';
 import { newRun, step, seeded } from '../game/sim.js';
 import { thumb } from '../game/driver.js';
@@ -34,6 +35,7 @@ const dead = (o = {}) => ({ mode: 'drive', cause: 'pod', t: 40, finished: false,
   const again = rig({ pb: w.pb }); check(!again.shop.adFree(), 'a new phone starts with nothing'); const got = await again.shop.restore(); check(again.shop.adFree() && got.length === 2, 'and Restore brings it back');
   const kept = rig({ b: w.b }); check(kept.shop.owned('immunity'), 'owned survives a restart with no signal'); }
 { const w = rig(); check(w.shop.list().every((p) => p.price === null), 'no price is shown before the store gives one'); }
+{ const l = { id: 'fancy', name: 'Fancy', line: '', shop: 'look.fancy', usd: 4.99, coins: 60000 }; check(lookProduct(l).usd === 4.99 && coinPrice(l) === PACKS[2].coins && PACKS[2].usd === 4.99, 'a premium look costs the same in coins as in money'); check(!LOOKS.some((x) => x.id === LIQUID.id) && lookOf('liquid').id === 'tour', 'Liquid is not for sale where it cannot run'); }
 { const u = (id) => PRODUCTS.find((x) => x.id === id).usd; check(u('noads') + LOOK_USD * 3 > u('immunity'), 'immunity really is cheaper than No ads and three looks'); }
 { const w = rig(); const s = w.shop; await s.refresh(); check(!s.list().some((p) => p.id === 'early') && (await s.buy('early')) === 'failed', "the early price isn't there until it's offered");
   check(!s.offer(7, { glad: true }) && !s.offer(9) && !s.offer(9, { glad: true, afterAd: true }) && s.offer(9, { glad: true })?.kind === 'early', 'it comes once, on a good ticket from drive 8'); const e = s.list().find((p) => p.id === 'early'); check(e.price === '$5.99' && e.usual === '$9.99' && e.left === RULES.EARLY_S, 'with the usual price beside it, which is what it costs after');

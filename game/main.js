@@ -261,7 +261,7 @@ async function checkVersion() { // a new deploy reaches phones between runs, nev
 setInterval(checkVersion, 60e3);
 
 // for tests and screenshots: ?stage lets a script hold and step the game
-if (/[?&]stage/.test(location.search)) window.__wwbot = { thumb, step }, window.__ww = { get s() { return s; }, set s(v) { s = v; bot = null; }, get screen() { return screen; }, play, get look() { return look; }, wear, finish, hold(v) { held = v; }, setBot(o) { bot = null; const t = thumb(o); setInterval(() => { if (screen === 'play' && !s.over) t(s); }, 16); }, from(v) { from = v; } };
+if (/[?&]stage/.test(location.search) || globalThis.wwStage) window.__wwbot = { thumb, step }, window.__ww = { get s() { return s; }, set s(v) { s = v; bot = null; }, get screen() { return screen; }, play, get look() { return look; }, wear, finish, hold(v) { held = v; }, setBot(o) { bot = null; const t = thumb(o); setInterval(() => { if (screen === 'play' && !s.over) t(s); }, 16); }, from(v) { from = v; } };
 
 shop.refresh().then(() => { if (screen === 'home' && !asked && look.id !== lookNow()) wear(lookNow()); });
-const asked = /[?&]look=([a-z]+)/.exec(location.search)?.[1]; wear(asked || lookNow()); apply(); show('home'); if (native) laid(); requestAnimationFrame(frame); hereByLink();
+const asked = /[?&]look=([a-z]+)/.exec(location.search)?.[1] || globalThis.wwLook; wear(asked || lookNow()); apply(); show('home'); if (native) laid(); requestAnimationFrame(frame); hereByLink();
