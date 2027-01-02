@@ -3,6 +3,7 @@
 import { PLACES } from './tune.js';
 
 const at = (s, n) => s.placesDone + s.startPlace >= n;
+// An id is what a phone remembers, so it stays put when its number moves (pile6 and pile9 asked for 6 and 9 before wrecks could be kicked).
 export const CHARGES = [
   ['wrongway', 'Driving the wrong way', 'Drive.', () => true],
   ['menacing', 'Menacing', 'Make 10 cars flinch in one run.', (s) => s.flinches >= 10],
@@ -13,7 +14,7 @@ export const CHARGES = [
   ['late', 'Adversarial testing', 'Make someone flinch on your bumper.', (s) => s.closest < 0.12],
   ['burn', 'Arson', 'Turn the film negative.', (s) => s.burns >= 1],
   ['lorry', 'Interfering with commerce', 'Wreck 3 lorries in one run.', (s) => (s.byKind.lorry || 0) >= 3],
-  ['pile6', 'Emergent behaviour', 'Cause a 6 car pileup.', (s) => s.bestPile >= 6],
+  ['pile6', 'Emergent behaviour', 'Cause an 8 car pileup.', (s) => s.bestPile >= 8],
   ['busted', 'Resisting arrest', 'Get caught by the police.', (s) => s.cause === 'busted'],
   ['runs10', 'Repeat offender', 'Drive 10 times.', (s, p) => p.runs >= 10],
   ['city', 'Disturbing the peace', 'Get through Downtown.', (s) => at(s, 2)],
@@ -24,7 +25,7 @@ export const CHARGES = [
   ['tunnel', 'Driving without due care', 'Get through The Tunnel.', (s) => at(s, 3)],
   ['matador', 'Assaulting an officer', 'Wreck 3 of the ones that hunt you in one run.', (s) => (s.byKind.enforcer || 0) >= 3],
   ['boom3', 'Environmental crimes', 'Blow up 3 tankers in one run.', (s) => s.boomN >= 3],
-  ['pile9', 'Inciting a riot', 'Cause a 9 car pileup.', (s) => s.bestPile >= 9],
+  ['pile9', 'Inciting a riot', 'Cause a 12 car pileup.', (s) => s.bestPile >= 12],
   ['w100', 'Red teaming without a permit', 'Wreck 100 cars in one run.', (s) => s.wrecks >= 100],
   ['daily', 'Loitering', "Drive today's road.", (s) => s.mode === 'daily'],
   ['bridge', 'Trespassing', 'Get through The Bridge.', (s) => at(s, 4)],
